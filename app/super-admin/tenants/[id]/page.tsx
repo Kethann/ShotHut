@@ -11,6 +11,7 @@ import { Card, SectionTitle, Stat } from "@/components/ui/card";
 import { requireSuperAdminPage } from "@/lib/auth";
 import { CATEGORY_LABEL, STATUS_LABEL } from "@/lib/billing";
 import { q } from "@/lib/db";
+import { planCatalog } from "@/lib/plans";
 import type { LedgerRow, Profile, Tenant } from "@/lib/types";
 import { daysUntil, formatDate } from "@/lib/utils";
 
@@ -115,6 +116,7 @@ export default async function TenantPage({ params, searchParams }: { params: Pro
           </Card>
         </div>
         <TenantActions
+          catalog={await planCatalog()}
           tenant={{
             id: tenant.id,
             name: tenant.name,

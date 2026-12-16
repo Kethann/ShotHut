@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { ArrowLeft, CalendarPlus, CheckSquare, Download, Eye, FileArchive, ImagePlus, Images, Pause, Play, QrCode, Settings2, Sparkles, Trash2, Upload, X } from "lucide-react";
+import { ArrowLeft, CalendarPlus, CheckSquare, Download, Eye, FileArchive, ImagePlus, Images, Pause, Play, QrCode, Settings2, Trash2, Upload, Video, X } from "lucide-react";
 import { QrSheet } from "@/components/gallery/qr-sheet";
 import { Lightbox, type ViewerPhoto } from "@/components/gallery/lightbox";
 import { PeopleRail } from "@/components/photos/people-rail";
@@ -14,9 +14,11 @@ import { renameChapter } from "@/app/studio/events/people-actions";
 import type { Person } from "@/lib/people";
 import { deleteEventPhotos, deleteLiveEvent, extendLiveEvent, updateLiveEvent } from "@/app/studio/events/actions";
 import { CameraList, FtpCard, PairBox, type DeviceRow } from "@/components/events/camera-panel";
+import { CameraSyncWizard, type SavedCamera } from "@/components/studio/camera-sync-wizard";
+import { DeviceBreakdown, type DeviceStatRow } from "@/components/studio/device-breakdown";
+import { StatusTag } from "@/components/events/event-status";
 import { liveState } from "@/components/events/events-list";
 import { QrShareSheet } from "@/components/qr-share";
-import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { Toggle } from "@/components/ui/input";
@@ -24,7 +26,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { StorageMeter } from "@/components/ui/storage-meter";
 import { useToast } from "@/components/ui/toast";
 import { formatBytes } from "@/lib/billing";
-import { countdownLabel, EVENT_PRESETS } from "@/lib/expiry";
+import { countdownLabel, EVENT_PRESETS, NO_EXPIRY_LABEL } from "@/lib/expiry";
 import type { LiveEventStatus } from "@/lib/types";
 import { cn, formatDate } from "@/lib/utils";
 
@@ -40,6 +42,7 @@ interface ConsoleEvent {
   status: LiveEventStatus;
   expires_at: string | null;
   allow_full_res_download: boolean;
+  face_search: boolean;
   watermark_enabled: boolean;
   watermark_downloads: boolean;
   total_downloads: number;
@@ -84,6 +87,8 @@ export function EventConsole({
   ftp,
   storage,
   downloads,
+  viewDevices,
+  cameras,
   isOwner,
   blockReason,
 }: {
@@ -96,6 +101,9 @@ export function EventConsole({
   ftp: { host: string | null; port: number };
   storage: { used: number; limit: number };
   downloads: DownloadRow[];
+  viewDevices: DeviceStatRow[];
+  /** Cameras live now / the plan's limit / the studio's saved camera bodies. */
+  cameras: { live: number; limit: number; saved: SavedCamera[] };
   isOwner: boolean;
   blockReason: string | null;
 }) {
@@ -106,6 +114,11 @@ export function EventConsole({
   const [selectionQr, setSelectionQr] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [syncOpen, setSyncOpen] = useState(false);
+  const [camCount, setCamCount] = useState<{ live: number; limit: number } | null>(null);
+  const camLive = camCount?.live ?? cameras.live;
+  const camLimit = camCount?.limit ?? cameras.limit;
+  const onCamChange = useCallback((live: number, limit: number) => setCamCount({ live, limit }), []);
   const [extendOpen, setExtendOpen] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -214,10 +227,7 @@ export function EventConsole({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="truncate text-2xl font-extrabold tracking-tight md:text-3xl">{ev.title}</h1>
-            <Badge tone={state.tone}>
-              {isLive ? <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-300" /> : null}
-              {state.label}
-            </Badge>
+            <StatusTag label={state.label} tone={state.tone} />
           </div>
           <p className="mt-1 text-sm text-white/55" suppressHydrationWarning>
             {[ev.couple_names, ev.event_date ? formatDate(ev.event_date) : null, ev.venue_name].filter(Boolean).join(" · ")}
@@ -226,6 +236,12 @@ export function EventConsole({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button variant="glass" onClick={() => setSyncOpen(true)} disabled={!isLive}>
+            <Video className="h-5 w-5" /> Connect camera
+            <span className={cn("rounded-full px-2 py-0.5 text-xs font-bold tabular-nums", camLive ? "bg-emerald-400/15 text-emerald-200" : "bg-white/10 text-white/60")}>
+              {camLive} / {camLimit}
+            </span>
+          </Button>
           <Button onClick={() => setQrOpen(true)}>
             <QrCode className="h-5 w-5" /> Guest QR
           </Button>
@@ -234,6 +250,19 @@ export function EventConsole({
           </Button>
         </div>
       </div>
+
+      <CameraSyncWizard
+        eventId={ev.id}
+        gallerySlug={ev.event_slug}
+        open={syncOpen}
+        onClose={() => {
+          setSyncOpen(false);
+          router.refresh();
+        }}
+        saved={cameras.saved}
+        blockReason={blockReason}
+        onChange={onCamChange}
+      />
 
       {blockReason ? <Card className="mb-4 border-amber-400/30 bg-amber-400/10 text-sm">{blockReason}</Card> : null}
       {state.label === "Ended" ? (
@@ -250,31 +279,32 @@ export function EventConsole({
         <div className="min-w-0 space-y-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Card className="p-4">
-              <p className="text-xs uppercase tracking-wider text-white/50">Photos</p>
+              <p className="text-xs text-white/50">Photos</p>
               <p className="mt-1 text-2xl font-bold tabular-nums">{ev.total_photos}</p>
             </Card>
             <Card className="p-4">
-              <p className="text-xs uppercase tracking-wider text-white/50">Size</p>
+              <p className="text-xs text-white/50">Size</p>
               <p className="mt-1 text-2xl font-bold tabular-nums">{formatBytes(ev.total_size_bytes)}</p>
             </Card>
             <Card className="p-4">
-              <p className="flex items-center gap-1 text-xs uppercase tracking-wider text-white/50">
+              <p className="flex items-center gap-1 text-xs text-white/50">
                 <Eye className="h-3.5 w-3.5" /> Views
               </p>
               <p className="mt-1 text-2xl font-bold tabular-nums">{ev.total_guest_views}</p>
             </Card>
             <Card className="p-4">
-              <p className="flex items-center gap-1 text-xs uppercase tracking-wider text-white/50">
+              <p className="flex items-center gap-1 text-xs text-white/50">
                 <Download className="h-3.5 w-3.5" /> Downloads
               </p>
               <p className="mt-1 text-2xl font-bold tabular-nums">{ev.total_downloads}</p>
             </Card>
           </div>
 
+          <DeviceBreakdown rows={viewDevices} />
+
           <Card>
             <SectionTitle
               title="Photos"
-              hint={isLive ? "Updates automatically while the event is live." : undefined}
               action={
                 photos.length ? (
                   <Button
@@ -295,6 +325,9 @@ export function EventConsole({
             <div className="mb-3 flex flex-wrap gap-2">
               <Button variant="glass" size="sm" onClick={() => fileInput.current?.click()} disabled={!!upload || !!blockReason || !isLive}>
                 <Upload className="h-4 w-4" /> {upload ? `Uploading ${upload.done}/${upload.total}…` : "Upload photos"}
+              </Button>
+              <Button variant="glass" size="sm" onClick={() => setSyncOpen(true)} disabled={!isLive}>
+                <Video className="h-4 w-4" /> Live camera sync · {camLive}/{camLimit}
               </Button>
               <input
                 ref={fileInput}
@@ -470,7 +503,7 @@ export function EventConsole({
               <QrCode className="h-4 w-4" /> QR
             </Button>
             <Button size="sm" onClick={createAlbum} disabled={!!blockReason}>
-              <Sparkles className="h-4 w-4" /> Create AR Living Album
+              Create AR album
             </Button>
           </div>
         </div>
@@ -479,11 +512,15 @@ export function EventConsole({
       <QrShareSheet
         open={qrOpen}
         onClose={() => setQrOpen(false)}
-        url={galleryUrl}
+        url={ev.face_search ? `${galleryUrl}?find=me` : galleryUrl}
         title={ev.title}
         filename={ev.event_slug}
         whatsappTo={null}
-        whatsappText={`📸 Live photos from ${ev.couple_names || ev.title}! Open to see every picture as it's taken:`}
+        whatsappText={
+          ev.face_search
+            ? `Live photos from ${ev.couple_names || ev.title}! Open, take a quick selfie, and see every photo you're in:`
+            : `Live photos from ${ev.couple_names || ev.title}! Open to see every picture as it's taken:`
+        }
       />
 
       <PersonSheet
@@ -505,7 +542,7 @@ export function EventConsole({
           onClose={() => setSmartOpen(null)}
           eventId={ev.id}
           allowDownload
-          shareText={`📸 ${ev.couple_names || ev.title}`}
+          shareText={`${ev.couple_names || ev.title}`}
           photoUrl={(id) => `${origin}/d/${id}`}
         />
       ) : null}
@@ -514,10 +551,9 @@ export function EventConsole({
         open={!!selectionQr}
         onClose={() => setSelectionQr(null)}
         title={`QR for ${selected.length} photo${selected.length === 1 ? "" : "s"}`}
-        hint="Opens just these photos"
         url={selectionQr}
         filename={`${ev.event_slug}-selection`}
-        shareText={`📸 Your photos from ${ev.couple_names || ev.title}`}
+        shareText={`Your photos from ${ev.couple_names || ev.title}`}
       />
 
       <Sheet open={settingsOpen} onClose={() => setSettingsOpen(false)} title="Event settings">
@@ -526,6 +562,15 @@ export function EventConsole({
             label="Guests can download Full HD"
             checked={ev.allow_full_res_download}
             onChange={(v) => patch({ allow_full_res_download: v }, v ? "Full HD downloads on." : "Full HD downloads off.")}
+          />
+          <Toggle
+            label="Find photos by face"
+            hint="Turning it off erases this event's face data."
+            checked={ev.face_search}
+            onChange={(v) => {
+              if (!v && !confirm("Turn off face search? This erases the People groups and face data for this event.")) return;
+              patch({ face_search: v }, v ? "Face search on. Faces are being found in all photos." : "Face search off. Face data erased.");
+            }}
           />
           <Toggle
             label="Watermark downloads"
@@ -585,11 +630,12 @@ export function EventConsole({
       </Sheet>
 
       <Sheet open={extendOpen} onClose={() => setExtendOpen(false)} title="Gallery stays online">
-        <p className="mb-3 text-sm text-white/60">Currently: {countdownLabel(ev.expires_at)}. Time is added on top of what&apos;s left.</p>
+        <p className="mb-3 text-sm text-white/60">Currently: {countdownLabel(ev.expires_at)}.</p>
         <div className="grid grid-cols-2 gap-2">
-          {EVENT_PRESETS.map((p) => (
+          {[...EVENT_PRESETS, { id: "never" as const, label: NO_EXPIRY_LABEL }].map((p) => (
             <Button
               key={p.id}
+              className={p.id === "never" ? "col-span-2" : undefined}
               variant="glass"
               size="lg"
               loading={pending}
@@ -597,7 +643,7 @@ export function EventConsole({
                 start(async () => {
                   const r = await extendLiveEvent(ev.id, p.id);
                   if (!r.ok) return toast(r.error, "error");
-                  toast(r.data.expires_at ? `Online until ${formatDate(r.data.expires_at)}.` : "Gallery stays online forever.");
+                  toast(r.data.expires_at ? `Online until ${formatDate(r.data.expires_at)}.` : "Gallery now has no expiry.");
                   setExtendOpen(false);
                   router.refresh();
                 })

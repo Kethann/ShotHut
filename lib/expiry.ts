@@ -1,25 +1,33 @@
 import { APP_TZ } from "@/lib/utils";
 
-/** Album / event expiry presets, shared by server actions and the UI. */
-export type ExpiryPreset = "6m" | "1y" | "2y" | "7d" | "30d" | "lifetime";
+/**
+ * Album / event expiry presets, shared by server actions and the UI.
+ * A null expires_at means "No expiry": the album or gallery stays online until the studio removes it.
+ */
+export type ExpiryPreset = "6m" | "1y" | "2y" | "7d" | "30d";
+
+/** A preset, or no end date at all. */
+export type ExpiryChoice = ExpiryPreset | "never";
+export const NO_EXPIRY_LABEL = "No expiry";
+
+/** Furthest a date picked by hand may be (renewals can extend further, one step at a time). */
+export const MAX_EXPIRY_YEARS = 3;
 
 export const ALBUM_PRESETS: { id: ExpiryPreset; label: string }[] = [
   { id: "6m", label: "+6 Months" },
   { id: "1y", label: "+1 Year" },
   { id: "2y", label: "+2 Years" },
-  { id: "lifetime", label: "Lifetime" },
 ];
 
 export const EVENT_PRESETS: { id: ExpiryPreset; label: string }[] = [
   { id: "7d", label: "+7 Days" },
   { id: "30d", label: "+30 Days" },
+  { id: "6m", label: "+6 Months" },
   { id: "1y", label: "+1 Year" },
-  { id: "lifetime", label: "Lifetime" },
 ];
 
-/** Extends from the current expiry when it is still in the future, otherwise from now. Null = Lifetime. */
-export function applyPreset(preset: ExpiryPreset, current: string | null): Date | null {
-  if (preset === "lifetime") return null;
+/** Extends from the current expiry when it is still in the future, otherwise from now. */
+export function applyPreset(preset: ExpiryPreset, current: string | null): Date {
   const base = new Date(Math.max(Date.now(), current ? new Date(current).getTime() : 0));
   const d = new Date(base);
   if (preset === "6m") d.setMonth(d.getMonth() + 6);
@@ -41,7 +49,7 @@ export function expiryBucket(expiresAt: string | null, soonDays = 15): ExpiryBuc
 }
 
 export function countdownLabel(expiresAt: string | null): string {
-  if (!expiresAt) return "Lifetime";
+  if (!expiresAt) return NO_EXPIRY_LABEL;
   const ms = new Date(expiresAt).getTime() - Date.now();
   const days = Math.ceil(Math.abs(ms) / 86_400_000);
   if (ms <= 0) return days <= 1 ? "Expired today" : `Expired ${days}d ago`;

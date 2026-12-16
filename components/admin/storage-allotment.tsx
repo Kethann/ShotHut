@@ -8,7 +8,7 @@ import { Card, SectionTitle } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
-import { addonQuote, formatGb, formatInr, GIB } from "@/lib/billing";
+import { addonQuote, formatGb, formatInr, GB } from "@/lib/billing";
 import type { PaymentGateway } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -67,7 +67,7 @@ export function StorageAllotment({ tenantId, tenantName, b }: { tenantId: string
 
   const free = Math.max(0, b.limit - b.used);
   const other = Math.max(0, b.used - b.albums - b.events);
-  const delta = (mode === "remove" ? -1 : 1) * gb * GIB;
+  const delta = (mode === "remove" ? -1 : 1) * gb * GB;
   const after = Math.max(0, b.limit + delta);
   const belowUsed = after < b.used;
 
@@ -123,7 +123,7 @@ export function StorageAllotment({ tenantId, tenantName, b }: { tenantId: string
           { label: "Free", value: free },
         ].map((x) => (
           <div key={x.label} className="rounded-2xl bg-white/5 px-2 py-3">
-            <p className="text-xs uppercase tracking-wider text-white/50">{x.label}</p>
+            <p className="text-xs text-white/50">{x.label}</p>
             <p className="mt-0.5 text-xl font-bold tabular-nums">
               {formatGb(x.value)} <span className="text-sm font-medium text-white/50">GB</span>
             </p>

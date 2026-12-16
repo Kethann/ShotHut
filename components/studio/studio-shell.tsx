@@ -1,15 +1,15 @@
 "use client";
-import { Images, Plus, Radio, Settings, Wallet } from "lucide-react";
-import { AppShell, type NavItem } from "@/components/app-shell";
+import { House, Plus, Radio, Settings, Wallet } from "lucide-react";
+import { AppShell, type NavItem, type Workspace } from "@/components/app-shell";
 
 const NAV: NavItem[] = [
-  { href: "/studio", label: "Albums", icon: Images, exact: true },
-  { href: "/studio/events", label: "Live", icon: Radio },
+  { href: "/studio", label: "Home", icon: House, exact: true },
+  { href: "/studio/events", label: "Live events", icon: Radio },
   { href: "/studio/projects/new", label: "New album", icon: Plus, primary: true },
-  { href: "/studio/wallet", label: "Wallet", icon: Wallet },
+  { href: "/studio/wallet", label: "Plan & billing", icon: Wallet },
   { href: "/studio/settings", label: "Settings", icon: Settings },
 ];
 
-export function StudioShell(props: { brandName: string; logoUrl: string | null; subtitle: string; userLabel: string; children: React.ReactNode }) {
+export function StudioShell(props: { brandName: string; workspace: Workspace; children: React.ReactNode }) {
   return <AppShell nav={NAV} {...props} />;
 }

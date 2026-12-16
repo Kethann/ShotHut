@@ -1,15 +1,19 @@
 import { z } from "zod";
 import { q } from "@/lib/db";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { DeviceFields, recordViewDevice } from "@/lib/view-devices";
 
 export const runtime = "nodejs";
 
-const Body = z.object({ projectId: z.string().uuid(), kind: z.enum(["scan", "cta"]) });
+// Device fields are optional so older cached viewers keep counting scans.
+const Body = z.object({ projectId: z.string().uuid(), kind: z.enum(["scan", "cta"]) }).merge(DeviceFields.partial());
 
 export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return new Response(null, { status: 400 });
-  await q("select public.increment_project_counter($1::uuid, $2)", [parsed.data.projectId, parsed.data.kind]).catch((e: unknown) =>
-    console.error("track", e),
-  );
+  if (!(await rateLimit(`track:${clientIp(req)}`, 60, 60_000))) return new Response(null, { status: 429 });
+  const { projectId, kind, device, os } = parsed.data;
+  await q("select public.increment_project_counter($1::uuid, $2)", [projectId, kind]).catch((e: unknown) => console.error("track", e));
+  if (kind === "scan" && device && os) await recordViewDevice("project", projectId, device, os);
   return new Response(null, { status: 204 });
 }

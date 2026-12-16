@@ -1,6 +1,8 @@
 import { Globe, Instagram, MessageCircle } from "lucide-react";
 import { brandStyle, themeClass } from "@/lib/branding";
+import { MadeWithShotHut } from "@/components/gallery/made-with";
 import type { EventStudio } from "@/lib/photo-download";
+import { platformHome } from "@/lib/public-url";
 import { cn, normaliseWhatsapp } from "@/lib/utils";
 
 function host(url: string) {
@@ -16,7 +18,7 @@ export function StudioFrame({ studio, children }: { studio: EventStudio; childre
   const b = studio.branding;
   const website = studio.website_url;
   const wa = studio.whatsapp_number
-    ? `https://wa.me/${normaliseWhatsapp(studio.whatsapp_number)}?text=${encodeURIComponent(`Hi ${studio.studio_name}! I saw your photos at ${studio.couple_names || studio.event_title} 📸`)}`
+    ? `https://wa.me/${normaliseWhatsapp(studio.whatsapp_number)}?text=${encodeURIComponent(`Hi ${studio.studio_name}! I saw your photos at ${studio.couple_names || studio.event_title}`)}`
     : null;
   return (
     <div className={cn(themeClass(b.theme_preset), "app-bg min-h-dvh text-white")} style={brandStyle(b)}>
@@ -41,7 +43,7 @@ export function StudioFrame({ studio, children }: { studio: EventStudio; childre
       <main className="mx-auto max-w-5xl px-3 pb-10 pt-4 sm:px-4">{children}</main>
       <footer className="mx-auto max-w-5xl px-3 pb-10 sm:px-4">
         <div className="glass rounded-3xl p-5 text-center">
-          <p className="text-xs font-semibold uppercase tracking-wider text-white/50">Photography by</p>
+          <p className="text-xs font-semibold text-white/50">Photography by</p>
           <p className="mt-1 text-xl font-extrabold">{studio.studio_name}</p>
           <div className="mx-auto mt-4 grid max-w-sm gap-2">
             {website ? (
@@ -61,6 +63,7 @@ export function StudioFrame({ studio, children }: { studio: EventStudio; childre
             ) : null}
           </div>
         </div>
+        <MadeWithShotHut href={studio.white_label ? null : platformHome()} />
       </footer>
     </div>
   );

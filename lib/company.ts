@@ -7,8 +7,8 @@ const env = (v: string | undefined, fallback: string) => (v && v.trim() ? v.trim
 
 export const COMPANY = {
   /** Product name customers see. */
-  brand: env(process.env.NEXT_PUBLIC_COMPANY_BRAND, "AR Living Albums"),
-  /** Required. Your registered name, e.g. "Ravi Kumar (proprietor of AR Living Albums)" or "AR Living Albums Pvt Ltd". */
+  brand: env(process.env.NEXT_PUBLIC_COMPANY_BRAND, "ShotHut"),
+  /** Required. Your registered name, e.g. "Ravi Kumar (proprietor of ShotHut)" or "ShotHut Pvt Ltd". */
   legalName: env(process.env.NEXT_PUBLIC_COMPANY_LEGAL_NAME, "[Your registered business name]"),
   /** Required. Full postal address. */
   address: env(process.env.NEXT_PUBLIC_COMPANY_ADDRESS, "[Street, City, State, PIN code, India]"),

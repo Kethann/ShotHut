@@ -19,7 +19,7 @@ export function QrSheet({
   open: boolean;
   onClose: () => void;
   title: string;
-  hint: string;
+  hint?: string;
   url: string | null;
   filename: string;
   shareText: string;
@@ -34,7 +34,7 @@ export function QrSheet({
   return (
     <Sheet open={open} onClose={onClose} title={title}>
       <div className="space-y-4">
-        <p className="text-center text-sm text-white/60">{hint}</p>
+        {hint ? <p className="text-center text-sm text-white/60">{hint}</p> : null}
         <div className="mx-auto w-60 rounded-3xl bg-white p-3">
           {png ? <img src={png} alt="QR code" className="w-full" /> : <div className="aspect-square animate-pulse rounded-2xl bg-black/10" />}
         </div>

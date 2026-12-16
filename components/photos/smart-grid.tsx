@@ -119,7 +119,7 @@ export function SmartGrid({
         dayShown = c.day;
         return (
           <section key={c.startsAt} ref={(el) => void (sectionRefs.current[ci] = el)} className="scroll-mt-28 pb-5" data-label={`${c.day} · ${c.title}`}>
-            {newDay ? <p className="px-2.5 pb-1 pt-3 text-xs font-semibold uppercase tracking-[0.14em] text-white/40 sm:px-0">{c.day}</p> : null}
+            {newDay ? <p className="px-2.5 pb-1 pt-3 text-xs font-semibold text-white/40 sm:px-0">{c.day}</p> : null}
             <div className="flex items-end gap-2 px-2.5 pb-2.5 sm:px-0">
               {editing === c.startsAt && onRenameChapter ? (
                 <ChapterEditor

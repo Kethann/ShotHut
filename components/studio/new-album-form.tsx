@@ -11,7 +11,7 @@ export function NewAlbumForm({ showSubClient, importQuery, defaultTitle }: { sho
   return (
     <ProjectDetailsForm
       showSubClient={showSubClient}
-      submitLabel="Continue to photos →"
+      submitLabel="Continue to photos"
       initial={{
         title: defaultTitle,
         client_name: "",

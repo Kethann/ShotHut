@@ -12,8 +12,8 @@ export default async function NewAlbumPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const block = writeBlockReason(tenant) ?? (tenant.uploads_locked ? "New albums are locked for your workspace. Contact support." : null);
   return (
-    <div className="mx-auto max-w-2xl">
-      <PageHeader title="New living album" subtitle="Step 1 of 4 · Album & expiry" />
+    <div className="max-w-3xl">
+      <PageHeader title="New AR album" subtitle="Step 1 of 4" />
       {block ? (
         <Card className="space-y-3 text-center">
           <p className="font-semibold">{block}</p>

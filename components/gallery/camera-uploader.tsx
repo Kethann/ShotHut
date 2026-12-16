@@ -16,6 +16,7 @@ interface Session {
 
 type Phase =
   | { k: "idle" }
+  | { k: "sync"; code: string; password: string }
   | { k: "code"; user_code: string; device_code: string; interval: number; expires: number }
   | { k: "paired"; s: Session }
   | { k: "error"; msg: string };
@@ -35,6 +36,15 @@ export function CameraUploader() {
   const shoot = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    // The studio's Sync QR opens /camera#sync=123456&k=password: sign in with it, then clear it from the address bar.
+    const h = new URLSearchParams(window.location.hash.slice(1));
+    const code = (h.get("sync") ?? "").replace(/\D/g, "");
+    const key = h.get("k") ?? "";
+    if (code.length === 6 && key) {
+      history.replaceState(null, "", window.location.pathname);
+      setPhase({ k: "sync", code, password: key });
+      return;
+    }
     try {
       const raw = localStorage.getItem(STORE);
       if (raw) setPhase({ k: "paired", s: JSON.parse(raw) as Session });
@@ -48,6 +58,28 @@ export function CameraUploader() {
     setPhase({ k: "idle" });
     setStats({ sent: 0, dup: 0, failed: 0, queue: 0 });
   }, []);
+
+  const signInWithSync = useCallback(async (code: string, password: string) => {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/device/sync", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sync_code: code, password }) });
+      const b = (await res.json()) as Partial<Session> & { access_token?: string; error?: string };
+      if (!res.ok || !b.access_token || !b.event_id) return setPhase({ k: "error", msg: b.error ?? "Couldn't connect with that code." });
+      const s: Session = { token: b.access_token, event_id: b.event_id, event_title: b.event_title ?? "Event", upload_url: `/api/events/${b.event_id}/photos` };
+      localStorage.setItem(STORE, JSON.stringify(s));
+      setPhase({ k: "paired", s });
+    } catch {
+      setPhase({ k: "error", msg: "Couldn't reach the server. Check the connection and try again." });
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (phase.k === "sync" && phase.password && phase.code.length === 6) void signInWithSync(phase.code, phase.password);
+    // sign in once when arriving from the QR
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase.k]);
 
   // Poll for approval (RFC 8628 §3.4/3.5).
   useEffect(() => {
@@ -145,11 +177,40 @@ export function CameraUploader() {
         </div>
         <div>
           <h1 className="text-xl font-extrabold">Live camera</h1>
-          <p className="text-sm text-white/55">Send photos straight to the guest gallery</p>
         </div>
       </div>
 
       <div className="mt-8 flex-1 space-y-4">
+        {phase.k === "sync" ? (
+          <Card className="space-y-4">
+            <p className="text-sm text-white/65">Enter the sync code and password from the studio&apos;s Connect Camera screen (or scan its QR code).</p>
+            <Input
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              value={phase.code}
+              onChange={(e) => setPhase({ ...phase, code: e.target.value.replace(/\D/g, "").slice(0, 6) })}
+              placeholder="Sync code"
+              aria-label="6-digit sync code"
+              className="h-14 text-center font-mono text-2xl tracking-[0.3em]"
+            />
+            <Input
+              value={phase.password}
+              onChange={(e) => setPhase({ ...phase, password: e.target.value.trim().toLowerCase() })}
+              autoCapitalize="none"
+              autoCorrect="off"
+              placeholder="Password"
+              aria-label="Sync password"
+              className="text-center font-mono"
+            />
+            <Button size="lg" className="w-full" loading={busy} disabled={phase.code.length !== 6 || phase.password.length < 6} onClick={() => void signInWithSync(phase.code, phase.password)}>
+              Connect
+            </Button>
+            <Button variant="ghost" size="sm" className="w-full" onClick={() => setPhase({ k: "idle" })}>
+              Use a pairing code instead
+            </Button>
+          </Card>
+        ) : null}
+
         {phase.k === "idle" || phase.k === "error" ? (
           <Card className="space-y-4">
             {phase.k === "error" ? <p className="rounded-2xl bg-rose-500/15 px-4 py-3 text-sm text-rose-100">{phase.msg}</p> : null}
@@ -157,6 +218,9 @@ export function CameraUploader() {
             <Input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} placeholder="Name this camera (optional)" aria-label="Camera name" />
             <Button size="lg" className="w-full" loading={busy} onClick={getCode}>
               Get pairing code
+            </Button>
+            <Button variant="ghost" size="sm" className="w-full" onClick={() => setPhase({ k: "sync", code: "", password: "" })}>
+              I have a sync code from the studio
             </Button>
           </Card>
         ) : null}

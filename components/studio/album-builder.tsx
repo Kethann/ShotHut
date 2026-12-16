@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { publishProject, saveScene, updateProjectDetails, type SceneInputT } from "@/app/studio/actions";
 import { QrShareSheet } from "@/components/qr-share";
+import { DeviceBreakdown, type DeviceStatRow } from "@/components/studio/device-breakdown";
 import { ProjectDetailsForm, toActionInput, type DetailsValue } from "@/components/studio/project-details-form";
 import { SpreadCropper, type Box } from "@/components/studio/spread-cropper";
 import { VideoPairCard, type VideoJob } from "@/components/studio/video-pair-card";
@@ -33,12 +34,14 @@ export function AlbumBuilder({
   flags,
   blockReason,
   publicBase,
+  viewDevices,
 }: {
   project: Project;
   embeddings: Record<string, number[]>;
   flags: FeatureFlags;
   blockReason: string | null;
   publicBase: string | null;
+  viewDevices: DeviceStatRow[];
 }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -212,7 +215,7 @@ export function AlbumBuilder({
         });
       try {
         setJob({ label: "Reading video…", fraction: 0 });
-        const prepared = await prepareVideo(file, { maxHeight: 1080, onProgress: (f, label) => setJob({ label, fraction: f }) });
+        const prepared = await prepareVideo(file, { onProgress: (f, label) => setJob({ label, fraction: f }) });
         setJob({ label: "Uploading…", fraction: 0 });
         const asset = await uploadAsset({
           projectId: project.id,
@@ -334,7 +337,7 @@ export function AlbumBuilder({
       setNeedsCompile(false);
       setStatus("published");
       setQrOpen(true);
-      toast("Your album is live 🎉");
+      toast("Album published");
       router.refresh();
     } catch (e) {
       toast(errorMessage(e), "error");
@@ -350,13 +353,13 @@ export function AlbumBuilder({
   };
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="max-w-5xl">
       <div className="mb-5 flex items-center gap-3">
         <Link href="/studio" className="glass grid h-11 w-11 shrink-0 place-items-center rounded-full" aria-label="Back to albums"><ArrowLeft className="h-5 w-5" /></Link>
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-xl font-extrabold tracking-tight md:text-2xl">{project.title}</h1>
           <p className="flex flex-wrap items-center gap-2 text-xs text-white/55">
-            {status === "published" ? <Badge tone="good">● Live</Badge> : <Badge>Draft</Badge>}
+            {status === "published" ? <Badge tone="good">Live</Badge> : <Badge>Draft</Badge>}
             <span suppressHydrationWarning>{countdownLabel(project.expires_at)}</span>
             {project.client_name ? <span>· {project.client_name}</span> : null}
           </p>
@@ -400,7 +403,7 @@ export function AlbumBuilder({
           <ProjectDetailsForm
             showSubClient={flags.enable_sub_clients}
             lockType
-            submitLabel="Save & continue →"
+            submitLabel="Save and continue"
             initial={{
               title: project.title,
               client_name: project.client_name ?? "",
@@ -520,14 +523,12 @@ export function AlbumBuilder({
           <Card className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="flex-1">
               <p className="font-bold">{videosDone} of {targets.length} photos have a video</p>
-              <p className="text-sm text-white/55">Videos are compressed to 1080p H.264 with fast-start streaming before upload.</p>
             </div>
             <label className={cn("bg-brand-gradient text-on-brand flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 text-[15px] font-semibold", locked && "pointer-events-none opacity-50")}>
               <Wand2 className="h-4 w-4" /> Bulk match by filename
               <input type="file" multiple accept="video/*" className="sr-only" onChange={(e) => { if (e.target.files) void bulkMatch(e.target.files); e.target.value = ""; }} />
             </label>
           </Card>
-          {status === "published" ? <p className="text-center text-xs text-white/50">Swapping a video updates the live album instantly — no QR reprint needed.</p> : null}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {targets.map((t, i) => (
               <VideoPairCard
@@ -564,13 +565,17 @@ export function AlbumBuilder({
             <Check ok text={`Expiry: ${countdownLabel(project.expires_at)} (change in step 1)`} />
           </Card>
 
+          {status === "published" ? (
+            <DeviceBreakdown rows={viewDevices} hint={`${project.total_scans} scans so far. Each visit counts once.`} />
+          ) : null}
+
           <CtaEditor ctas={ctas} onChange={(c) => void persist({ ctas: c }, false)} />
 
           {publishing ? (
             <Card className="space-y-2">
               <p className="flex items-center gap-2 text-sm font-semibold"><Loader2 className="h-4 w-4 animate-spin" /> {publishing.label}</p>
               <div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="bg-brand-gradient h-full transition-[width]" style={{ width: `${Math.round(publishing.fraction * 100)}%` }} /></div>
-              <p className="text-xs text-white/50">Keep this tab open — it takes about a second per photo.</p>
+              <p className="text-xs text-white/50">Keep this tab open.</p>
             </Card>
           ) : (
             <div className="flex flex-col gap-2 sm:flex-row">
@@ -593,7 +598,7 @@ export function AlbumBuilder({
         title={project.title}
         filename={project.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40) || "album"}
         whatsappTo={project.client_whatsapp}
-        whatsappText={`Your AR Living Album "${project.title}" is ready! Open this link, then point your camera at the photos:`}
+        whatsappText={`Your AR album "${project.title}" is ready! Open this link, then point your camera at the photos:`}
       />
     </div>
   );
@@ -641,7 +646,7 @@ function CtaEditor({ ctas, onChange }: { ctas: SceneCta[]; onChange: (c: SceneCt
     <Card className="space-y-3">
       <div>
         <h3 className="flex items-center gap-2 font-bold"><Link2 className="h-4 w-4" /> Buttons for guests</h3>
-        <p className="text-sm text-white/55">Up to 2 buttons in the viewer. Leave empty to show your studio&apos;s WhatsApp.</p>
+        <p className="text-sm text-white/55">Up to 2 buttons.</p>
       </div>
       {ctas.map((c) => (
         <div key={c.id} className="flex items-center gap-2 rounded-2xl bg-white/6 px-3 py-2">

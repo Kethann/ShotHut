@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Toggle } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
-import { EVENT_PRESETS, type ExpiryPreset } from "@/lib/expiry";
+import { EVENT_PRESETS, NO_EXPIRY_LABEL, type ExpiryChoice } from "@/lib/expiry";
 import { cn } from "@/lib/utils";
 
 export function CreateEventSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -18,7 +18,7 @@ export function CreateEventSheet({ open, onClose }: { open: boolean; onClose: ()
     couple_names: "",
     event_date: "",
     venue_name: "",
-    expiry: "30d" as ExpiryPreset,
+    expiry: "30d" as ExpiryChoice,
     allow_full_res_download: true,
     watermark_enabled: false,
     watermark_downloads: true,
@@ -54,8 +54,8 @@ export function CreateEventSheet({ open, onClose }: { open: boolean; onClose: ()
         </Field>
         <div className="space-y-1.5">
           <span className="text-sm font-semibold text-white/85">Gallery stays online for</span>
-          <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Gallery expiry">
-            {EVENT_PRESETS.map((p) => (
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5" role="radiogroup" aria-label="Gallery expiry">
+            {[...EVENT_PRESETS, { id: "never" as const, label: NO_EXPIRY_LABEL }].map((p) => (
               <button
                 type="button"
                 role="radio"

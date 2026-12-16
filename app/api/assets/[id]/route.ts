@@ -8,7 +8,7 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   try {
     const { tenant } = await requireCreator();
     const { id } = await ctx.params;
-    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(400, "Invalid file id.");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new HttpError(400, "Invalid file id.");
     let key: string;
     try {
       const row = await one<{ k: string }>("select public.delete_media_asset_and_reclaim_storage($1::uuid, $2::uuid) as k", [id, tenant.id]);

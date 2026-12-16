@@ -41,7 +41,7 @@ export function PeopleRail({
   return (
     <div className={cn("relative", className)}>
       <div className="flex items-baseline justify-between gap-3 px-1 pb-2">
-        <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-white/45">People</p>
+        <p className="text-[13px] font-semibold text-white/45">People</p>
         {indexing ? (
           <p className="text-xs tabular-nums text-white/45">
             Finding faces · {progress.done}/{progress.total}

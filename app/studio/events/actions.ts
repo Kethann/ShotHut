@@ -1,10 +1,13 @@
 "use server";
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { forgetCached } from "@/lib/micro-cache";
 import { z } from "zod";
 import { HttpError, requireCreator, writeBlockReason } from "@/lib/auth";
 import { one, pgRaised, q } from "@/lib/db";
-import { applyPreset, type ExpiryPreset } from "@/lib/expiry";
+import { applyPreset, type ExpiryChoice, type ExpiryPreset } from "@/lib/expiry";
+import { kickIndexer } from "@/lib/photo-index/indexer";
+import { requireLiveEvents } from "@/lib/plan-gates";
 import { hashPassword } from "@/lib/password";
 import { rateLimit } from "@/lib/rate-limit";
 import { open, randomSecret, seal } from "@/lib/secret-box";
@@ -26,7 +29,12 @@ async function run<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
 }
 
 const uuid = z.string().uuid();
-const presetSchema = z.enum(["7d", "30d", "1y", "lifetime", "6m", "2y"]);
+const presetSchema = z.enum(["7d", "30d", "1y", "6m", "2y", "never"]);
+
+/** "never" = No expiry (null). */
+function expiryFor(choice: ExpiryChoice, current: string | null): Date | null {
+  return choice === "never" ? null : applyPreset(choice as ExpiryPreset, current);
+}
 
 async function ownEvent(tenantId: string, id: string): Promise<LiveEvent> {
   const e = await one<LiveEvent>("select * from public.live_events where id = $1 and tenant_id = $2", [uuid.parse(id), tenantId]);
@@ -51,14 +59,16 @@ export async function createLiveEvent(input: CreateEventInput): Promise<ActionRe
     const { tenant } = await requireCreator();
     const block = writeBlockReason(tenant) ?? (tenant.uploads_locked ? "Uploads are locked for your workspace. Contact support." : null);
     if (block) throw new HttpError(402, block);
+    requireLiveEvents(tenant);
     const d = CreateEvent.parse(input);
-    const expires = applyPreset(d.expiry as ExpiryPreset, null);
+    const expires = expiryFor(d.expiry, null);
     const password = randomSecret(10);
     const passwordHash = await hashPassword(password);
     const base = slugify(d.couple_names || d.title).slice(0, 60).replace(/-+$/, "") || "event";
 
     for (let attempt = 0; attempt < 6; attempt++) {
-      const suffix = randomBytes(3).toString("hex");
+      // 10 hex characters: a gallery can't be found by guessing, only from its QR or link.
+      const suffix = randomBytes(5).toString("hex");
       const slug = `${base}-${suffix}`.replace(/^-+/, "");
       const ftpUser = `ev-${randomBytes(4).toString("hex")}`;
       try {
@@ -99,6 +109,7 @@ const UpdateEvent = z.object({
   allow_full_res_download: z.boolean().optional(),
   watermark_enabled: z.boolean().optional(),
   watermark_downloads: z.boolean().optional(),
+  face_search: z.boolean().optional(),
   status: z.enum(["active", "paused"]).optional(),
 });
 export type UpdateEventInput = z.input<typeof UpdateEvent>;
@@ -116,7 +127,8 @@ export async function updateLiveEvent(id: string, input: UpdateEventInput): Prom
          allow_full_res_download = coalesce($7, allow_full_res_download),
          watermark_enabled = coalesce($8, watermark_enabled),
          status = coalesce($9::public.live_event_status, status),
-         watermark_downloads = coalesce($10, watermark_downloads)
+         watermark_downloads = coalesce($10, watermark_downloads),
+         face_search = coalesce($11, face_search)
        where id = $1`,
       [
         ev.id,
@@ -129,19 +141,28 @@ export async function updateLiveEvent(id: string, input: UpdateEventInput): Prom
         d.watermark_enabled ?? null,
         d.status ?? null,
         d.watermark_downloads ?? null,
+        d.face_search ?? null,
       ],
     );
+    if (d.face_search !== undefined && d.face_search !== ev.face_search) {
+      // Off: erase this event's face data now. On: find faces again in every photo.
+      const r = await one<{ r: { avatar_keys: string[] } }>("select public.forget_event_faces($1, $2) as r", [ev.id, d.face_search]);
+      const store = await storage();
+      await Promise.all((r?.r.avatar_keys ?? []).map((k) => store.deleteObject(k).catch(() => undefined)));
+      if (d.face_search) kickIndexer();
+    }
+    forgetCached(`ev:${ev.id}:`);
     revalidatePath(`/studio/events/${ev.id}`);
     revalidatePath("/studio/events");
     return undefined;
   });
 }
 
-export async function extendLiveEvent(id: string, preset: ExpiryPreset): Promise<ActionResult<{ expires_at: string | null }>> {
+export async function extendLiveEvent(id: string, preset: ExpiryChoice): Promise<ActionResult<{ expires_at: string | null }>> {
   return run(async () => {
     const { tenant } = await requireCreator();
     const ev = await ownEvent(tenant.id, id);
-    const next = applyPreset(presetSchema.parse(preset) as ExpiryPreset, ev.expires_at);
+    const next = expiryFor(presetSchema.parse(preset), ev.expires_at);
     await q(
       "update public.live_events set expires_at = $2::timestamptz, status = case when status = 'expired' then 'active' else status end where id = $1",
       [ev.id, next?.toISOString() ?? null],
@@ -192,6 +213,7 @@ export async function deleteEventPhotos(eventId: string, photoIds: string[]): Pr
       const left = new Set((await q<{ id: string }>("select id from public.person_clusters where id = any($1::uuid[])", [`{${people.map((p) => p.id).join(",")}}`])).map((p) => p.id));
       await Promise.allSettled(people.filter((p) => !left.has(p.id) && p.avatar_r2_key).map((p) => store.deleteObject(p.avatar_r2_key!)));
     }
+    forgetCached(`ev:${ev.id}:`);
     revalidatePath(`/studio/events/${ev.id}`);
     return { deleted };
   });

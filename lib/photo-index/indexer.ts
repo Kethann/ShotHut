@@ -2,8 +2,8 @@ import "server-only";
 import { one, q } from "@/lib/db";
 import { eventPrefix, storage } from "@/lib/storage";
 import { readCaptureInfo } from "./capture";
-import { facesAvailable, findFaces, vectorLiteral } from "./faces";
-import { dHash, sharpnessScore } from "./quality";
+import { eyesLookClosed, facesAvailable, findFaces, vectorLiteral } from "./faces";
+import { brightnessScore, dHash, sharpnessScore } from "./quality";
 
 /**
  * A durable queue in Postgres: event_photos.index_status = pending → processing → done | failed.
@@ -14,6 +14,40 @@ const MAX_ATTEMPTS = 3;
 // A worker that dies mid-photo (crash, redeploy) loses its claim after this; a photo takes seconds, a batch < 1 min.
 const CLAIM_TIMEOUT = "3 minutes";
 const WORKING_PX = 1600;
+/**
+ * Face similarity (cosine, AuraFace with flip averaging) needed to join an existing person.
+ * Same person, different expression / make-up / light: usually 0.55–0.85. Different people: under ~0.35.
+ * Tune on your own photos with `npm run faces:eval -- <folder>`.
+ */
+const FACE_MATCH_THRESHOLD = Number(process.env.FACE_MATCH_THRESHOLD ?? 0.52);
+/** Faces below this quality (tiny, side-on, blurred) don't start people or steer them. */
+const MIN_FACE_QUALITY = Number(process.env.MIN_FACE_QUALITY ?? 0.35);
+/** Average similarity at which two groups are taken to be the same person and merged. */
+const MERGE_THRESHOLD = Number(process.env.FACE_MERGE_THRESHOLD ?? 0.5);
+const CONSOLIDATE_EVERY_MS = 60_000;
+/** Bump when the studio's AI-sort signals change; older photos can then be re-queued from the studio home. */
+export const INSIGHTS_VERSION = 1;
+const lastConsolidated = new Map<string, number>();
+/** Events indexed since their last merge pass: given a final pass once the queue is empty. */
+const unmerged = new Set<string>();
+
+/** Merges people split into two groups. At most once a minute per event, after indexing. */
+export async function consolidatePeople(eventId: string, force = false): Promise<number> {
+  const now = Date.now();
+  if (!force && now - (lastConsolidated.get(eventId) ?? 0) < CONSOLIDATE_EVERY_MS) return 0;
+  lastConsolidated.set(eventId, now);
+  unmerged.delete(eventId);
+  const r = await one<{ r: { merges: number; orphan_avatar_keys: string[] } }>("select public.consolidate_person_clusters($1, $2::real) as r", [
+    eventId,
+    MERGE_THRESHOLD,
+  ]);
+  const keys = r?.r.orphan_avatar_keys ?? [];
+  if (keys.length) {
+    const store = await storage();
+    await Promise.all(keys.map((k) => store.deleteObject(k).catch(() => undefined)));
+  }
+  return r?.r.merges ?? 0;
+}
 
 interface QueuedPhoto {
   id: string;
@@ -23,6 +57,7 @@ interface QueuedPhoto {
   original_filename: string | null;
   captured_at: string;
   index_attempts: number;
+  face_search: boolean;
 }
 
 export async function claimPhotos(limit: number): Promise<QueuedPhoto[]> {
@@ -34,7 +69,8 @@ export async function claimPhotos(limit: number): Promise<QueuedPhoto[]> {
          order by captured_at
          limit $1
          for update skip locked)
-     returning p.id, p.tenant_id, p.event_id, p.full_res_r2_key, p.original_filename, p.captured_at, p.index_attempts`,
+     returning p.id, p.tenant_id, p.event_id, p.full_res_r2_key, p.original_filename, p.captured_at, p.index_attempts,
+               coalesce((select e.face_search from public.live_events e where e.id = p.event_id), false) as face_search`,
     [limit],
   );
 }
@@ -59,13 +95,16 @@ export async function indexPhoto(p: QueuedPhoto): Promise<void> {
   const img = sharp(buffer, { failOn: "none" }).rotate();
 
   await applyCaptureInfo(p.id, buffer, p.original_filename);
-  const [sharpness, hash] = await Promise.all([sharpnessScore(img), dHash(img)]);
-  await q("update public.event_photos set sharpness_score = $2, phash = $3::bigint where id = $1", [p.id, sharpness, hash]);
+  const [sharpness, hash, brightness] = await Promise.all([sharpnessScore(img), dHash(img), brightnessScore(img)]);
+  await q("update public.event_photos set sharpness_score = $2, phash = $3::bigint, brightness = $4 where id = $1", [p.id, sharpness, hash, brightness]);
   await q("select public.assign_burst_group($1)", [p.id]);
 
   let faceCount = 0;
+  let eyesClosed = 0;
   const already = await one<{ n: number }>("select count(*)::int as n from public.detected_faces where photo_id = $1", [p.id]);
-  if (facesAvailable() && !already?.n) {
+  // Faces are always counted and eyes checked (studio AI sort); identities are only stored when face search is on.
+  const storeFaces = p.face_search && !already?.n;
+  if (facesAvailable()) {
     const { data, info } = await img
       .clone()
       .resize({ width: WORKING_PX, height: WORKING_PX, fit: "inside", withoutEnlargement: true })
@@ -74,13 +113,14 @@ export async function indexPhoto(p: QueuedPhoto): Promise<void> {
       .raw()
       .toBuffer({ resolveWithObject: true });
     const working = { data, width: info.width, height: info.height };
-    const faces = await findFaces(working);
-    for (const f of faces) {
-      const r = await one<{ r: { cluster_id: string; needs_avatar: boolean } }>(
-        "select public.match_or_create_person_cluster($1, $2, $3, $4::vector, $5::jsonb, null, null, $6::real, $7::real) as r",
-        [p.tenant_id, p.event_id, p.id, vectorLiteral(f.embedding), JSON.stringify(f.bbox), Number(process.env.FACE_MATCH_THRESHOLD ?? 0.58), f.score],
+    const faces = await findFaces(working, { embed: storeFaces });
+    eyesClosed = faces.filter(eyesLookClosed).length;
+    for (const f of storeFaces ? faces : []) {
+      const r = await one<{ r: { cluster_id: string | null; needs_avatar: boolean } }>(
+        "select public.index_detected_face($1, $2, $3, $4::vector, $5::jsonb, $6::real, $7::real, $8::real, $9::real) as r",
+        [p.tenant_id, p.event_id, p.id, vectorLiteral(f.embedding), JSON.stringify(f.bbox), f.score, f.quality, FACE_MATCH_THRESHOLD, MIN_FACE_QUALITY],
       );
-      if (r?.r.needs_avatar) {
+      if (r?.r.needs_avatar && r.r.cluster_id) {
         // One avatar file per person (stable key) — a better face simply overwrites it.
         const pad = Math.max(f.box.w, f.box.h) * 0.45;
         const side = Math.round(Math.max(f.box.w, f.box.h) + pad * 2);
@@ -100,17 +140,23 @@ export async function indexPhoto(p: QueuedPhoto): Promise<void> {
         ]);
       }
     }
-    faceCount = faces.length;
+    faceCount = Math.max(faces.length, already?.n ?? 0);
   } else {
     faceCount = already?.n ?? 0;
   }
-  await q("update public.event_photos set face_count = $2, index_status = 'done', indexed_at = now(), index_claimed_at = null where id = $1", [p.id, faceCount]);
+  await q(
+    "update public.event_photos set face_count = $2, eyes_closed_count = $3, insights_version = $4, index_status = 'done', indexed_at = now(), index_claimed_at = null where id = $1",
+    [p.id, faceCount, eyesClosed, INSIGHTS_VERSION],
+  );
 }
 
 /** Indexes up to `limit` queued photos. Returns how many it processed. */
 export async function drainIndexQueue(limit = 8): Promise<number> {
   const batch = await claimPhotos(limit);
+  const events = new Set<string>();
   for (const p of batch) {
+    events.add(p.event_id);
+    unmerged.add(p.event_id);
     try {
       await indexPhoto(p);
     } catch (e) {
@@ -120,6 +166,9 @@ export async function drainIndexQueue(limit = 8): Promise<number> {
         [p.id, MAX_ATTEMPTS],
       ).catch(() => undefined);
     }
+  }
+  for (const eventId of events) {
+    await consolidatePeople(eventId).catch((e: unknown) => console.error(`[photo-index] merge ${eventId}:`, e instanceof Error ? e.message : e));
   }
   return batch.length;
 }
@@ -143,6 +192,7 @@ export function kickIndexer(): void {
         while ((await drainIndexQueue(4)) > 0) {
           /* keep going until the queue is empty */
         }
+        for (const eventId of [...unmerged]) await consolidatePeople(eventId, true).catch(() => undefined);
       } while (s.again);
     } catch (e) {
       console.error("[photo-index] runner stopped:", e);

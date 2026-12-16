@@ -1,19 +1,21 @@
 import { cn } from "@/lib/utils";
 
-type Tone = "neutral" | "good" | "warn" | "bad" | "brand";
+type Tone = "neutral" | "good" | "warn" | "bad" | "brand" | "gold";
+/* Album-house tags: ruby for live, brass for heads-up, outlined ruby for trouble, ivory-on-velvet for plain facts.
+   No status dots; the colour of the tag carries the meaning. */
 const tones: Record<Tone, string> = {
-  neutral: "bg-white/[0.06] text-white/75 ring-white/10",
-  good: "bg-emerald-400/10 text-emerald-200 ring-emerald-400/20",
-  warn: "bg-amber-400/10 text-amber-200 ring-amber-400/20",
-  bad: "bg-rose-500/10 text-rose-200 ring-rose-400/25",
+  neutral: "bg-white/[0.06] text-white/80 ring-edge",
+  good: "bg-[var(--brand)] text-white ring-transparent",
+  warn: "bg-[color-mix(in_srgb,var(--gold)_16%,transparent)] text-[var(--gold)] ring-[color-mix(in_srgb,var(--gold)_45%,transparent)]",
+  bad: "bg-[color-mix(in_srgb,var(--brand)_14%,transparent)] text-[color-mix(in_oklab,var(--brand)_55%,#fff)] ring-[color-mix(in_srgb,var(--brand)_55%,transparent)]",
   brand: "bg-brand-gradient text-on-brand ring-transparent",
+  /* Recommendation (Popular, Best value): solid gilt with dark ink, so it reads as a highlight, not a warning. */
+  gold: "bg-[linear-gradient(135deg,#f3d99b,var(--gold)_55%,#b8893f)] text-[#2a0a0c] ring-[color-mix(in_srgb,#fff_35%,transparent)] shadow-[0_2px_10px_-2px_color-mix(in_srgb,var(--gold)_55%,transparent)]",
 };
-const dots: Partial<Record<Tone, string>> = { good: "bg-emerald-400", warn: "bg-amber-400", bad: "bg-rose-400" };
 
 export function Badge({ tone = "neutral", children, className }: { tone?: Tone; children: React.ReactNode; className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset", tones[tone], className)}>
-      {dots[tone] ? <span className={cn("h-1.5 w-1.5 rounded-full", dots[tone])} /> : null}
+    <span className={cn("inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[11px] font-semibold ring-1 ring-inset", tones[tone], className)}>
       {children}
     </span>
   );

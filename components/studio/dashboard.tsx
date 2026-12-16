@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import {
-  AlertTriangle, Bell, CalendarClock, Eye, HardDrive, Images, MessageCircle, MoreHorizontal, Plus, RefreshCw, ScanLine, Trash2, Wallet,
+  AlertTriangle, Bell, CalendarClock, Eye, HardDrive, Images, LayoutGrid, MessageCircle, MoreHorizontal, Plus, RefreshCw, ScanLine, Square, Trash2, Wallet,
 } from "lucide-react";
 import { deleteProject, extendProjectExpiry, markNotificationsRead, whatsappReminder } from "@/app/studio/actions";
 import { PageHeader } from "@/components/app-shell";
@@ -14,9 +14,11 @@ import { Sheet } from "@/components/ui/sheet";
 import { StorageMeter } from "@/components/ui/storage-meter";
 import { useToast } from "@/components/ui/toast";
 import { formatBytes, usageLevel, usagePercent } from "@/lib/billing";
-import { ALBUM_PRESETS, countdownLabel, expiryBucket, type ExpiryBucket, type ExpiryPreset } from "@/lib/expiry";
+import { ALBUM_PRESETS, countdownLabel, expiryBucket, NO_EXPIRY_LABEL, type ExpiryBucket, type ExpiryChoice } from "@/lib/expiry";
 import { cn, daysUntil, formatDate } from "@/lib/utils";
 import type { CreatorNotification, Project } from "@/lib/types";
+import type { InsightSummary } from "@/lib/studio/insight-categories";
+import { PhotoSortHero } from "./photo-sort-hero";
 
 type Filter = "all" | "active" | "expiring" | "expired" | "lifetime";
 const FILTERS: { id: Filter; label: string }[] = [
@@ -24,7 +26,7 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: "active", label: "Active" },
   { id: "expiring", label: "Expiring soon" },
   { id: "expired", label: "Expired" },
-  { id: "lifetime", label: "Lifetime" },
+  { id: "lifetime", label: "No end date" },
 ];
 
 const bucketTone: Record<ExpiryBucket, "good" | "warn" | "bad" | "neutral"> = { active: "good", expiring: "warn", expired: "bad", lifetime: "neutral" };
@@ -34,13 +36,22 @@ export function StudioDashboard({
   isOwner,
   projects,
   notifications,
+  insights,
 }: {
   tenant: { name: string; used: number; limit: number; subscriptionEnd: string; blockReason: string | null };
   isOwner: boolean;
   projects: Project[];
   notifications: CreatorNotification[];
+  insights: InsightSummary;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
+  const [large, setLarge] = useState(false);
+  useEffect(() => setLarge(localStorage.getItem("arl.albums.large") === "1"), []);
+  const toggleLarge = () =>
+    setLarge((v) => {
+      localStorage.setItem("arl.albums.large", v ? "0" : "1");
+      return !v;
+    });
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [menuFor, setMenuFor] = useState<Project | null>(null);
 
@@ -60,22 +71,16 @@ export function StudioDashboard({
 
   return (
     <>
-      <PageHeader
-        title="Your albums"
-        subtitle={`${projects.length} album${projects.length === 1 ? "" : "s"} · ${tenant.name}`}
-        action={
-          <div className="flex gap-2">
-            {alerts.length ? (
-              <Button variant="glass" onClick={() => setAlertsOpen(true)}>
-                <Bell className="h-4 w-4" /> Alerts <Badge tone="warn">{alerts.length}</Badge>
-              </Button>
-            ) : null}
-            <ButtonLink href="/studio/projects/new" className="hidden md:inline-flex">
-              <Plus className="h-4 w-4" /> New album
-            </ButtonLink>
-          </div>
-        }
-      />
+      <PageHeader title="Home" subtitle={`${projects.length} album${projects.length === 1 ? "" : "s"} and ${insights.analysed.toLocaleString("en-IN")} event photos`} />
+
+      {/* Quick actions: the things studios do most, big and first. */}
+      <nav aria-label="Quick actions" className="mb-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+        <QuickAction href="/studio/projects/new" label="New album" primary />
+        <QuickAction href="/studio/events" label="Live events" />
+        <QuickAction onClick={() => setAlertsOpen(true)} label="Renewals" sub={alerts.length ? `${alerts.length} need attention` : "All up to date"} badge={alerts.length || undefined} />
+        {isOwner ? <QuickAction href="/studio/wallet" label="Plan & billing" /> : null}
+        <QuickAction href="/studio/settings" label="Settings" className="hidden lg:flex" />
+      </nav>
 
       {tenant.blockReason ? (
         <Card className="mb-5 flex flex-col gap-3 border-amber-400/30 bg-amber-400/10 sm:flex-row sm:items-center">
@@ -85,19 +90,21 @@ export function StudioDashboard({
         </Card>
       ) : null}
 
+      <PhotoSortHero initial={insights} />
+
       <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <Card>
           <div className="mb-3 flex items-center justify-between">
             <p className="flex items-center gap-2 text-sm font-semibold text-white/70"><HardDrive className="h-4 w-4" /> Storage</p>
             {isOwner ? (
               <Link href="/studio/wallet" className={cn("hit relative text-sm font-semibold", usageLevel(pct) === "ok" ? "text-white/60" : "text-[var(--brand)]")}>
-                Recharge →
+                Add storage
               </Link>
             ) : null}
           </div>
           <StorageMeter used={tenant.used} limit={tenant.limit} />
         </Card>
-        <Stat label="Guest scans" value={scans.toLocaleString("en-IN")} sub="across all albums" />
+        <Stat label="Guest scans" value={scans.toLocaleString("en-IN")} />
         <Stat label="Plan" value={planDays > 0 ? `${planDays} days` : "Expired"} sub={`renews ${formatDate(tenant.subscriptionEnd)}`} />
       </div>
 
@@ -117,14 +124,26 @@ export function StudioDashboard({
         </Card>
       ) : null}
 
-      <div className="no-scrollbar -mx-4 mb-4 mt-7 flex gap-2 overflow-x-auto px-4">
+      <div className="mb-3 mt-9 flex items-end justify-between gap-3">
+        <h2 className="font-display text-[28px] leading-none md:text-[32px]">Your albums</h2>
+        <button
+          onClick={toggleLarge}
+          aria-pressed={large}
+          className="inline-flex h-10 items-center gap-2 rounded-full bg-white/[0.06] px-3.5 text-sm font-semibold text-white/75 ring-1 ring-inset ring-white/10 transition hover:bg-white/[0.1] active:scale-95"
+        >
+          {large ? <LayoutGrid className="h-4 w-4" /> : <Square className="h-4 w-4" />} {large ? "Compact" : "Bigger photos"}
+        </button>
+      </div>
+      <div className="no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4">
         {FILTERS.map((f) => {
           const count = f.id === "all" ? projects.length : projects.filter((p) => expiryBucket(p.expires_at) === f.id).length;
+          // Older albums may have no end date; the chip only shows while any are left.
+          if (f.id === "lifetime" && !count) return null;
           return (
             <button
               key={f.id}
               onClick={() => setFilter(f.id)}
-              className={cn("h-10 shrink-0 rounded-full px-4 text-sm font-semibold transition", filter === f.id ? "bg-white text-ink-950" : "bg-white/8 text-white/70 hover:bg-white/12")}
+              className={cn("h-11 shrink-0 rounded-full px-4 text-sm font-semibold transition active:scale-95", filter === f.id ? "bg-white text-ink-950 shadow-[0_8px_20px_-10px_rgb(255_255_255/0.5)]" : "bg-white/[0.06] text-white/70 ring-1 ring-inset ring-white/10 hover:bg-white/[0.1]")}
             >
               {f.label} <span className="opacity-60">{count}</span>
             </button>
@@ -135,14 +154,14 @@ export function StudioDashboard({
       {shown.length === 0 ? (
         <EmptyState
           icon={<Images className="h-7 w-7" />}
-          title={projects.length ? "Nothing here" : "Create your first living album"}
-          text={projects.length ? "No albums match this filter." : "Add photos, attach a video to each, and print the QR. Guests scan and watch — no app needed."}
+          title={projects.length ? "Nothing here" : "Create your first AR album"}
+          text={projects.length ? "No albums match this filter." : "Add photos, attach a video to each, and print the QR."}
           action={!projects.length ? <ButtonLink href="/studio/projects/new"><Plus className="h-4 w-4" /> New album</ButtonLink> : undefined}
         />
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 min-[1900px]:grid-cols-4">
+        <div className={cn("grid grid-cols-1 gap-3", large ? "lg:grid-cols-2 min-[1900px]:grid-cols-3" : "sm:grid-cols-2 xl:grid-cols-3 min-[1900px]:grid-cols-4")}>
           {shown.map((p) => (
-            <AlbumCard key={p.id} p={p} onMenu={() => setMenuFor(p)} />
+            <AlbumCard key={p.id} p={p} large={large} onMenu={() => setMenuFor(p)} />
           ))}
         </div>
       )}
@@ -153,20 +172,53 @@ export function StudioDashboard({
   );
 }
 
-function AlbumCard({ p, onMenu }: { p: Project; onMenu: () => void }) {
+function QuickAction({
+  href, onClick, label, sub, primary, badge, className,
+}: {
+  href?: string;
+  onClick?: () => void;
+  label: string;
+  sub?: string;
+  primary?: boolean;
+  badge?: number;
+  className?: string;
+}) {
+  // Plain, labelled buttons: the words say where each goes, so no icon tiles. The main action is the one filled in ruby.
+  const cls = cn(
+    "relative flex min-h-[4.5rem] flex-col justify-center rounded-2xl px-4 py-3 text-left ring-1 ring-inset transition-colors duration-150 active:scale-[0.98]",
+    primary ? "bg-[var(--brand)] text-on-brand ring-black/10 hover:bg-[var(--brand-2)]" : "bg-white/[0.04] ring-edge hover:bg-white/[0.08]",
+    className,
+  );
+  const body = (
+    <>
+      <span className="min-w-0">
+        <span className="block truncate text-[15px] font-semibold">{label}</span>
+        {sub ? <span className={cn("block truncate text-xs", primary ? "opacity-80" : "text-white/50")}>{sub}</span> : null}
+      </span>
+      {badge ? <span className="absolute right-2.5 top-2.5 grid h-5 min-w-5 place-items-center rounded-full bg-[var(--brand)] px-1.5 text-[11px] font-bold text-white">{badge}</span> : null}
+    </>
+  );
+  return href ? (
+    <Link href={href} className={cls}>{body}</Link>
+  ) : (
+    <button onClick={onClick} className={cls}>{body}</button>
+  );
+}
+
+function AlbumCard({ p, large, onMenu }: { p: Project; large: boolean; onMenu: () => void }) {
   const bucket = expiryBucket(p.expires_at);
   const cover = p.scene_config.targets[0]?.crop_url;
   const videos = p.scene_config.targets.filter((t) => t.video_url).length;
   return (
-    <Card className="group overflow-hidden p-0">
+    <Card className="cv-auto group overflow-hidden p-0">
       <Link href={`/studio/projects/${p.id}`} className="block">
-        <div className="relative aspect-[16/9] bg-white/5">
-          {cover ? <img src={cover} alt="" loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" /> : <div className="grid h-full place-items-center text-white/30"><Images className="h-10 w-10" /></div>}
+        <div className={cn("relative overflow-hidden bg-white/5", large ? "aspect-[4/3]" : "aspect-[16/10]")}>
+          {cover ? <img src={cover} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" /> : <div className="grid h-full place-items-center text-white/30"><Images className="h-10 w-10" /></div>}
           <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/70 to-transparent" />
           <div className="absolute left-3 top-3 flex gap-1.5">
             {p.status === "draft" ? <Badge>Draft</Badge> : null}
             {p.status === "archived" ? <Badge>Archived</Badge> : null}
-            {p.status === "published" && bucket !== "expired" ? <Badge tone="good">● Live</Badge> : null}
+            {p.status === "published" && bucket !== "expired" ? <Badge tone="good">Live</Badge> : null}
           </div>
           <Badge tone={bucketTone[bucket]} className="absolute right-3 top-3">
             <CalendarClock className="h-3 w-3" /> <span suppressHydrationWarning>{countdownLabel(p.expires_at)}</span>
@@ -183,7 +235,7 @@ function AlbumCard({ p, onMenu }: { p: Project; onMenu: () => void }) {
             <span className="flex items-center gap-1"><HardDrive className="h-3.5 w-3.5" /> {formatBytes(p.total_size_bytes)}</span>
           </div>
         </Link>
-        <button onClick={onMenu} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/8 hover:bg-white/14" aria-label={`Actions for ${p.title}`}>
+        <button onClick={onMenu} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/8 transition active:scale-90 hover:bg-white/14" aria-label={`Actions for ${p.title}`}>
           <MoreHorizontal className="h-5 w-5" />
         </button>
       </div>
@@ -195,11 +247,11 @@ function useAlbumOps() {
   const router = useRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
-  const renew = (id: string, preset: ExpiryPreset, done?: () => void) =>
+  const renew = (id: string, preset: ExpiryChoice, done?: () => void) =>
     start(async () => {
       const r = await extendProjectExpiry(id, preset);
       if (!r.ok) return toast(r.error, "error");
-      toast(r.data.expires_at ? `Extended to ${formatDate(r.data.expires_at)}` : "Album is now Lifetime");
+      toast(r.data.expires_at ? `Extended to ${formatDate(r.data.expires_at)}` : "Album now has no expiry.");
       done?.();
       router.refresh();
     });
@@ -217,12 +269,11 @@ function RenewalAlerts({ open, onClose, albums }: { open: boolean; onClose: () =
   const { pending, renew, remind } = useAlbumOps();
   return (
     <Sheet open={open} onClose={onClose} title="Album renewal & collection alerts">
-      <p className="-mt-2 mb-4 text-sm text-white/60">These albums are expired or expire within 15 days. Remind the client, or extend in one tap.</p>
       <div className="space-y-3">
         {albums.map((p) => {
           const bucket = expiryBucket(p.expires_at);
           return (
-            <div key={p.id} className="rounded-2xl border border-white/10 bg-white/5 p-4">
+            <div key={p.id} className="rounded-2xl border border-edge bg-white/5 p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate font-bold">{p.title}</p>
@@ -230,7 +281,7 @@ function RenewalAlerts({ open, onClose, albums }: { open: boolean; onClose: () =
                 </div>
                 <Badge tone={bucket === "expired" ? "bad" : "warn"}><span suppressHydrationWarning>{countdownLabel(p.expires_at)}</span></Badge>
               </div>
-              <div className="mt-3 grid grid-cols-4 gap-1.5">
+              <div className="mt-3 grid grid-cols-3 gap-1.5">
                 {ALBUM_PRESETS.map((pr) => (
                   <button key={pr.id} disabled={pending} onClick={() => renew(p.id, pr.id)} className="h-10 rounded-xl bg-white/8 text-xs font-semibold hover:bg-white/14 disabled:opacity-50">
                     {pr.label.replace("Months", "Mo").replace("Years", "Yr").replace("Year", "Yr")}
@@ -268,11 +319,14 @@ function AlbumActions({ project, isOwner, onClose }: { project: Project | null; 
         <Button variant="glass" className="w-full justify-start" disabled={pending || !p.client_whatsapp} onClick={() => remind(p.id)}>
           <MessageCircle className="h-4 w-4" /> Send WhatsApp reminder
         </Button>
-        <p className="pt-3 text-xs font-bold uppercase tracking-wider text-white/45" suppressHydrationWarning><RefreshCw className="mr-1 inline h-3 w-3" /> Renew / extend · now {countdownLabel(p.expires_at)}</p>
+        <p className="pt-3 text-xs font-bold text-white/45" suppressHydrationWarning><RefreshCw className="mr-1 inline h-3 w-3" /> Renew / extend · now {countdownLabel(p.expires_at)}</p>
         <div className="grid grid-cols-2 gap-2">
           {ALBUM_PRESETS.map((pr) => (
             <Button key={pr.id} variant="glass" size="sm" disabled={pending} onClick={() => renew(p.id, pr.id, onClose)}>{pr.label}</Button>
           ))}
+          {p.expires_at ? (
+            <Button variant="glass" size="sm" disabled={pending} onClick={() => renew(p.id, "never", onClose)}>{NO_EXPIRY_LABEL}</Button>
+          ) : null}
         </div>
         {isOwner ? (
           <div className="pt-3">

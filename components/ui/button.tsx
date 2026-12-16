@@ -10,8 +10,8 @@ const base =
   "relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap font-semibold transition-[transform,opacity,background-color,box-shadow] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-brand-gradient text-on-brand shadow-[0_8px_22px_-12px_var(--brand),inset_0_1px_0_rgb(255_255_255/0.22)] hover:brightness-[1.06]",
-  glass: "bg-white/[0.06] text-white ring-1 ring-inset ring-white/10 hover:bg-white/[0.1]",
+  primary: "bg-brand-gradient text-on-brand shadow-[inset_0_1px_0_rgb(255_255_255/0.16)] hover:brightness-[1.08]",
+  glass: "bg-white/[0.06] text-white ring-1 ring-inset ring-edge hover:bg-white/[0.1]",
   ghost: "text-white/80 hover:bg-white/8 hover:text-white",
   danger: "bg-rose-500/15 text-rose-200 border border-rose-400/25 hover:bg-rose-500/25",
   white: "bg-white text-ink-950 hover:bg-white/90",

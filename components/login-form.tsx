@@ -13,12 +13,12 @@ interface TestAccount { email: string; password: string; label: string }
 
 const PLATFORM_BRANDING: BrandingConfig = {
   ...DEFAULT_BRANDING,
-  portal_title: "AR Living Albums",
+  portal_title: "ShotHut",
   login_heading: "Welcome back",
-  login_subtext: "Sign in to manage your AR albums.",
-  primary_color: "#E8C07A",
-  accent_color: "#6B4F2A",
-  theme_preset: "luxury_dark",
+  login_subtext: "Sign in to manage your live galleries and AR albums.",
+  primary_color: "#E0112B",
+  accent_color: "#F2D89B",
+  theme_preset: "ruby_gold",
 };
 
 export function LoginForm({
@@ -102,8 +102,8 @@ export function LoginForm({
 
       {testAccounts.length ? (
         <div className="mt-8">
-          <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-white/50">
-            <FlaskConical className="h-3.5 w-3.5" /> Local test accounts · tap to sign in
+          <p className="mb-3 flex items-center gap-2 text-xs font-bold text-white/50">
+            <FlaskConical className="h-3.5 w-3.5" /> Local test accounts. Tap one to sign in.
           </p>
           <div className="space-y-2">
             {testAccounts.map((a) => (

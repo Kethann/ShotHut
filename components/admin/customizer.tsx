@@ -1,4 +1,5 @@
 "use client";
+import { BrandMark } from "@/components/brand-mark";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { Bell, Images, ImagePlus, Loader2, LogIn, Monitor, Plus, Radio, Settings, Smartphone, Trash2, Wallet } from "lucide-react";
@@ -67,10 +68,7 @@ export function Customizer({
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,440px)_minmax(0,1fr)]">
       {/* Controls */}
       <div className="space-y-4">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight">Login & UI customizer</h1>
-          <p className="mt-1 text-sm text-white/55">Changes preview instantly. Nothing goes live until you save.</p>
-        </div>
+        <h1 className="text-2xl font-extrabold tracking-tight">Login & UI customizer</h1>
 
         <Card className="space-y-4">
           <SectionTitle title="Theme" />
@@ -81,7 +79,7 @@ export function Customizer({
                 onClick={() => setB((x) => ({ ...x, theme_preset: p.id, primary_color: p.primary, accent_color: p.accent }))}
                 className={cn(
                   "flex items-center gap-2.5 rounded-2xl border px-3 py-3 text-left text-sm font-semibold transition",
-                  b.theme_preset === p.id ? "border-[var(--brand)] bg-white/10" : "border-white/10 bg-white/4 hover:bg-white/8",
+                  b.theme_preset === p.id ? "border-[var(--brand)] bg-white/10" : "border-edge bg-white/4 hover:bg-white/8",
                 )}
               >
                 <span className="flex shrink-0 -space-x-1.5">
@@ -135,7 +133,7 @@ export function Customizer({
           </div>
         </Card>
 
-        <div className="glass-strong sticky bottom-24 z-30 flex gap-2 rounded-3xl p-3 md:bottom-4">
+        <div className="sticky bottom-24 z-30 flex gap-2 rounded-3xl border border-edge bg-[var(--color-ink-800)] p-3 shadow-[0_-10px_30px_-12px_rgb(0_0_0/0.7)] md:bottom-4">
           <Button
             variant="ghost"
             disabled={!dirty || saving}
@@ -272,7 +270,7 @@ function DashboardPreview({ branding: b, tenantName, desktop }: { branding: Bran
   const logo = b.logo_url ? (
     <img src={b.logo_url} alt="" className="h-9 w-9 rounded-xl object-cover" />
   ) : (
-    <div className="bg-brand-gradient text-on-brand grid h-9 w-9 place-items-center rounded-xl font-extrabold">{b.portal_title.slice(0, 1).toUpperCase()}</div>
+    <BrandMark className="h-9 w-9" />
   );
   const albums = ["Ananya & Rohan", "Meera & Kabir", "Sharma Family", "Corporate Gala"];
   return (

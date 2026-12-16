@@ -61,6 +61,19 @@ export const localDriver: StorageDriver = {
       return null;
     }
   },
+  async getRange(key, start, end) {
+    let fh: import("node:fs/promises").FileHandle | null = null;
+    try {
+      fh = await fs.open(keyToPath(key), "r");
+      const buf = Buffer.alloc(Math.max(0, end - start + 1));
+      const { bytesRead } = await fh.read(buf, 0, buf.length, start);
+      return buf.subarray(0, bytesRead);
+    } catch {
+      return null;
+    } finally {
+      await fh?.close();
+    }
+  },
   async deleteObject(key) {
     await fs.rm(keyToPath(key), { force: true });
   },

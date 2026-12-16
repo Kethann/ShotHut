@@ -8,7 +8,17 @@ export interface RazorpayOrder {
   amount: number; // paise
   currency: string;
   status: string;
+  amount_paid?: number;
   notes: Record<string, string>;
+}
+
+export interface RazorpayPayment {
+  id: string;
+  order_id: string;
+  amount: number; // paise
+  currency: string;
+  /** created → authorized → captured (or failed / refunded) */
+  status: string;
 }
 
 function authHeader(): string {
@@ -29,6 +39,31 @@ export async function fetchRazorpayOrder(orderId: string): Promise<RazorpayOrder
   const res = await fetch(`https://api.razorpay.com/v1/orders/${encodeURIComponent(orderId)}`, { headers: { Authorization: authHeader() } });
   if (!res.ok) throw new Error(`Razorpay order lookup failed: ${res.status}`);
   return (await res.json()) as RazorpayOrder;
+}
+
+export async function fetchRazorpayPayment(paymentId: string): Promise<RazorpayPayment> {
+  const res = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`, { headers: { Authorization: authHeader() } });
+  if (!res.ok) throw new Error(`Razorpay payment lookup failed: ${res.status}`);
+  return (await res.json()) as RazorpayPayment;
+}
+
+/**
+ * Makes sure the money is actually taken. Payments are normally auto-captured; if the account has
+ * auto-capture off, an authorized payment is captured here (otherwise Razorpay refunds it after a few days).
+ */
+export async function ensureCaptured(p: RazorpayPayment): Promise<RazorpayPayment> {
+  if (p.status === "captured") return p;
+  if (p.status !== "authorized") throw new Error(`Payment is ${p.status}, not paid`);
+  const res = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(p.id)}/capture`, {
+    method: "POST",
+    headers: { Authorization: authHeader(), "Content-Type": "application/json" },
+    body: JSON.stringify({ amount: p.amount, currency: p.currency }),
+  });
+  if (res.ok) return (await res.json()) as RazorpayPayment;
+  // Captured in parallel (webhook / auto-capture) between our two calls: fine.
+  const again = await fetchRazorpayPayment(p.id);
+  if (again.status === "captured") return again;
+  throw new Error(`Razorpay capture failed: ${res.status}`);
 }
 
 function safeEqual(a: string, b: string): boolean {

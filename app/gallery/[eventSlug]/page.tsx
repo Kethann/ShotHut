@@ -6,7 +6,10 @@ import { GalleryView } from "@/components/gallery/gallery-view";
 import { brandStyle, normaliseBranding, themeClass } from "@/lib/branding";
 import { one, q } from "@/lib/db";
 import { eventPhotosPage, publicEventBySlug } from "@/lib/live";
-import { studioPublicBase } from "@/lib/public-url";
+import { facesAvailable } from "@/lib/photo-index/faces";
+import { syncPlanCatalog } from "@/lib/plans";
+import { platformHome, studioPublicBase } from "@/lib/public-url";
+import { entitlements } from "@/lib/billing";
 import { cn, formatDate, normaliseWhatsapp } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -15,13 +18,14 @@ const load = cache(async (slug: string) => {
   if (!/^[a-z0-9-]{3,80}$/.test(slug)) return null;
   const ev = await publicEventBySlug(slug);
   if (!ev) return null;
-  const t = await one<{ name: string; status: string; custom_domain: string | null; logo_url: string | null; whatsapp_number: string | null; instagram_handle: string | null; branding_config: Record<string, unknown> | null }>(
-    "select name, status, custom_domain, logo_url, whatsapp_number, instagram_handle, branding_config from public.tenants where id = $1",
+  const t = await one<{ slug: string; name: string; status: string; plan_slab_id: string | null; custom_domain: string | null; logo_url: string | null; whatsapp_number: string | null; instagram_handle: string | null; branding_config: Record<string, unknown> | null }>(
+    "select slug, name, status, plan_slab_id, custom_domain, logo_url, whatsapp_number, instagram_handle, branding_config from public.tenants where id = $1",
     [ev.tenant_id],
   );
   if (!t) return null;
   const branding = normaliseBranding({ ...(t.branding_config ?? {}), logo_url: (t.branding_config?.logo_url as string | null | undefined) ?? t.logo_url }, t.name);
-  return { ev, customDomain: t.custom_domain, studio: { name: t.name, whatsapp: t.whatsapp_number, instagram: t.instagram_handle, branding } };
+  await syncPlanCatalog();
+  return { ev, customDomain: t.custom_domain, madeWith: entitlements(t.plan_slab_id).whiteLabelPwa ? null : platformHome(), studio: { slug: t.slug, name: t.name, whatsapp: t.whatsapp_number, instagram: t.instagram_handle, branding } };
 });
 
 export async function generateMetadata({ params }: { params: Promise<{ eventSlug: string }> }): Promise<Metadata> {
@@ -32,6 +36,8 @@ export async function generateMetadata({ params }: { params: Promise<{ eventSlug
     title: `${title} · Live photos`,
     description: `Live photos by ${data.studio.name}`,
     robots: { index: false, follow: false },
+    // "Add to Home Screen" installs the studio's app, opening straight into this gallery.
+    manifest: `/api/manifest/${data.studio.slug}?start=${encodeURIComponent(`/gallery/${data.ev.event_slug}`)}`,
     openGraph: { title: `${title} · Live photos`, description: `Every photo, as it's taken — by ${data.studio.name}` },
   };
 }
@@ -88,10 +94,12 @@ export default async function GalleryPage({ params }: { params: Promise<{ eventS
           venue_name: ev.venue_name,
           total_photos: ev.total_photos,
           allow_download: ev.allow_full_res_download,
+          face_search: ev.face_search && facesAvailable(),
         }}
         studio={{ name: studio.name, logo_url: b.logo_url, whatsapp: studio.whatsapp, instagram: studio.instagram }}
         initial={first}
         publicBase={await studioPublicBase(data.customDomain)}
+        madeWith={data.madeWith}
       />
     </div>
   );

@@ -1,5 +1,5 @@
-Third-party software in ar-living-albums 1.0.0
-Generated 2026-12-05 by scripts/licenses.mjs
+Third-party software in shothut 1.0.0
+Generated 2026-12-16 by scripts/licenses.mjs
 
 This product includes the following third-party components. Each is the property of its
 authors and is used under the licence shown. Full licence texts follow where the package ships one.

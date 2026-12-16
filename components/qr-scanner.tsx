@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, CameraOff, Flashlight, FlashlightOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { detectInAppBrowser, InAppBrowserNotice } from "@/components/viewer/in-app-browser";
+import { ourQrPath } from "@/lib/qr-links";
 
 interface BarcodeDetectorLike {
   detect(source: CanvasImageSource): Promise<{ rawValue: string }[]>;
@@ -15,17 +16,6 @@ declare global {
   }
 }
 
-/** Extracts an album path from any scanned QR (our own links, any host). */
-function albumPath(raw: string): string | null {
-  try {
-    const u = new URL(raw);
-    const m = /\/v\/([0-9a-f-]{36})/i.exec(u.pathname);
-    return m ? `/v/${m[1]}` : null;
-  } catch {
-    const m = /^([0-9a-f-]{36})$/i.exec(raw.trim());
-    return m ? `/v/${m[1]}` : null;
-  }
-}
 
 export function QrScanner() {
   const router = useRouter();
@@ -100,13 +90,13 @@ export function QrScanner() {
           value = jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" })?.data ?? null;
         }
         if (!value) return;
-        const path = albumPath(value);
+        const path = ourQrPath(value);
         if (path) {
           stopped = true;
           navigator.vibrate?.(30);
           router.push(path);
         } else {
-          setHint("That QR code isn't an album. Try the code printed in your album.");
+          setHint("That isn't a ShotHut code. Scan the QR from your album, the event, or your photographer.");
         }
       };
       raf = requestAnimationFrame(tick);
@@ -147,7 +137,7 @@ export function QrScanner() {
       <div className="absolute inset-x-0 bottom-0 p-6 text-center safe-bottom">
         {state === "starting" ? <p className="text-white/80">Starting camera…</p> : null}
         {state === "scanning" ? (
-          <p className="glass mx-auto max-w-xs rounded-2xl px-4 py-3 text-sm font-medium">{hint ?? "Point at the QR code in your album"}</p>
+          <p className="glass mx-auto max-w-xs rounded-2xl px-4 py-3 text-sm font-medium">{hint ?? "Point at the QR from your album or the event"}</p>
         ) : null}
         {state === "denied" || state === "unsupported" ? (
           <div className="glass-strong mx-auto max-w-sm space-y-3 rounded-3xl p-5">

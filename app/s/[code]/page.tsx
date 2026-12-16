@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { Download, FileArchive, Images } from "lucide-react";
+import { Download, Images } from "lucide-react";
+import { DownloadAllButton } from "@/components/gallery/download-all-button";
 import { StudioFrame, UnavailablePage } from "@/components/gallery/studio-frame";
 import { one } from "@/lib/db";
 import { eventStudioById, photosByIds } from "@/lib/photo-download";
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ code: str
 export default async function SharePage({ params }: { params: Promise<{ code: string }> }) {
   const d = await load((await params).code);
   if (!d) notFound();
-  const { studio, photos, code } = d;
+  const { studio, photos } = d;
   if (!studio.is_public) return <UnavailablePage studio={studio} text="This gallery isn't available right now. Please contact the studio." />;
   if (!photos.length) return <UnavailablePage studio={studio} text="These photos are no longer available." />;
   const full = studio.allow_full_res_download;
@@ -40,9 +41,7 @@ export default async function SharePage({ params }: { params: Promise<{ code: st
           </p>
         </div>
         {full && photos.length > 1 ? (
-          <a href={`/api/shares/${code}/zip`} className="bg-brand-gradient text-on-brand flex h-12 items-center gap-2 rounded-2xl px-5 font-semibold">
-            <FileArchive className="h-5 w-5" /> Download all ({photos.length})
-          </a>
+          <DownloadAllButton eventId={studio.event_id} photoIds={photos.map((p) => p.id)} />
         ) : null}
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">

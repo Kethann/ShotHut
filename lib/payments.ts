@@ -1,13 +1,14 @@
 import "server-only";
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { addonQuote, GIB, monthsLeft, RECHARGE_PACKS, renewalQuote, slabById, upgradeQuote } from "@/lib/billing";
+import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { addonQuote, bestDiscount, canUpgrade, formatGb, formatInr, GB, monthsLeft, purchaseScope, RECHARGE_PACKS, renewalQuote, renewalShortfall, slabById, upgradeQuote } from "@/lib/billing";
 import { one } from "@/lib/db";
+import { liveDiscountsFor } from "@/lib/plans";
 import { localSecret } from "@/lib/session-token";
 import type { BillingCycle, LedgerEvent, PaymentGateway, Tenant } from "@/lib/types";
 
 export type Purchase =
   | { kind: "addon"; gb: number }
-  | { kind: "renewal"; slabId: string; keepAddonGb: number }
+  | { kind: "renewal"; slabId: string; keepAddonGb: number; acceptShrink?: boolean }
   | { kind: "upgrade"; slabId: string };
 
 export interface PricedPurchase {
@@ -18,9 +19,12 @@ export interface PricedPurchase {
   slabId: string | null;
   keepAddonBytes: number | null;
   description: string;
+  /** Set when a discount applied: the price before it, and which discount. */
+  listInr?: number;
+  discountId?: string;
 }
 
-type BillingState = Pick<Tenant, "subscription_end" | "plan_slab_id" | "plan_storage_bytes" | "addon_storage_bytes">;
+type BillingState = Pick<Tenant, "subscription_end" | "plan_slab_id" | "plan_storage_bytes" | "addon_storage_bytes" | "bonus_storage_bytes" | "storage_used_bytes">;
 
 /** Server-side source of truth for every price, from the tenant's current plan. The client only says what it wants. */
 export function pricePurchase(p: Purchase, t: BillingState, now = Date.now()): PricedPurchase | { error: string } {
@@ -32,7 +36,7 @@ export function pricePurchase(p: Purchase, t: BillingState, now = Date.now()): P
     return {
       amountInr: qt.amountInr,
       event: "storage_credit_recharge",
-      bytes: pack.gb * GIB,
+      bytes: pack.gb * GB,
       cycle: null,
       slabId: null,
       keepAddonBytes: null,
@@ -40,32 +44,56 @@ export function pricePurchase(p: Purchase, t: BillingState, now = Date.now()): P
     };
   }
   const slab = slabById(p.slabId);
-  if (!slab) return { error: "Unknown plan." };
+  if (!slab || slab.legacy) return { error: "Pick one of the current plans." };
   if (p.kind === "renewal") {
-    const owned = Math.floor(t.addon_storage_bytes / GIB);
+    const owned = Math.floor(t.addon_storage_bytes / GB);
     const keep = Math.max(0, Math.min(owned, Math.round(p.keepAddonGb)));
     const qt = renewalQuote(slab, keep);
+    const keepAddonBytes = keep >= owned ? t.addon_storage_bytes : keep * GB;
+    const short = renewalShortfall(t.storage_used_bytes, slab, keepAddonBytes, t.bonus_storage_bytes);
+    if (short > 0 && !p.acceptShrink)
+      return { error: `This leaves less storage than you use. ${formatGb(short)} GB of photos would have to be deleted. Confirm in the renewal window, or keep more storage.` };
     return {
       amountInr: qt.totalInr,
       event: "plan_renewal",
-      bytes: slab.baseGb * GIB,
+      bytes: slab.baseGb * GB,
       cycle: slab.cycle,
       slabId: slab.id,
-      keepAddonBytes: keep >= owned ? t.addon_storage_bytes : keep * GIB,
+      keepAddonBytes,
       description: `${slab.label} renewal · ${slab.baseGb} GB${keep ? ` + ${keep} GB extra` : ""}`,
     };
   }
-  if (slab.baseGb * GIB <= t.plan_storage_bytes) return { error: "Pick a plan bigger than your current one." };
+  if (!canUpgrade(slabById(t.plan_slab_id), slab, t.plan_storage_bytes))
+    return { error: "That plan doesn't include everything you have now. Pick a bigger plan, or switch plans when you renew." };
   if (monthsLeft(t.subscription_end, now) === 0) return { error: "Your plan has ended. Renew on the new plan instead." };
   const qt = upgradeQuote(slabById(t.plan_slab_id), slab, t.subscription_end, now);
+  if (qt.amountInr < 1) return { error: "Nothing to pay for this change. Switch plans when you renew." };
   return {
     amountInr: qt.amountInr,
     event: "plan_upgrade",
-    bytes: slab.baseGb * GIB,
+    bytes: slab.baseGb * GB,
     cycle: slab.cycle,
     slabId: slab.id,
     keepAddonBytes: null,
     description: `Upgrade to ${slab.label} · ${slab.baseGb} GB for the ${qt.months} month${qt.months === 1 ? "" : "s"} left`,
+  };
+}
+
+/**
+ * The price at checkout: pricePurchase, less the best discount running for this studio.
+ * The wallet shows prices with the same bestDiscount(), so what the studio sees is what it pays.
+ */
+export async function priceForCheckout(p: Purchase, t: BillingState & { id: string }, now = Date.now()): Promise<PricedPurchase | { error: string }> {
+  const priced = pricePurchase(p, t, now);
+  if ("error" in priced) return priced;
+  const best = bestDiscount(priced.amountInr, await liveDiscountsFor(t.id), purchaseScope(p.kind));
+  if (!best) return priced;
+  return {
+    ...priced,
+    amountInr: priced.amountInr - best.offInr,
+    listInr: priced.amountInr,
+    discountId: best.discount.id,
+    description: `${priced.description} · ${best.discount.label} −${formatInr(best.offInr)}`,
   };
 }
 
@@ -79,6 +107,7 @@ export interface OrderNotes {
   cycle?: string;
   slab_id?: string;
   keep_addon_bytes?: string;
+  discount_id?: string;
   description: string;
 }
 
@@ -92,6 +121,7 @@ export function notesFor(tenantId: string, userId: string, p: PricedPurchase): O
     ...(p.cycle ? { cycle: p.cycle } : {}),
     ...(p.slabId ? { slab_id: p.slabId } : {}),
     ...(p.keepAddonBytes !== null ? { keep_addon_bytes: String(p.keepAddonBytes) } : {}),
+    ...(p.discountId ? { discount_id: p.discountId } : {}),
     description: p.description.slice(0, 250),
   };
 }
@@ -112,7 +142,8 @@ export async function fulfilPayment(args: {
   const n = args.notes;
   const bytes = Number(n.bytes);
   const amount = Number(n.amount_inr);
-  if (!n.tenant_id || !n.event || !EVENTS.includes(n.event) || !Number.isFinite(bytes) || bytes < 0 || !Number.isFinite(amount))
+  if (!n.tenant_id || !n.event || !EVENTS.includes(n.event) || !Number.isSafeInteger(bytes) || bytes < 0 || !Number.isFinite(amount) || amount <= 0
+    || !Number.isSafeInteger(Math.round(amount * 100)) || !Number.isSafeInteger(args.paidPaise) || args.paidPaise <= 0 || !args.paymentId)
     throw new Error("Order details are invalid");
   if (args.paidPaise < Math.round(amount * 100)) throw new Error("Paid amount is lower than the price");
 
@@ -144,7 +175,7 @@ function b64(s: string): string {
 }
 
 export function createMockOrder(notes: OrderNotes, amountInr: number): string {
-  const body = b64(JSON.stringify({ ...notes, amount: Math.round(amountInr * 100), nonce: Date.now() }));
+  const body = b64(JSON.stringify({ ...notes, amount: Math.round(amountInr * 100), nonce: randomUUID() }));
   const sig = createHmac("sha256", localSecret()).update(body).digest("base64url");
   return `mock_${body}.${sig}`;
 }

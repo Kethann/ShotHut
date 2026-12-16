@@ -3,9 +3,10 @@ import type { AssetType, MediaAsset } from "@/lib/types";
 
 export class UploadError extends Error {}
 
-async function api<T>(url: string, body: unknown): Promise<T> {
-  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+async function api<T>(url: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (signal?.aborted) throw new UploadError("Upload cancelled.");
   if (!res.ok) throw new UploadError(data.error ?? "Upload failed. Please try again.");
   return data;
 }
@@ -30,18 +31,29 @@ export async function uploadAsset(args: {
     assetType: args.assetType,
     contentType: args.contentType,
     size: args.blob.size,
-  });
+  }, args.signal);
 
   await new Promise<void>((resolve, reject) => {
+    if (args.signal?.aborted) return reject(new UploadError("Upload cancelled."));
     const xhr = new XMLHttpRequest();
+    const abort = () => xhr.abort();
+    const finish = (error?: UploadError) => {
+      args.signal?.removeEventListener("abort", abort);
+      if (error) reject(error);
+      else resolve();
+    };
     xhr.open("PUT", url);
     for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
     xhr.upload.onprogress = (e) => e.lengthComputable && args.onProgress?.(e.loaded / e.total);
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new UploadError(`Upload failed (${xhr.status}).`)));
-    xhr.onerror = () => reject(new UploadError("Network error during upload. Check your connection and retry."));
-    xhr.onabort = () => reject(new UploadError("Upload cancelled."));
-    args.signal?.addEventListener("abort", () => xhr.abort());
-    xhr.send(args.blob);
+    xhr.onload = () => finish(xhr.status >= 200 && xhr.status < 300 ? undefined : new UploadError(`Upload failed (${xhr.status}).`));
+    xhr.onerror = () => finish(new UploadError("Network error during upload. Check your connection and retry."));
+    xhr.onabort = () => finish(new UploadError("Upload cancelled."));
+    args.signal?.addEventListener("abort", abort, { once: true });
+    try {
+      xhr.send(args.blob);
+    } catch {
+      finish(new UploadError("Could not start the upload. Please try again."));
+    }
   });
 
   const { asset } = await api<{ asset: MediaAsset }>("/api/upload/complete", {
@@ -51,7 +63,7 @@ export async function uploadAsset(args: {
     targetIndex: args.targetIndex ?? null,
     vitEmbedding: args.vitEmbedding ?? null,
     trackability: args.trackability ?? null,
-  });
+  }, args.signal);
   return asset;
 }
 

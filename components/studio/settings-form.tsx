@@ -29,7 +29,7 @@ export function SettingsForm({
 
   return (
     <form
-      className="mx-auto max-w-3xl space-y-5"
+      className="space-y-4"
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
@@ -75,13 +75,13 @@ export function SettingsForm({
           <Textarea disabled={!canEdit} rows={4} value={v.whatsapp_reminder_template} onChange={(e) => setV({ ...v, whatsapp_reminder_template: e.target.value })} />
         </Field>
         <div className="rounded-2xl bg-emerald-500/10 p-4 text-sm">
-          <p className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-300"><MessageCircle className="h-3.5 w-3.5" /> Preview</p>
+          <p className="mb-1 flex items-center gap-1.5 text-xs font-bold text-emerald-300"><MessageCircle className="h-3.5 w-3.5" /> Preview</p>
           <p className="whitespace-pre-wrap text-white/85">{preview}</p>
         </div>
       </Card>
 
       <Card className="space-y-4">
-        <SectionTitle title="Automatic reminders (optional)" hint="Optional · sent 15 and 3 days before expiry" />
+        <SectionTitle title="Automatic reminders (optional)" hint="Sent 15 and 3 days before expiry" />
         <Field label="Webhook URL (https)"><Input disabled={!canEdit} type="url" value={v.whatsapp_webhook_url} onChange={(e) => setV({ ...v, whatsapp_webhook_url: e.target.value })} placeholder="https://api.your-provider.com/send" /></Field>
         <Field label="API token" hint={initial.hasToken ? "A token is saved. Type a new one to replace it." : "Sent as Authorization: Bearer <token>"}>
           <Input disabled={!canEdit} type="password" autoComplete="off" value={v.whatsapp_api_token} onChange={(e) => setV({ ...v, whatsapp_api_token: e.target.value })} placeholder={initial.hasToken ? "••••••••" : "Paste token"} />

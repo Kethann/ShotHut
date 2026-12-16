@@ -27,3 +27,9 @@ export async function dHash(img: Sharp): Promise<string> {
   }
   return BigInt.asIntN(64, h).toString();
 }
+
+/** Mean luma 0–255 of the frame (for under / over-exposed shots). */
+export async function brightnessScore(img: Sharp): Promise<number> {
+  const stats = await img.clone().resize({ width: 256, height: 256, fit: "inside" }).greyscale().stats();
+  return Math.round((stats.channels[0]?.mean ?? 0) * 10) / 10;
+}

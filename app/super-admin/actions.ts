@@ -2,11 +2,12 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { HttpError, requireSuperAdmin } from "@/lib/auth";
-import { formatGb, GIB, PLAN_SLABS, slabById } from "@/lib/billing";
+import { formatGb, GB, CURRENT_PLANS, slabById, canUpgrade } from "@/lib/billing";
 import { DEFAULT_BRANDING, normaliseBranding, THEME_PRESETS } from "@/lib/branding";
 import { IS_LOCAL } from "@/lib/config";
 import { one, pgRaised, q, tx } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
+import { assertCustomDomainAllowed } from "@/lib/plan-gates";
 import { storage } from "@/lib/storage";
 import { invalidateBrandCache } from "@/lib/tenant-host";
 import type { BrandingConfig, FeatureFlags, Tenant } from "@/lib/types";
@@ -66,7 +67,7 @@ const Provision = z.object({
   payment_ref: z.string().trim().max(100).optional().default(""),
   custom_domain: domain,
   primary_color: hex,
-  theme_preset: z.enum(["luxury_dark", "clean_light", "royal_editorial", "modern_print"]),
+  theme_preset: z.enum(["ruby_gold", "luxury_dark", "clean_light", "royal_editorial", "modern_print"]),
   whatsapp: z.string().trim().max(30).optional().default(""),
   flags: flagsSchema,
 });
@@ -76,8 +77,9 @@ export async function provisionTenant(input: ProvisionInput): Promise<ActionResu
   return run(async () => {
     const admin = await requireSuperAdmin();
     const d = Provision.parse(input);
-    const slab = PLAN_SLABS.find((s) => s.id === d.slab_id);
+    const slab = CURRENT_PLANS.find((s) => s.id === d.slab_id);
     if (!slab) throw new HttpError(400, "Pick a plan.");
+    assertCustomDomainAllowed(slab.id, d.custom_domain);
 
     // 1) Login (cloud: Supabase Auth; local: auth.users inside the same transaction below)
     let cloudUserId: string | null = null;
@@ -117,7 +119,7 @@ export async function provisionTenant(input: ProvisionInput): Promise<ActionResu
         await t(
           `select public.apply_billing_change($1::uuid, 'initial_plan_activation', $2::bigint, $3::numeric,
              $4::public.payment_gateway, $5::text, $6::text, $7::uuid, $8::public.billing_cycle, $9::text, null)`,
-          [tenant!.id, slab.baseGb * GIB, d.amount_inr, d.gateway, d.payment_ref || null, `${slab.label} activation`, admin.userId, slab.cycle, slab.id],
+          [tenant!.id, slab.baseGb * GB, d.amount_inr, d.gateway, d.payment_ref || null, `${slab.label} activation`, admin.userId, slab.cycle, slab.id],
         );
         return tenant!.id;
       });
@@ -151,7 +153,7 @@ export async function adminAllotStorage(input: AllotInput): Promise<ActionResult
     const admin = await requireSuperAdmin();
     const d = Allot.parse(input);
     const t = await tenantOrThrow(d.tenant_id);
-    const bytes = Math.round(d.gb * GIB);
+    const bytes = Math.round(d.gb * GB);
     let event: "storage_credit_recharge" | "admin_storage_adjustment" = "admin_storage_adjustment";
     let delta = bytes;
     if (d.mode === "paid") event = "storage_credit_recharge";
@@ -190,17 +192,18 @@ export async function adminChangePlan(input: PlanChangeInput): Promise<ActionRes
     const d = PlanChange.parse(input);
     const t = await tenantOrThrow(d.tenant_id);
     const slab = slabById(d.slab_id);
-    if (!slab) throw new HttpError(400, "Pick a plan.");
-    if (d.kind === "upgrade" && slab.baseGb * GIB <= t.plan_storage_bytes) throw new HttpError(400, "Pick a plan bigger than the current one.");
-    const owned = Math.floor(t.addon_storage_bytes / GIB);
-    const keep = d.keep_addon_gb >= owned ? t.addon_storage_bytes : d.keep_addon_gb * GIB;
+    if (!slab || slab.legacy) throw new HttpError(400, "Pick one of the current plans.");
+    if (d.kind === "upgrade" && !canUpgrade(slabById(t.plan_slab_id), slab, t.plan_storage_bytes))
+      throw new HttpError(400, "That plan doesn't include everything they have now. Use Renew to switch plans.");
+    const owned = Math.floor(t.addon_storage_bytes / GB);
+    const keep = d.keep_addon_gb >= owned ? t.addon_storage_bytes : d.keep_addon_gb * GB;
     const r = await one<{ r: { duplicate: boolean } }>(
       `select public.apply_billing_change($1::uuid, $2::public.ledger_event, $3::bigint, $4::numeric,
          $5::public.payment_gateway, $6::text, $7::text, $8::uuid, $9::public.billing_cycle, $10::text, $11::bigint) as r`,
       [
         t.id,
         d.kind === "renew" ? "plan_renewal" : "plan_upgrade",
-        slab.baseGb * GIB,
+        slab.baseGb * GB,
         d.amount_inr,
         d.gateway,
         d.payment_ref || null,
@@ -226,6 +229,20 @@ export async function setUploadsLocked(tenantId: string, locked: boolean): Promi
     revalidatePath(`/super-admin/tenants/${t.id}`);
     revalidatePath("/super-admin");
     return undefined;
+  });
+}
+
+/** Extends a studio's plan by some days (default 30), e.g. while a renewal payment clears. Logged in the ledger. */
+export async function adminExtendPlan(tenantId: string, days = 30): Promise<ActionResult<{ subscription_end: string }>> {
+  return run(async () => {
+    const admin = await requireSuperAdmin();
+    const n = z.number().int().min(1, "At least 1 day.").max(366, "At most 366 days.").parse(days);
+    const t = await tenantOrThrow(tenantId);
+    const r = await one<{ r: { subscription_end: string } }>("select public.admin_extend_plan($1::uuid, $2::int, $3::uuid, null) as r", [t.id, n, admin.userId]);
+    invalidateBrandCache();
+    revalidatePath(`/super-admin/tenants/${t.id}`);
+    revalidatePath("/super-admin");
+    return { subscription_end: r!.r.subscription_end };
   });
 }
 
@@ -260,7 +277,7 @@ const Customize = z.object({
     logo_url: z.string().trim().max(500).nullable(),
     primary_color: hex,
     accent_color: hex,
-    theme_preset: z.enum(["luxury_dark", "clean_light", "royal_editorial", "modern_print"]),
+    theme_preset: z.enum(["ruby_gold", "luxury_dark", "clean_light", "royal_editorial", "modern_print"]),
     support_whatsapp: z.string().trim().max(30).nullable(),
   }),
   custom_domain: domain,
@@ -274,6 +291,7 @@ export async function saveCustomization(input: CustomizeInput): Promise<ActionRe
     await requireSuperAdmin();
     const d = Customize.parse(input);
     const t = await tenantOrThrow(d.tenant_id);
+    assertCustomDomainAllowed(t.plan_slab_id, d.custom_domain);
     const b = normaliseBranding({ ...d.branding, support_whatsapp: d.branding.support_whatsapp || null }, t.name);
     for (const u of [b.logo_url, b.login_banner_url]) {
       if (u && !/^(https:\/\/|\/api\/local-media\/file\/)/.test(u)) throw new HttpError(400, "Images must be uploaded or use an https:// link.");

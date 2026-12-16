@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { StorageMeter } from "@/components/ui/storage-meter";
-import { CATEGORY_LABEL, formatInr, r2MonthlyCostInr, STATUS_LABEL } from "@/lib/billing";
+import { CATEGORY_LABEL, formatInr, STATUS_LABEL } from "@/lib/billing";
 import type { BillingCycle, TenantCategory, TenantStatus } from "@/lib/types";
 import { cn, daysUntil, formatDate } from "@/lib/utils";
 
@@ -27,6 +27,10 @@ export interface PartnerRow {
   projects: number;
   events: number;
   revenue_inr: number;
+  /** The partner's plan name, e.g. "Professional". */
+  plan_label: string;
+  /** What the next renewal costs: plan plus kept extra storage. 0 without a plan. */
+  renewal_inr: number;
 }
 
 type Tab = "all" | TenantCategory;
@@ -86,7 +90,6 @@ export function PartnerList({ rows }: { rows: PartnerRow[] }) {
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {shown.map((r) => {
           const days = daysUntil(r.subscription_end);
-          const cost = r2MonthlyCostInr(r.storage_used_bytes) * (r.billing_cycle === "6_months" ? 6 : 12);
           return (
             <Link key={r.id} href={`/super-admin/tenants/${r.id}`} className="group">
               <Card className="h-full transition group-hover:bg-white/10">
@@ -108,23 +111,20 @@ export function PartnerList({ rows }: { rows: PartnerRow[] }) {
                         </Badge>
                       ) : null}
                     </div>
+                    <p className="truncate text-sm text-white/75">{r.plan_label}</p>
                     <p className="truncate text-xs text-white/50">
-                      {CATEGORY_LABEL[r.category]} · {r.custom_domain ?? r.slug} · {r.projects} albums · {r.events} live events
+                      {CATEGORY_LABEL[r.category]}, {r.projects} album{r.projects === 1 ? "" : "s"}, {r.events} live event{r.events === 1 ? "" : "s"}
                     </p>
                   </div>
                   <ChevronRight className="mt-3 h-5 w-5 shrink-0 text-white/30 transition group-hover:translate-x-0.5 group-hover:text-white/70" />
                 </div>
                 <StorageMeter used={r.storage_used_bytes} limit={r.storage_limit_bytes} compact className="mt-4" />
-                <div className="mt-3 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-white/55">
-                  <span>
-                    {days >= 0 ? `Plan ends ${formatDate(r.subscription_end)} (${days}d)` : `Plan ended ${formatDate(r.subscription_end)}`}
+                <div className="mt-3 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-white/60">
+                  <span className={days < 0 ? "text-rose-300" : days <= 15 ? "text-amber-200" : undefined}>
+                    {days >= 0 ? `Renews ${formatDate(r.subscription_end)}` : `Ended ${formatDate(r.subscription_end)}`}
+                    {r.renewal_inr ? ` for ${formatInr(r.renewal_inr)}` : ""}
                   </span>
-                  <span>
-                    Paid {formatInr(r.revenue_inr)} · R2 ≈ {formatInr(cost)}/cycle ·{" "}
-                    <span className={r.revenue_inr - cost >= 0 ? "text-emerald-300" : "text-rose-300"}>
-                      margin {r.revenue_inr > 0 ? `${Math.round(((r.revenue_inr - cost) / r.revenue_inr) * 100)}%` : "—"}
-                    </span>
-                  </span>
+                  <span>Paid {formatInr(r.revenue_inr)} so far</span>
                 </div>
               </Card>
             </Link>

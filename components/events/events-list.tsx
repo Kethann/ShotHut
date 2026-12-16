@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { Camera, Eye, Images, Plus, Radio } from "lucide-react";
 import { CreateEventSheet } from "@/components/events/create-event-sheet";
-import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/app-shell";
+import { StatusRibbon } from "@/components/events/event-status";
 import { Button } from "@/components/ui/button";
 import { Card, EmptyState } from "@/components/ui/card";
 import { formatBytes } from "@/lib/billing";
@@ -41,19 +42,24 @@ export function EventsList({ events, blockReason }: { events: EventCard[]; block
       <Plus className="h-5 w-5" /> New live event
     </Button>
   );
+  const liveNow = events.filter((e) => liveState(e).label === "Live").length;
   return (
     <>
+      <PageHeader
+        title="Live events"
+        subtitle={events.length ? `${events.length} event${events.length === 1 ? "" : "s"}, ${liveNow} live now` : undefined}
+        action={events.length ? newButton : undefined}
+      />
       {blockReason ? <Card className="mb-4 border-amber-400/30 bg-amber-400/10 text-sm">{blockReason}</Card> : null}
       {events.length === 0 ? (
         <EmptyState
           icon={<Radio className="h-7 w-7" />}
           title="Share photos while the party is on"
-          text="Create an event, pair your camera with a 6-digit code (or FTP), and guests see every shot on their phones by scanning one QR."
+          text="Pair a camera and guests see every shot by scanning one QR."
           action={newButton}
         />
       ) : (
         <>
-          <div className="mb-4 flex justify-end">{newButton}</div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 min-[1900px]:grid-cols-4">
             {events.map((e) => {
               const s = liveState(e);
@@ -68,17 +74,12 @@ export function EventsList({ events, blockReason }: { events: EventCard[]; block
                           <Camera className="h-10 w-10" />
                         </div>
                       )}
-                      <div className="absolute left-3 top-3 flex gap-2">
-                        <Badge tone={s.tone} className="backdrop-blur">
-                          {s.label === "Live" ? <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-300" /> : null}
-                          {s.label}
-                        </Badge>
-                        {e.cameras_online ? (
-                          <Badge className="bg-black/50 backdrop-blur">
-                            <Camera className="h-3 w-3" /> {e.cameras_online}
-                          </Badge>
-                        ) : null}
-                      </div>
+                      <StatusRibbon label={s.label} tone={s.tone} />
+                      {e.cameras_online ? (
+                        <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-lg bg-black/55 px-2 py-1 text-[11px] font-semibold text-white backdrop-blur">
+                          <Camera className="h-3 w-3" /> {e.cameras_online} {e.cameras_online === 1 ? "camera" : "cameras"} on
+                        </span>
+                      ) : null}
                     </div>
                     <div className="p-4">
                       <p className="truncate font-bold">{e.title}</p>

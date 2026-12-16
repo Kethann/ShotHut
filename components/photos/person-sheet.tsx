@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, useTransition } from "react";
-import { Eye, EyeOff, GitMerge } from "lucide-react";
-import { mergePeople, updatePerson } from "@/app/studio/events/people-actions";
+import { Eye, EyeOff, GitMerge, Trash2 } from "lucide-react";
+import { erasePerson, mergePeople, updatePerson } from "@/app/studio/events/people-actions";
 import { personName, ROLE_LABEL } from "@/components/photos/people-rail";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
@@ -52,7 +52,7 @@ export function PersonSheet({
     <Sheet open={!!person} onClose={onClose} title={personName(person, "Person")}>
       {merging ? (
         <div className="space-y-3">
-          <p className="text-sm text-white/60">Same person in a different look? Pick them below — their photos join into one.</p>
+          <p className="text-sm text-white/60">Same person in another look? Pick them to join their photos.</p>
           <div className="grid max-h-[50vh] grid-cols-4 gap-3 overflow-y-auto">
             {others.map((o) => (
               <button
@@ -116,6 +116,23 @@ export function PersonSheet({
               <GitMerge className="h-4 w-4" /> Merge
             </Button>
           </div>
+          <Button
+            variant="ghost"
+            className="w-full text-red-300"
+            disabled={pending}
+            onClick={() => {
+              if (!confirm("Erase this person's face data? Their photos stay in the gallery, but they won't be findable by face. Use this when a guest asks to be removed.")) return;
+              start(async () => {
+                const r = await erasePerson(eventId, person.id);
+                if (!r.ok) return toast(r.error, "error");
+                toast("Face data erased.");
+                onChanged();
+                onClose();
+              });
+            }}
+          >
+            <Trash2 className="h-4 w-4" /> Erase face data
+          </Button>
         </div>
       )}
     </Sheet>

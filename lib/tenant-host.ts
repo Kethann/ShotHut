@@ -1,4 +1,6 @@
 import "server-only";
+import { entitlements } from "@/lib/billing";
+import { syncPlanCatalog } from "@/lib/plans";
 import { normaliseBranding } from "@/lib/branding";
 import { one } from "@/lib/db";
 import type { BrandingConfig } from "@/lib/types";
@@ -30,6 +32,7 @@ interface Row {
   primary_color: string;
   whatsapp_number: string | null;
   branding_config: Partial<BrandingConfig> | null;
+  plan_slab_id: string | null;
 }
 
 function toBrand(r: Row | null): HostBrand | null {
@@ -45,12 +48,17 @@ function toBrand(r: Row | null): HostBrand | null {
 async function lookup(cacheKey: string, column: "slug" | "custom_domain", value: string): Promise<HostBrand | null> {
   const hit = cache.get(cacheKey);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.value;
-  const row = await one<Row>(
-    `select slug, name, logo_url, primary_color, whatsapp_number, branding_config
-       from public.tenant_public_branding where ${column} = $1`,
-    [value],
-  );
-  const v = toBrand(row);
+  const [row] = await Promise.all([
+    one<Row>(
+    `select b.slug, b.name, b.logo_url, b.primary_color, b.whatsapp_number, b.branding_config,
+            (select t.plan_slab_id from public.tenants t where t.slug = b.slug) as plan_slab_id
+       from public.tenant_public_branding b where b.${column} = $1`,
+      [value],
+    ),
+    syncPlanCatalog(),
+  ]);
+  // A studio's own domain works only while its plan includes custom domains (its subdomain always works).
+  const v = column === "custom_domain" && row && !entitlements(row.plan_slab_id).customDomain ? null : toBrand(row);
   cache.set(cacheKey, { at: Date.now(), value: v });
   return v;
 }

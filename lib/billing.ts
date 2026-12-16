@@ -1,8 +1,12 @@
 import type { BillingCycle, LedgerEvent, PlanTier, TenantCategory, TenantStatus } from "./types";
 
-export const GIB = 1024 ** 3;
-/** 1 Storage Credit = 10 GiB */
-export const BYTES_PER_CREDIT = 10 * GIB;
+/** Decimal gigabyte (10^9 bytes): the unit Cloudflare R2 bills in, so quotas and invoices match. */
+export const GB = 1_000_000_000;
+/** 1 Storage Credit = 10 GB */
+export const BYTES_PER_CREDIT = 10 * GB;
+
+/** What a plan unlocks. */
+export type FeatureMode = "live_only" | "ar_only" | "all_in_one";
 
 export interface PlanSlab {
   id: string;
@@ -12,13 +16,197 @@ export interface PlanSlab {
   baseGb: number;
   priceInr: number;
   bestFor: string;
+  /** Live galleries + camera sync, AR albums, or both. */
+  mode: FeatureMode;
+  /** Cameras live at once on one event (FTP cameras and phone bridges together). */
+  cameras: number;
+  /** AR albums per plan year; null = unlimited. */
+  arAlbumsPerYear: number | null;
+  /** The studio's own domain (albums.studioname.in). Otherwise the shared subdomain. */
+  customDomain: boolean;
+  /** Installable app under the studio's own name and icon. */
+  whiteLabelPwa: boolean;
+  /** Kept only so existing studios on it keep working; never offered. */
+  legacy?: boolean;
 }
 
+/**
+ * The plans: the single source of truth for prices, storage and what each plan unlocks.
+ * Payments, the wallet, the pricing page and the super-admin portal all read this list.
+ *
+ * Pricing (Dec 2026), set against the Indian market (yearly, per studio):
+ *   Kwikpic ₹3,490–₹37,990 + GST by photo count · Samaro ₹7,200 (50 GB) – ₹87,210 (8 TB) + taxes ·
+ *   AR-only tools ~₹25k+/yr for ~20 AR photos. We price above single-purpose apps because every plan
+ *   bundles live + AR, which nobody else does.
+ * Three plans, each with every feature (live + selfie AI, AR albums, AI Sort); they differ only in size,
+ * so studios compare on capacity, not on missing features. Priced as premium for that bundle:
+ * plans start at ₹24,999 a year (Essential), then ₹44,999 (Professional) and ₹89,999 (Signature).
+ * GST: not charged today (no GSTIN set). Prices are what the studio pays. When NEXT_PUBLIC_COMPANY_GSTIN is
+ * set, the pricing page says "Prices include GST", so the same prices then include it.
+ * Storage safety: every plan and extra-storage price, even after taking 18% GST out, covers at least STORAGE_MARGIN × its
+ * full-capacity R2 cost (enforced by `npm run test:logic`). Studios rarely fill a plan, so real margin is higher.
+ * No lifetime anything: every byte we store is paid for by a plan that renews.
+ */
 export const PLAN_SLABS: PlanSlab[] = [
-  { id: "starter_6m", label: "Studio · 6 months", cycle: "6_months", months: 6, baseGb: 50, priceInr: 12000, bestFor: "Wedding studios starting out" },
-  { id: "studio_12m", label: "Studio · 1 year", cycle: "12_months", months: 12, baseGb: 100, priceInr: 20000, bestFor: "Busy wedding studios" },
-  { id: "lab_12m", label: "Lab / Press · 1 year", cycle: "12_months", months: 12, baseGb: 500, priceInr: 45000, bestFor: "Album labs & commercial printers" },
+  {
+    id: "essential_12m", label: "Essential", cycle: "12_months", months: 12, baseGb: 300, priceInr: 24999,
+    bestFor: "Solo photographers starting with live galleries and AR albums", mode: "all_in_one", cameras: 2, arAlbumsPerYear: 30, customDomain: false, whiteLabelPwa: false,
+  },
+  {
+    id: "professional_12m", label: "Professional", cycle: "12_months", months: 12, baseGb: 750, priceInr: 44999,
+    bestFor: "Busy wedding studios on their own domain", mode: "all_in_one", cameras: 4, arAlbumsPerYear: 100, customDomain: true, whiteLabelPwa: false,
+  },
+  {
+    id: "signature_12m", label: "Signature", cycle: "12_months", months: 12, baseGb: 2000, priceInr: 89999,
+    bestFor: "Labs, agencies and multi-team studios, fully white-label", mode: "all_in_one", cameras: 10, arAlbumsPerYear: null, customDomain: true, whiteLabelPwa: true,
+  },
+  // Earlier plans: existing studios keep their features until they renew onto a current plan.
+  { id: "basic_live_12m", label: "Basic · Live (old plan)", cycle: "12_months", months: 12, baseGb: 200, priceInr: 16990, bestFor: "", mode: "live_only", cameras: 1, arAlbumsPerYear: 0, customDomain: false, whiteLabelPwa: false, legacy: true },
+  { id: "basic_ar_12m", label: "Basic · AR (old plan)", cycle: "12_months", months: 12, baseGb: 100, priceInr: 16990, bestFor: "", mode: "ar_only", cameras: 0, arAlbumsPerYear: 15, customDomain: false, whiteLabelPwa: false, legacy: true },
+  { id: "studio_pro_12m", label: "Studio Pro (old plan)", cycle: "12_months", months: 12, baseGb: 500, priceInr: 29990, bestFor: "", mode: "all_in_one", cameras: 3, arAlbumsPerYear: null, customDomain: true, whiteLabelPwa: false, legacy: true },
+  { id: "luxury_12m", label: "Luxury Agency (old plan)", cycle: "12_months", months: 12, baseGb: 1000, priceInr: 49990, bestFor: "", mode: "all_in_one", cameras: 6, arAlbumsPerYear: null, customDomain: true, whiteLabelPwa: true, legacy: true },
+  { id: "starter_6m", label: "Studio · 6 months (old plan)", cycle: "6_months", months: 6, baseGb: 50, priceInr: 12000, bestFor: "", mode: "all_in_one", cameras: 2, arAlbumsPerYear: null, customDomain: true, whiteLabelPwa: false, legacy: true },
+  { id: "studio_12m", label: "Studio · 1 year (old plan)", cycle: "12_months", months: 12, baseGb: 100, priceInr: 20000, bestFor: "", mode: "all_in_one", cameras: 2, arAlbumsPerYear: null, customDomain: true, whiteLabelPwa: false, legacy: true },
+  { id: "lab_12m", label: "Lab / Press · 1 year (old plan)", cycle: "12_months", months: 12, baseGb: 500, priceInr: 45000, bestFor: "", mode: "all_in_one", cameras: 6, arAlbumsPerYear: null, customDomain: true, whiteLabelPwa: false, legacy: true },
 ];
+
+/** Plans a studio can buy or switch to. Kept in step with the super admin's edits by applyPlanCatalog. */
+export const CURRENT_PLANS: PlanSlab[] = PLAN_SLABS.filter((s) => !s.legacy);
+
+// ---------- Super-admin plan edits ----------
+
+/** A super-admin edit to one of the current plans (table plan_settings). Plans without one keep their built-in values. */
+export interface PlanOverride {
+  id: string;
+  label: string;
+  priceInr: number;
+  baseGb: number;
+  cameras: number;
+  arAlbumsPerYear: number | null;
+  customDomain: boolean;
+  whiteLabelPwa: boolean;
+  bestFor: string;
+  active: boolean;
+}
+
+const BUILT_IN: readonly PlanSlab[] = PLAN_SLABS.map((s) => ({ ...s }));
+
+/** The plan as shipped, before any edit (for "Reset" and the editor's placeholders). */
+export function builtInPlan(id: string): PlanSlab | null {
+  const s = BUILT_IN.find((x) => x.id === id);
+  return s ? { ...s } : null;
+}
+
+/** Plans the super admin may edit: the current line-up (older plans stay as they were for the studios on them). */
+export const EDITABLE_PLAN_IDS: readonly string[] = BUILT_IN.filter((s) => !s.legacy).map((s) => s.id);
+
+/**
+ * Applies the super admin's plan edits in place, so every reader of PLAN_SLABS / CURRENT_PLANS / slabById /
+ * entitlements sees the same plans. Idempotent: starts again from the built-in values each time.
+ * The server calls it (lib/plans.ts) before handling a request; client components call it with the rows the
+ * server rendered them with, so browser and checkout always agree on prices.
+ */
+export function applyPlanCatalog(rows: readonly PlanOverride[]): void {
+  for (const s of PLAN_SLABS) {
+    const base = BUILT_IN.find((b) => b.id === s.id)!;
+    if (!base.legacy) delete s.legacy;
+    Object.assign(s, base);
+  }
+  for (const r of rows) {
+    if (!EDITABLE_PLAN_IDS.includes(r.id)) continue;
+    const s = PLAN_SLABS.find((x) => x.id === r.id)!;
+    Object.assign(s, {
+      label: r.label,
+      priceInr: r.priceInr,
+      baseGb: r.baseGb,
+      cameras: r.cameras,
+      arAlbumsPerYear: r.arAlbumsPerYear,
+      customDomain: r.customDomain,
+      whiteLabelPwa: r.whiteLabelPwa,
+      bestFor: r.bestFor,
+    });
+    // A plan taken off sale keeps working for the studios on it, like the older plans.
+    if (!r.active) s.legacy = true;
+  }
+  CURRENT_PLANS.splice(0, CURRENT_PLANS.length, ...PLAN_SLABS.filter((s) => !s.legacy));
+}
+
+// ---------- Discounts ----------
+
+export type DiscountScope = "plans" | "storage" | "all";
+
+/** A discount as checkout sees it (table discounts, already filtered to live ones for the studio). */
+export interface Discount {
+  id: string;
+  label: string;
+  percentOff: number | null;
+  amountOffInr: number | null;
+  appliesTo: DiscountScope;
+  /** Only this studio (null = every studio). */
+  tenantId: string | null;
+  endsAt: string | null;
+}
+
+/** What a purchase counts as: renewals and upgrades are "plans", extra storage is "storage". */
+export function purchaseScope(kind: "addon" | "renewal" | "upgrade"): "plans" | "storage" {
+  return kind === "addon" ? "storage" : "plans";
+}
+
+/**
+ * The best discount for an amount, and what it takes off. Never brings a price below ₹1 (the gateway minimum).
+ * Shared by the wallet and checkout, so the price a studio sees is the price it pays.
+ */
+export function bestDiscount(amountInr: number, discounts: readonly Discount[], scope: "plans" | "storage"): { discount: Discount; offInr: number } | null {
+  let best: { discount: Discount; offInr: number } | null = null;
+  for (const d of discounts) {
+    if (d.appliesTo !== "all" && d.appliesTo !== scope) continue;
+    const raw = d.percentOff !== null ? Math.round((amountInr * d.percentOff) / 100) : (d.amountOffInr ?? 0);
+    const offInr = Math.max(0, Math.min(raw, Math.floor(amountInr) - 1));
+    if (offInr > 0 && (!best || offInr > best.offInr)) best = { discount: d, offInr };
+  }
+  return best;
+}
+
+/** "20% off" / "₹5,000 off". */
+export function discountText(d: Pick<Discount, "percentOff" | "amountOffInr">): string {
+  return d.percentOff !== null ? `${+d.percentOff}% off` : `${formatInr(d.amountOffInr ?? 0)} off`;
+}
+
+export type Entitlements = Pick<PlanSlab, "mode" | "cameras" | "arAlbumsPerYear" | "customDomain" | "whiteLabelPwa"> & {
+  /** Live event galleries (and camera sync, selfie search) are part of the plan. */
+  liveEvents: boolean;
+  /** AR albums are part of the plan. */
+  arAlbums: boolean;
+};
+
+/** Studios without a known plan (never activated): everything off until the super admin activates one. */
+const NO_PLAN: Entitlements = { mode: "all_in_one", cameras: 0, arAlbumsPerYear: 0, customDomain: false, whiteLabelPwa: false, liveEvents: false, arAlbums: false };
+
+/** What a studio's plan unlocks. */
+export function entitlements(planSlabId: string | null | undefined): Entitlements {
+  const s = slabById(planSlabId);
+  if (!s) return NO_PLAN;
+  return {
+    mode: s.mode,
+    cameras: s.cameras,
+    arAlbumsPerYear: s.arAlbumsPerYear,
+    customDomain: s.customDomain,
+    whiteLabelPwa: s.whiteLabelPwa,
+    liveEvents: s.mode !== "ar_only",
+    arAlbums: s.mode !== "live_only" && s.arAlbumsPerYear !== 0,
+  };
+}
+
+/** Cameras that can be live on one event at the same time (the event's shared FTP login isn't counted). */
+export function cameraLimit(planSlabId: string | null | undefined): number {
+  return entitlements(planSlabId).cameras;
+}
+
+export const FEATURE_MODE_LABEL: Record<FeatureMode, string> = {
+  live_only: "Live galleries + selfie AI",
+  ar_only: "AR albums",
+  all_in_one: "All-in-one",
+};
 
 export interface RechargePack {
   credits: number;
@@ -30,45 +218,92 @@ export interface RechargePack {
 
 /** Extra storage, priced per year. Prices are server-authoritative: the order API reads from here, never from the client. */
 export const RECHARGE_PACKS: RechargePack[] = [
-  { credits: 5, gb: 50, priceInr: 2500 },
-  { credits: 10, gb: 100, priceInr: 4500, tag: "Popular" },
-  { credits: 25, gb: 250, priceInr: 10000 },
-  { credits: 50, gb: 500, priceInr: 18000, tag: "Best value" },
+  { credits: 10, gb: 100, priceInr: 4999, tag: "Popular" },
+  { credits: 25, gb: 250, priceInr: 11249 },
+  { credits: 50, gb: 500, priceInr: 20999, tag: "Best value" },
 ];
 
-/** ₹ per GB per year for extra storage — cheaper the more a studio keeps. */
+/**
+ * ₹ per GB per year for extra storage, cheaper the more a studio keeps (matches the packs above).
+ * Never below the storage-cost floor (see STORAGE_MARGIN). The wallet suggests a bigger plan whenever
+ * one covers plan + extra storage for less than renewing both.
+ */
 export function addonRatePerGbYear(gb: number): number {
-  if (gb >= 500) return 36;
-  if (gb >= 250) return 40;
-  if (gb >= 100) return 45;
-  return 50;
+  if (gb >= 500) return 20999 / 500;
+  if (gb >= 250) return 11249 / 250;
+  if (gb >= 100) return 4999 / 100;
+  return 55;
+}
+
+/** A year of `gb` extra storage: the pack price when it is a pack, otherwise by the per-GB rate. */
+export function addonYearlyInr(gb: number): number {
+  const pack = RECHARGE_PACKS.find((p) => p.gb === gb);
+  return pack ? pack.priceInr : Math.round(addonRatePerGbYear(gb) * gb);
 }
 
 const MONTH_MS = 30.4375 * 24 * 3600 * 1000;
 
-/** Whole months left on the plan (rounded up, 1–24). 0 when the plan has ended. */
+/**
+ * Whole months left on the plan (1–24), 0 when it has ended. Rounded up, but a part-month of about a
+ * week or less isn't counted, so a fresh 1-year plan (365/366 days) is 12 months, not 13.
+ */
 export function monthsLeft(subscriptionEnd: string | Date, now = Date.now()): number {
   const ms = new Date(subscriptionEnd).getTime() - now;
   if (ms <= 0) return 0;
-  return Math.min(24, Math.max(1, Math.ceil(ms / MONTH_MS)));
+  return Math.min(24, Math.max(1, Math.ceil(ms / MONTH_MS - 0.25)));
 }
 
 export function slabById(id: string | null | undefined): PlanSlab | null {
   return PLAN_SLABS.find((s) => s.id === id) ?? null;
 }
 
+/** How a studio's plan is named in the app: "Professional plan", or "No active plan". */
+export function planName(id: string | null | undefined): string {
+  const s = slabById(id);
+  if (!s) return "No active plan";
+  return /plan/i.test(s.label) ? s.label : `${s.label} plan`;
+}
+
+/**
+ * A mid-plan upgrade must keep everything the studio has now and add storage: same or wider
+ * features (live / AR), at least as many cameras, custom domain kept. Switching between the two
+ * Basic plans (live ↔ AR) is a change of plan, done at renewal, not an upgrade.
+ */
+export function canUpgrade(from: PlanSlab | null, to: PlanSlab, currentPlanBytes: number): boolean {
+  if (to.legacy || to.baseGb * GB <= currentPlanBytes) return false;
+  if (!from) return true;
+  const covers = to.mode === "all_in_one" || to.mode === from.mode;
+  const arOk = from.arAlbumsPerYear === 0 || to.arAlbumsPerYear === null || (from.arAlbumsPerYear !== null && to.arAlbumsPerYear >= from.arAlbumsPerYear);
+  return covers && arOk && to.cameras >= from.cameras && (!from.customDomain || to.customDomain) && to.priceInr >= from.priceInr;
+}
+
+/** Plans a studio on `from` can upgrade to now, smallest first. */
+export function upgradeOptions(from: PlanSlab | null, currentPlanBytes: number): PlanSlab[] {
+  return CURRENT_PLANS.filter((s) => canUpgrade(from, s, currentPlanBytes));
+}
+
 /** Extra storage bought mid-plan: pay only for the months left, then it renews with the plan. */
 export function addonQuote(gb: number, subscriptionEnd: string | Date, now = Date.now()) {
-  const months = Math.min(12, monthsLeft(subscriptionEnd, now));
-  const yearly = Math.round(addonRatePerGbYear(gb) * gb);
+  // Extra storage lasts until the plan ends (up to 24 months after an early renewal), so it is priced for all of it.
+  const months = monthsLeft(subscriptionEnd, now);
+  const yearly = addonYearlyInr(gb);
   return { gb, months, yearly, amountInr: Math.round((yearly * months) / 12) };
 }
 
 /** What the next renewal costs: the plan plus whatever extra storage the studio keeps. */
 export function renewalQuote(slab: PlanSlab, keepAddonGb: number) {
   const gb = Math.max(0, keepAddonGb);
-  const addonInr = Math.round(addonRatePerGbYear(gb) * gb * (slab.months / 12));
+  const addonInr = Math.round(addonYearlyInr(gb) * (slab.months / 12));
   return { planInr: slab.priceInr, addonInr, addonGb: gb, totalInr: slab.priceInr + addonInr, totalGb: slab.baseGb + gb };
+}
+
+/**
+ * Photos (bytes) that won't fit after renewing onto a smaller storage total: plan + kept extra + bonus.
+ * Above zero, the studio must delete that much before uploads work again, so the wallet warns and asks
+ * for confirmation, and the server refuses the renewal without it.
+ */
+export function renewalShortfall(usedBytes: number, slab: PlanSlab, keepAddonBytes: number, bonusBytes: number): number {
+  return Math.max(0, usedBytes - (slab.baseGb * GB + Math.max(0, keepAddonBytes) + bonusBytes));
 }
 
 /**
@@ -80,8 +315,11 @@ export function upgradeQuote(from: PlanSlab | null, to: PlanSlab, subscriptionEn
   const months = monthsLeft(subscriptionEnd, now);
   const byPrice = (to.priceInr / to.months - (from ? from.priceInr / from.months : 0)) * months;
   const extraGb = Math.max(0, to.baseGb - (from?.baseGb ?? 0));
-  const byStorage = (addonRatePerGbYear(extraGb) * extraGb * months) / 12;
-  return { months, amountInr: Math.max(0, Math.round(Math.max(byPrice, byStorage))) };
+  const byStorage = (addonYearlyInr(extraGb) * months) / 12;
+  // Normally the studio pays the price gap for the months left. Only when the plans cost the same per
+  // month (old plans) does the extra storage set the price, and never more than the new plan itself.
+  const amount = byPrice > 0.5 ? byPrice : Math.min(byStorage, (to.priceInr / to.months) * months);
+  return { months, amountInr: Math.max(0, Math.round(amount)) };
 }
 
 export const CATEGORY_LABEL: Record<TenantCategory, string> = {
@@ -116,26 +354,53 @@ export const EVENT_LABEL: Record<LedgerEvent, string> = {
 export const R2_USD_PER_GB_MONTH = 0.015;
 export const INR_PER_USD = 93;
 
+/**
+ * GST rate assumed for the storage-safety check (18%). Not charged today; the check assumes it anyway,
+ * so prices stay safe on the day GST registration starts and the same prices begin to include it.
+ */
+export const GST_RATE = 0.18;
+/** Minimum (price less 18% GST) ÷ (R2 cost with the storage completely full) for any plan or extra storage. */
+export const STORAGE_MARGIN = 2;
+
+/** R2 cost of keeping `gb` full for a year. */
+export function r2YearlyCostInr(gb: number): number {
+  return gb * R2_USD_PER_GB_MONTH * INR_PER_USD * 12;
+}
+
+/** How many times its full-storage cost a yearly price covers, counting it as GST-inclusive (the safe case). */
+export function storageMargin(priceInr: number, gb: number, months = 12): number {
+  return priceInr / (1 + GST_RATE) / (r2YearlyCostInr(gb) * (months / 12));
+}
+
 export function r2MonthlyCostInr(usedBytes: number): number {
-  return (usedBytes / GIB) * R2_USD_PER_GB_MONTH * INR_PER_USD;
+  return (usedBytes / GB) * R2_USD_PER_GB_MONTH * INR_PER_USD;
 }
 
 export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1000) return `${bytes} B`;
   const units = ["KB", "MB", "GB", "TB"];
-  let v = bytes / 1024;
+  let v = bytes / 1000;
   let i = 0;
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024;
+  while (v >= 1000 && i < units.length - 1) {
+    v /= 1000;
     i++;
   }
   return `${v >= 100 ? v.toFixed(0) : v.toFixed(1)} ${units[i]}`;
 }
 
+/** Rounded down, so storage is never overstated (and "Extra 353 GB" reads the same everywhere). */
 export function formatGb(bytes: number): string {
-  const gb = bytes / GIB;
-  return gb >= 100 ? gb.toFixed(0) : gb.toFixed(1);
+  const gb = bytes / GB;
+  return gb >= 100 ? String(Math.floor(gb)) : (Math.floor(gb * 10) / 10).toFixed(1);
 }
+
+/** Storage bar colour by fill level, shared by the sidebar and the wallet: gold, then amber-red, then ruby. */
+export const USAGE_BAR: Record<UsageLevel, string> = {
+  ok: "bg-[var(--gold)]",
+  warn: "bg-[color-mix(in_oklab,var(--gold)_55%,var(--brand))]",
+  critical: "bg-[var(--brand)]",
+  full: "bg-[var(--brand)]",
+};
 
 export function formatInr(n: number): string {
   return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n);

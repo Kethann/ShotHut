@@ -2,19 +2,24 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { Doc, List, Section } from "@/components/legal/doc";
+import { Badge } from "@/components/ui/badge";
 import { COMPANY } from "@/lib/company";
-import { addonRatePerGbYear, formatInr, PLAN_SLABS } from "@/lib/billing";
+import { syncPlanCatalog } from "@/lib/plans";
+import { addonRatePerGbYear, formatInr, CURRENT_PLANS, FEATURE_MODE_LABEL, type PlanSlab } from "@/lib/billing";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Pricing" };
+// Prices come from the super admin's plan settings, so render on request.
+export const dynamic = "force-dynamic";
 
 const INCLUDED = [
-  "AR albums — printed photos play their video when scanned",
-  "Live event galleries with direct camera upload",
+  "Live event galleries with camera cloud sync: photos go from the camera to guests as you shoot",
+  "AR albums: printed photos play their video when scanned",
+  "AI Sort: blurry, duplicate and closed-eye shots found for you; couples, groups and portraits sorted",
   "People, highlights and chapters; guests find their photos with a selfie",
-  "QR codes for albums, photos and selections",
+  "QR downloads: guests scan to download their photos, albums and selections",
   "Watermarked downloads and download history",
-  "Your logo, colours and your own domain",
+  "Your logo and colours",
   "Logins for your team (up to 25)",
 ];
 
@@ -25,26 +30,36 @@ const ADDON_TIERS = [
   { from: 500, label: "500 GB or more" },
 ];
 
-export default function PricingPage() {
+function planFeatures(s: PlanSlab): string[] {
+  const f = [FEATURE_MODE_LABEL[s.mode]];
+  if (s.mode !== "ar_only") f.push(`${s.cameras} live camera${s.cameras === 1 ? "" : "s"} per event`);
+  if (s.mode !== "live_only") f.push(s.arAlbumsPerYear === null ? "Unlimited AR albums" : `${s.arAlbumsPerYear} AR albums a year`);
+  if (s.customDomain) f.push("Your own domain");
+  if (s.whiteLabelPwa) f.push("White-label app");
+  return f;
+}
+
+export default async function PricingPage() {
+  await syncPlanCatalog();
   const c = COMPANY;
   const digits = c.phone.replace(/\D/g, "");
-  const best = "studio_12m";
+  const best = "professional_12m";
   return (
     <Doc
       title="Pricing"
       updated={false}
-      intro={<p>One simple plan per studio. Pay once for the period — no automatic charges.{c.gstin ? " Prices include GST." : " Prices are final, with no hidden fees."}</p>}
+      intro={<p>Three plans, every feature in each; pick the size that fits your studio. Pay once for the period — no automatic charges.{c.gstin ? " Prices include GST." : " Prices are final, with no hidden fees."}</p>}
     >
       <div className="grid gap-3">
-        {PLAN_SLABS.map((s) => {
+        {CURRENT_PLANS.map((s) => {
           const msg = encodeURIComponent(`Hi, I'd like to start the ${s.label} plan (${formatInr(s.priceInr)}).`);
           return (
-            <div key={s.id} className={cn("surface rounded-[22px] p-5", s.id === best && "ring-1 ring-[var(--brand)]")}>
+            <div key={s.id} className={cn("surface rounded-[22px] p-5", s.id === best && "ring-1 ring-[var(--gold)]")}>
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-lg font-bold">
                     {s.label}
-                    {s.id === best ? <span className="ml-2 align-middle text-xs font-semibold text-[var(--brand)]">Most popular</span> : null}
+                    {s.id === best ? <Badge tone="gold" className="ml-2 align-middle">Most popular</Badge> : null}
                   </p>
                   <p className="text-sm text-white/55">{s.bestFor}</p>
                 </div>
@@ -54,8 +69,13 @@ export default function PricingPage() {
                 </div>
               </div>
               <p className="mt-3 text-sm font-semibold text-white/80">
-                {s.baseGb} GB storage · {s.months} months
+                {s.baseGb >= 1000 ? `${s.baseGb / 1000} TB` : `${s.baseGb} GB`} storage · {s.months} months
               </p>
+              <ul className="mt-2 flex flex-wrap gap-1.5">
+                {planFeatures(s).map((f) => (
+                  <li key={f} className="rounded-full bg-white/[0.06] px-2.5 py-1 text-xs text-white/70 ring-1 ring-inset ring-white/10">{f}</li>
+                ))}
+              </ul>
               <a
                 href={`https://wa.me/${digits}?text=${msg}`}
                 target="_blank"
@@ -108,6 +128,8 @@ export default function PricingPage() {
         <List
           items={[
             "Storage is a firm limit: uploads pause when it’s full; nothing is ever deleted.",
+            "Albums and galleries run for a set time (up to 2 years) and can be renewed. There are no lifetime albums.",
+            "AI Sort finds blurry shots, duplicates and closed eyes, so you can free space before you need more.",
             "Upgrade any time — you pay only the difference for the months left.",
             "Extra storage you keep is added to your renewal; drop it to pay less.",
             "When a plan ends, your published albums stay live; uploads resume when you renew.",

@@ -3,6 +3,7 @@ import { Instrument_Serif, Plus_Jakarta_Sans } from "next/font/google";
 import { headers } from "next/headers";
 import { ToastProvider } from "@/components/ui/toast";
 import { NativeBridge } from "@/components/native-bridge";
+import { ServiceWorkerRegistrar } from "@/components/pwa";
 import { brandStyle, themeClass } from "@/lib/branding";
 import { resolveHostBrand } from "@/lib/tenant-host";
 import { cn } from "@/lib/utils";
@@ -13,11 +14,13 @@ const display = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["n
 
 export async function generateMetadata(): Promise<Metadata> {
   const brand = await resolveHostBrand((await headers()).get("host")).catch(() => null);
-  const name = brand?.branding.portal_title ?? "AR Living Albums";
+  const name = brand?.branding.portal_title ?? "ShotHut";
   return {
     title: { default: name, template: `%s · ${name}` },
     description: "Scan a printed photo and watch it come alive.",
     applicationName: name,
+    // A studio's own domain installs as the studio's app.
+    manifest: `/api/manifest/${brand?.slug ?? "app"}`,
     appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: name },
     formatDetection: { telephone: false },
   };
@@ -42,6 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="app-bg font-sans">
         <ToastProvider>
           <NativeBridge />
+          <ServiceWorkerRegistrar />
           {children}
         </ToastProvider>
       </body>

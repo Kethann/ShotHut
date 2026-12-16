@@ -1,5 +1,6 @@
 import { brandStyle, themeClass } from "@/lib/branding";
 import type { BrandingConfig } from "@/lib/types";
+import { BrandMark } from "@/components/brand-mark";
 import { cn } from "@/lib/utils";
 
 /** Pure presentational login layout. Used by /login and by the super-admin live preview. */
@@ -34,12 +35,10 @@ export function BrandedLoginView({
             {branding.logo_url ? (
               <img src={branding.logo_url} alt="" className="h-14 w-14 rounded-2xl bg-white/10 object-cover" />
             ) : (
-              <div className="bg-brand-gradient text-on-brand grid h-14 w-14 place-items-center rounded-2xl text-2xl font-extrabold">
-                {branding.portal_title.slice(0, 1).toUpperCase()}
-              </div>
+              <BrandMark className="h-14 w-14" />
             )}
             <div className="min-w-0">
-              <p className="truncate text-xs font-semibold uppercase tracking-wider text-[var(--brand)]">{branding.portal_title}</p>
+              <p className="truncate text-xs font-semibold text-[var(--brand)]">{branding.portal_title}</p>
               <h1 className="text-2xl font-extrabold tracking-tight">{branding.login_heading}</h1>
             </div>
           </div>

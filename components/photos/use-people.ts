@@ -27,8 +27,11 @@ export function usePeople(eventId: string) {
   const indexing = !!progress && progress.done < progress.total;
   useEffect(() => {
     if (!indexing) return;
-    const t = setInterval(refresh, 15_000);
-    return () => clearInterval(t);
+    // 12–20 s, different on every phone, so a full hall of guests doesn't ask at the same moment.
+    let t: ReturnType<typeof setTimeout>;
+    const schedule = () => (t = setTimeout(() => (refresh(), schedule()), 12_000 + Math.random() * 8_000));
+    schedule();
+    return () => clearTimeout(t);
   }, [indexing, refresh]);
 
   return { people, progress, refresh, setPeople };

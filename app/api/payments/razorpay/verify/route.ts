@@ -29,15 +29,22 @@ export async function POST(req: Request) {
 
     const b = RazorpayBody.safeParse(json);
     if (!b.success) throw new HttpError(400, "Invalid payment response.");
-    const { verifyCheckoutSignature, fetchRazorpayOrder } = await import("@/lib/razorpay");
+    const { verifyCheckoutSignature, fetchRazorpayOrder, fetchRazorpayPayment, ensureCaptured } = await import("@/lib/razorpay");
     if (!verifyCheckoutSignature(b.data.razorpay_order_id, b.data.razorpay_payment_id, b.data.razorpay_signature))
       throw new HttpError(400, "Payment signature mismatch.");
     const order = await fetchRazorpayOrder(b.data.razorpay_order_id);
     if (order.notes?.tenant_id !== tenant.id) throw new HttpError(403, "This payment belongs to another workspace.");
+    // Credit only money actually taken for this order.
+    const pending = await fetchRazorpayPayment(b.data.razorpay_payment_id);
+    if (pending.order_id !== order.id || pending.currency !== "INR" || order.currency !== "INR" || pending.amount !== order.amount)
+      throw new HttpError(400, "Payment does not match this order.");
+    const payment = await ensureCaptured(pending).catch(() => null);
+    if (!payment || payment.status !== "captured" || payment.id !== pending.id || payment.order_id !== order.id || payment.currency !== "INR" || payment.amount !== order.amount)
+      throw new HttpError(402, "Payment isn't complete yet. If money was taken, your plan updates within a few minutes.");
     const r = await fulfilPayment({
       notes: order.notes as Partial<OrderNotes>,
-      paymentId: b.data.razorpay_payment_id,
-      paidPaise: order.amount,
+      paymentId: payment.id,
+      paidPaise: payment.amount,
       gateway: "razorpay",
       orderId: order.id,
     });

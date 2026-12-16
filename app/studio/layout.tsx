@@ -1,18 +1,42 @@
 import { StudioShell } from "@/components/studio/studio-shell";
 import { requireCreatorPage } from "@/lib/auth";
-import { brandStyle, normaliseBranding, themeClass } from "@/lib/branding";
+import { entitlements, planName, slabById } from "@/lib/billing";
+import { SHOTHUT_STYLE, SHOTHUT_THEME } from "@/lib/branding";
+import { COMPANY } from "@/lib/company";
+import { one } from "@/lib/db";
+import { formatDate } from "@/lib/utils";
 
 export default async function StudioLayout({ children }: { children: React.ReactNode }) {
   const { tenant, profile, email } = await requireCreatorPage();
-  const b = normaliseBranding(tenant.branding_config, tenant.name);
+  const slab = slabById(tenant.plan_slab_id);
+  // The plan year is the plan length ending at the subscription end (same window the album allowance uses).
+  const counts = await one<{ albums: number; events: number }>(
+    `select (select count(*)::int from public.projects
+              where tenant_id = $1 and created_at > $2::timestamptz - make_interval(months => $3)) as albums,
+            (select count(*)::int from public.live_events where tenant_id = $1) as events`,
+    [tenant.id, tenant.subscription_end, slab?.months ?? 12],
+  );
   return (
-    <div className={themeClass(b.theme_preset)} style={brandStyle(b)}>
+    // The workspace always wears ShotHut's red, gold and white; the studio's own branding is for its guests.
+    <div className={SHOTHUT_THEME} style={SHOTHUT_STYLE}>
       <div className="app-bg min-h-dvh text-white">
         <StudioShell
-          brandName={b.portal_title}
-          logoUrl={b.logo_url ?? tenant.logo_url}
-          subtitle={tenant.name}
-          userLabel={`${profile.full_name ?? email ?? ""} · ${profile.role === "creator_admin" ? "Owner" : "Editor"}`}
+          brandName={COMPANY.brand}
+          workspace={{
+            name: tenant.name,
+            person: profile.full_name ?? email ?? "Signed in",
+            role: profile.role === "creator_admin" ? "Owner" : "Editor",
+            plan: {
+              label: planName(tenant.plan_slab_id),
+              usedBytes: tenant.storage_used_bytes,
+              limitBytes: tenant.storage_limit_bytes,
+              albumsThisYear: counts?.albums ?? 0,
+              albumLimit: entitlements(tenant.plan_slab_id).arAlbumsPerYear,
+              events: counts?.events ?? 0,
+              renewsOn: slab && tenant.subscription_end ? formatDate(tenant.subscription_end) : null,
+              canBuy: profile.role === "creator_admin" && tenant.status !== "suspended",
+            },
+          }}
         >
           {children}
         </StudioShell>

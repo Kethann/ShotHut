@@ -1,4 +1,5 @@
 import "server-only";
+import { syncPlanCatalog } from "@/lib/plans";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -45,14 +46,14 @@ export async function loadTenant(id: string | null): Promise<Tenant | null> {
 
 /** Pages: redirect when not allowed. */
 export async function requireSuperAdminPage(): Promise<Session> {
-  const s = await getSession();
+  const [s] = await Promise.all([getSession(), syncPlanCatalog()]);
   if (!s) redirect("/login?next=/super-admin");
   if (s.profile.role !== "super_admin") redirect("/studio");
   return s;
 }
 
 export async function requireCreatorPage(): Promise<Session & { tenant: Tenant }> {
-  const s = await getSession();
+  const [s] = await Promise.all([getSession(), syncPlanCatalog()]);
   if (!s) redirect("/login?next=/studio");
   if (s.profile.role === "super_admin") redirect("/super-admin");
   const tenant = await loadTenant(s.profile.tenant_id);
@@ -62,7 +63,7 @@ export async function requireCreatorPage(): Promise<Session & { tenant: Tenant }
 
 /** Route handlers / server actions: throw HttpError. */
 export async function requireCreator(): Promise<Session & { tenant: Tenant }> {
-  const s = await getSession();
+  const [s] = await Promise.all([getSession(), syncPlanCatalog()]);
   if (!s) throw new HttpError(401, "Please sign in again.");
   if (s.profile.role === "super_admin" || !s.profile.tenant_id) throw new HttpError(403, "Studio account required.");
   const tenant = await loadTenant(s.profile.tenant_id);
@@ -71,7 +72,7 @@ export async function requireCreator(): Promise<Session & { tenant: Tenant }> {
 }
 
 export async function requireSuperAdmin(): Promise<Session> {
-  const s = await getSession();
+  const [s] = await Promise.all([getSession(), syncPlanCatalog()]);
   if (!s) throw new HttpError(401, "Please sign in again.");
   if (s.profile.role !== "super_admin") throw new HttpError(403, "Super admin only.");
   return s;

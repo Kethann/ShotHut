@@ -1,5 +1,5 @@
 {
-  "name": "ar-living-albums",
+  "name": "shothut",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -16,8 +16,11 @@
     "cap:ios": "cap open ios",
     "ftp": "node --env-file-if-exists=.env.local --experimental-strip-types workers/ftp-bridge.ts",
     "db:check": "node scripts/check-migrations.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "test:logic": "node --experimental-strip-types --no-warnings scripts/check-logic.mjs && node scripts/check-live-stream.mjs && node scripts/check-selfie.mjs && node scripts/check-upload.mjs && node scripts/check-album-actions.mjs && node scripts/check-payments.mjs && node scripts/check-downloads.mjs",
     "db:reset": "node -e \"require('fs').rmSync('.local-data',{recursive:true,force:true});console.log('Local data cleared. Restart npm run dev to re-seed.')\"",
     "models:fetch": "node scripts/fetch-models.mjs",
+    "faces:eval": "node --conditions=react-server --experimental-strip-types --no-warnings scripts/face-eval.mjs",
     "licenses": "node scripts/licenses.mjs"
   },
   "dependencies": {

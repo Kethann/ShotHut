@@ -4,7 +4,8 @@ import { z } from "zod";
 import { HttpError, requireCreator, writeBlockReason } from "@/lib/auth";
 import { fillTemplate } from "@/lib/branding";
 import { asUser, one, pgRaised, q } from "@/lib/db";
-import { applyPreset, type ExpiryPreset } from "@/lib/expiry";
+import { applyPreset, MAX_EXPIRY_YEARS, type ExpiryChoice, type ExpiryPreset } from "@/lib/expiry";
+import { requireArAlbumSlot } from "@/lib/plan-gates";
 import { storage, tenantProjectPrefix } from "@/lib/storage";
 import { seal } from "@/lib/secret-box";
 import { formatDate, normaliseWhatsapp } from "@/lib/utils";
@@ -34,6 +35,7 @@ const ProjectDetails = z.object({
   event_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable().or(z.literal("")).transform((v) => v || null),
   sub_client_name: optionalText(120),
   project_type: z.enum(["wedding_album", "commercial_print", "vr_360_tour"]).default("wedding_album"),
+  // Required for new albums (no lifetime). Null is only accepted to leave an older no-end-date album as it is.
   expires_at: z.string().datetime({ offset: true }).nullable(),
   auto_whatsapp_remind: z.boolean().default(true),
 });
@@ -51,8 +53,9 @@ export async function createProject(input: ProjectDetailsInput): Promise<ActionR
     const { tenant } = await requireCreator();
     const block = writeBlockReason(tenant) ?? (tenant.uploads_locked ? "New albums are locked for your workspace. Contact support." : null);
     if (block) throw new HttpError(402, block);
+    await requireArAlbumSlot(tenant);
     const d = ProjectDetails.parse(input);
-    if (d.expires_at && new Date(d.expires_at).getTime() <= Date.now()) throw new HttpError(400, "Expiry must be in the future.");
+    checkExpiry(d.expires_at);
     const row = await one<{ id: string }>(
       `insert into public.projects (tenant_id, title, client_name, client_whatsapp, event_date, sub_client_name, project_type, expires_at, auto_whatsapp_remind)
        values ($1, $2, $3, $4, $5::date, $6, $7::public.project_type, $8::timestamptz, $9) returning id`,
@@ -65,24 +68,33 @@ export async function createProject(input: ProjectDetailsInput): Promise<ActionR
 
 export async function updateProjectDetails(id: string, input: ProjectDetailsInput): Promise<ActionResult> {
   return run(async () => {
-    const { tenant } = await requireCreator();
+    const { tenant, userId } = await requireCreator();
     const p = await ownProject(tenant.id, id);
     const d = ProjectDetails.parse(input);
-    await q(
-      `update public.projects set title = $2, client_name = $3, client_whatsapp = $4, event_date = $5::date,
-         sub_client_name = $6, auto_whatsapp_remind = $7 where id = $1`,
-      [p.id, d.title, d.client_name, d.client_whatsapp, d.event_date, d.sub_client_name, d.auto_whatsapp_remind],
-    );
-    // Expiry changes go through the audited RPC.
     const before = p.expires_at ? new Date(p.expires_at).getTime() : null;
     const after = d.expires_at ? new Date(d.expires_at).getTime() : null;
-    if (before !== after) {
-      if (d.expires_at && new Date(d.expires_at).getTime() <= Date.now()) throw new HttpError(400, "Expiry must be in the future.");
-      await setExpiryInternal(p.id, d.expires_at);
-    }
+    if (before !== after) checkExpiry(d.expires_at);
+    // Save details and the audited expiry change together: failures must not save half the form.
+    await asUser(userId, async (query) => {
+      await query(
+        `update public.projects set title = $2, client_name = $3, client_whatsapp = $4, event_date = $5::date,
+           sub_client_name = $6, auto_whatsapp_remind = $7 where id = $1`,
+        [p.id, d.title, d.client_name, d.client_whatsapp, d.event_date, d.sub_client_name, d.auto_whatsapp_remind],
+      );
+      if (before !== after) await query("select id from public.extend_project_expiry($1::uuid, $2::timestamptz)", [p.id, d.expires_at]);
+    });
     revalidatePath(`/studio/projects/${p.id}`);
     return undefined;
   });
+}
+
+/** Every album needs an end date in the future, at most MAX_EXPIRY_YEARS ahead. */
+/** null = No expiry. A date must be in the future and within the hand-picked limit. */
+function checkExpiry(expiresAt: string | null) {
+  if (!expiresAt) return;
+  const t = new Date(expiresAt).getTime();
+  if (t <= Date.now()) throw new HttpError(400, "Expiry must be in the future.");
+  if (t > Date.now() + MAX_EXPIRY_YEARS * 366 * 86_400_000) throw new HttpError(400, `Expiry can be at most ${MAX_EXPIRY_YEARS} years ahead. Renew later to extend.`);
 }
 
 async function setExpiryInternal(projectId: string, expiresAt: string | null) {
@@ -97,14 +109,15 @@ async function setExpiryInternal(projectId: string, expiresAt: string | null) {
 }
 
 /** Renew / extend from the dashboard popup or album card. */
-export async function extendProjectExpiry(id: string, preset: ExpiryPreset): Promise<ActionResult<{ expires_at: string | null }>> {
+export async function extendProjectExpiry(id: string, preset: ExpiryChoice): Promise<ActionResult<{ expires_at: string | null }>> {
   return run(async () => {
     const { tenant } = await requireCreator();
     const p = await ownProject(tenant.id, id);
-    const next = applyPreset(preset, p.expires_at);
-    await setExpiryInternal(p.id, next ? next.toISOString() : null);
+    const choice = z.enum(["6m", "1y", "2y", "7d", "30d", "never"]).parse(preset);
+    const next = choice === "never" ? null : applyPreset(choice as ExpiryPreset, p.expires_at);
+    await setExpiryInternal(p.id, next?.toISOString() ?? null);
     revalidatePath("/studio");
-    return { expires_at: next ? next.toISOString() : null };
+    return { expires_at: next?.toISOString() ?? null };
   });
 }
 
@@ -256,7 +269,10 @@ export async function setProjectArchived(id: string, archived: boolean): Promise
   return run(async () => {
     const { tenant } = await requireCreator();
     const p = await ownProject(tenant.id, id);
-    const status = archived ? "archived" : p.mind_file_url ? "published" : "draft";
+    const hasPublishedContent = p.project_type === "vr_360_tour"
+      ? !!p.scene_config.panorama_url && p.scene_config.published_targets !== undefined
+      : !!p.mind_file_url;
+    const status = archived ? "archived" : hasPublishedContent ? "published" : "draft";
     await q("update public.projects set status = $2::public.project_status where id = $1", [p.id, status]);
     revalidatePath("/studio");
     return undefined;
@@ -308,5 +324,52 @@ export async function updateStudioSettings(input: SettingsInput): Promise<Action
     );
     revalidatePath("/studio/settings");
     return undefined;
+  });
+}
+
+// ---------- Studio banner (Live events page) ----------
+/** The object key of a banner we stored for this studio, or null for anything else (never delete what isn't ours).
+ *  Only setStudioBanner writes studio_banner_url, so a key found there is always a banner, never the logo. */
+function ownBannerKey(tenantId: string, url: string | null): string | null {
+  const m = url ? /tenants\/[0-9a-f-]{36}\/branding\/[0-9a-f-]{36}\.webp$/.exec(url) : null;
+  return m && m[0].startsWith(`tenants/${tenantId}/`) ? m[0] : null;
+}
+
+/** Owner uploads a new banner (form field "file"), or clears it (no file). Returns the new URL, or null. */
+export async function setStudioBanner(form: FormData): Promise<ActionResult<{ url: string | null }>> {
+  return run(async () => {
+    const { tenant, profile } = await requireCreator();
+    if (profile.role !== "creator_admin") throw new HttpError(403, "Only the studio owner can change the banner.");
+    const file = form.get("file");
+    const store = await storage();
+    let url: string | null = null;
+    if (file instanceof File && file.size > 0) {
+      if (file.size > 12 * 1024 * 1024) throw new HttpError(413, "Banner image must be under 12 MB.");
+      const sharp = (await import("sharp")).default;
+      let out: Buffer;
+      try {
+        out = await sharp(Buffer.from(await file.arrayBuffer()), { failOn: "error" })
+          .rotate()
+          // Whole picture kept (the page crops it to the banner's shape), capped at 2400px wide.
+          .resize({ width: 2400, height: 2400, fit: "inside", withoutEnlargement: true })
+          .webp({ quality: 82 })
+          .toBuffer();
+      } catch {
+        throw new HttpError(400, "That file isn't a valid image.");
+      }
+      // Same key shape as every branding image (the storage layer accepts only these).
+      const key = `tenants/${tenant.id}/branding/${crypto.randomUUID()}.webp`;
+      await store.putObject(key, out, "image/webp");
+      url = store.publicUrl(key);
+    }
+    const old = await one<{ studio_banner_url: string | null }>(
+      "select studio_banner_url from public.tenants where id = $1",
+      [tenant.id],
+    );
+    await q("update public.tenants set studio_banner_url = $2 where id = $1", [tenant.id, url]);
+    const oldKey = ownBannerKey(tenant.id, old?.studio_banner_url ?? null);
+    if (oldKey) await store.deleteObject(oldKey).catch(() => undefined);
+    revalidatePath("/studio/events");
+    return { url };
   });
 }

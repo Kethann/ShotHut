@@ -3,7 +3,7 @@ import { useState } from "react";
 import { CalendarClock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Toggle } from "@/components/ui/input";
-import { ALBUM_PRESETS, applyPreset, endOfDayInput, fromLocalInput, startOfTodayInput } from "@/lib/expiry";
+import { ALBUM_PRESETS, applyPreset, endOfDayInput, fromLocalInput, NO_EXPIRY_LABEL, startOfTodayInput } from "@/lib/expiry";
 import { cn } from "@/lib/utils";
 import type { ProjectDetailsInput } from "@/app/studio/actions";
 import type { ProjectType } from "@/lib/types";
@@ -15,7 +15,7 @@ export interface DetailsValue {
   event_date: string;
   sub_client_name: string;
   project_type: ProjectType;
-  /** datetime-local string; "" = Lifetime */
+  /** datetime-local string; "" means No expiry */
   expires_local: string;
   auto_whatsapp_remind: boolean;
 }
@@ -84,30 +84,42 @@ export function ProjectDetailsForm({
           </Select>
         </Field>
         {showSubClient ? (
-          <Field label="Photographer / sub-client" hint="Optional">
+          <Field label="Photographer / sub-client">
             <Input maxLength={120} value={v.sub_client_name} onChange={(e) => set("sub_client_name", e.target.value)} placeholder="Optional" />
           </Field>
         ) : null}
       </div>
 
-      <div className="space-y-3 rounded-3xl border border-white/10 bg-white/4 p-4">
+      <div className="space-y-3 rounded-3xl border border-edge bg-white/4 p-4">
         <p className="flex items-center gap-2 text-sm font-semibold"><CalendarClock className="h-4 w-4 text-[var(--brand)]" /> Album expiry</p>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Album expiry">
           {ALBUM_PRESETS.map((p) => {
-            const active = p.id === "lifetime" ? !v.expires_local : false;
+            const value = endOfDayInput(applyPreset(p.id, null));
+            const active = v.expires_local === value;
             return (
               <button
                 type="button"
+                role="radio"
+                aria-checked={active}
                 key={p.id}
-                onClick={() => set("expires_local", p.id === "lifetime" ? "" : endOfDayInput(applyPreset(p.id, null)!))}
-                className={cn("h-11 rounded-2xl text-sm font-semibold transition", active ? "bg-brand-gradient text-on-brand" : "bg-white/8 hover:bg-white/14")}
+                onClick={() => set("expires_local", value)}
+                className={cn("h-12 rounded-2xl text-sm font-semibold transition active:scale-[0.97]", active ? "bg-brand-gradient text-on-brand" : "bg-white/8 hover:bg-white/14")}
               >
                 {p.label}
               </button>
             );
           })}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={!v.expires_local}
+            onClick={() => set("expires_local", "")}
+            className={cn("h-12 rounded-2xl text-sm font-semibold transition active:scale-[0.97]", !v.expires_local ? "bg-brand-gradient text-on-brand" : "bg-white/8 hover:bg-white/14")}
+          >
+            {NO_EXPIRY_LABEL}
+          </button>
         </div>
-        <Field label="Expires on" hint={v.expires_local ? "Guests see a polite renewal screen after this time." : "Lifetime — never expires."}>
+        <Field label="Expires on">
           <Input type="datetime-local" value={v.expires_local} min={startOfTodayInput()} onChange={(e) => set("expires_local", e.target.value)} />
         </Field>
         <Toggle checked={v.auto_whatsapp_remind} onChange={(x) => set("auto_whatsapp_remind", x)} label="Automatic WhatsApp reminders"  />

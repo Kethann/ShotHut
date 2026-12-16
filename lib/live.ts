@@ -2,6 +2,7 @@ import "server-only";
 import { timingSafeEqual } from "node:crypto";
 import { HttpError } from "@/lib/auth";
 import { one, pgRaised, q } from "@/lib/db";
+import { notifyEventPhotos } from "@/lib/live-feed";
 import { applyCaptureInfo, kickIndexer } from "@/lib/photo-index/indexer";
 import { sha256Hex } from "@/lib/secret-box";
 import { eventPrefix, safeFilename, storage } from "@/lib/storage";
@@ -34,7 +35,7 @@ export async function deviceFromRequest(req: Request): Promise<PairedDevice | nu
   if (!m) return null;
   return one<PairedDevice>(
     `update public.paired_devices set last_seen_at = now()
-      where access_token_hash = $1 and status = 'paired'
+      where access_token_hash = $1 and status = 'paired' and (sync_expires_at is null or sync_expires_at > now())
       returning *`,
     [sha256Hex(m[1]!)],
   );
@@ -141,6 +142,7 @@ export async function ingestPhoto(opts: {
     const r = row!.r;
     if (r.duplicate) await cleanup(); // a parallel upload of the same file won the race
     else {
+      notifyEventPhotos(event.id); // open galleries on this server show it now
       // Timeline position right away; faces / quality / bursts follow in the background indexer.
       await applyCaptureInfo(photoId, buffer, opts.filename).catch((e: unknown) => console.error("[capture-info]", e));
       kickIndexer();
@@ -159,12 +161,15 @@ export async function ingestPhoto(opts: {
 /** Public event lookup for guests (respects pause/expiry/suspension). */
 export async function publicEventBySlug(slug: string) {
   return one<
-    Pick<LiveEvent, "id" | "tenant_id" | "title" | "event_slug" | "couple_names" | "event_date" | "venue_name" | "status" | "expires_at" | "allow_full_res_download" | "total_photos"> & {
+    Pick<
+      LiveEvent,
+      "id" | "tenant_id" | "title" | "event_slug" | "couple_names" | "event_date" | "venue_name" | "status" | "expires_at" | "allow_full_res_download" | "face_search" | "total_photos"
+    > & {
       is_public: boolean;
     }
   >(
     `select e.id, e.tenant_id, e.title, e.event_slug, e.couple_names, e.event_date, e.venue_name, e.status, e.expires_at,
-            e.allow_full_res_download, e.total_photos, public.live_event_is_public(e.id) as is_public
+            e.allow_full_res_download, e.face_search, e.total_photos, public.live_event_is_public(e.id) as is_public
        from public.live_events e where e.event_slug = $1`,
     [slug],
   );
@@ -186,14 +191,39 @@ export async function eventPhotosPage(eventId: string, allowFull: boolean, curso
   return { photos: page.map((p) => toPublic(p, allowFull)), next: rows.length > limit && last ? last.id : null };
 }
 
-/** Photos captured after the given photo (live updates). */
-export async function photosNewerThan(eventId: string, allowFull: boolean, sinceId: string | null) {
-  const rows = await q<EventPhoto>(
-    `select id, thumb_url, full_res_url, width, height, captured_at from public.event_photos
-      where event_id = $1
-        and ($2::uuid is null or (captured_at, id) > (select c.captured_at, c.id from public.event_photos c where c.id = $2::uuid and c.event_id = $1))
-      order by captured_at desc, id desc limit 100`,
+export interface LiveCursor {
+  /** captured_at as Postgres text: keeps the microseconds a JS Date would drop */
+  at: string;
+  id: string;
+}
+
+/**
+ * Where a live feed resumes: the given photo's position, or the newest photo now if it's unknown
+ * (first visit) or was deleted since, so a deleted photo can never stall a guest's feed.
+ */
+export async function liveCursor(eventId: string, sinceId: string | null): Promise<LiveCursor> {
+  const row = await one<LiveCursor>(
+    `select captured_at::text as at, id from public.event_photos
+      where event_id = $1 and ($2::uuid is null or id = $2::uuid)
+      order by captured_at desc, id desc limit 1`,
     [eventId, isUuid(sinceId) ? sinceId : null],
   );
-  return rows.map((p) => toPublic(p, allowFull));
+  if (row) return row;
+  if (isUuid(sinceId)) return liveCursor(eventId, null);
+  return { at: "1970-01-01 00:00:00+00", id: "00000000-0000-0000-0000-000000000000" };
+}
+
+/** Photos that arrived after the cursor (live updates), newest first, and the cursor to continue from. */
+export async function photosAfter(eventId: string, allowFull: boolean, cursor: LiveCursor): Promise<{ photos: PublicPhoto[]; cursor: LiveCursor }> {
+  const rows = await q<EventPhoto & { cursor_at: string }>(
+    `select id, thumb_url, full_res_url, width, height, captured_at, captured_at::text as cursor_at from public.event_photos
+      where event_id = $1 and (captured_at, id) > ($2::timestamptz, $3::uuid)
+      order by captured_at asc, id asc limit 100`,
+    [eventId, cursor.at, cursor.id],
+  );
+  const top = rows.at(-1);
+  return {
+    photos: rows.reverse().map((p) => toPublic(p, allowFull)),
+    cursor: top ? { at: top.cursor_at, id: top.id } : cursor,
+  };
 }

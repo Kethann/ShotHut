@@ -52,7 +52,7 @@ export default function PrivacyPage() {
         <List
           items={[
             "Your camera is used inside your browser to recognise album pages. Camera frames stay on your device and are never uploaded.",
-            "Anonymous counts of scans, views and downloads, so studios can see how their albums are used. We do not log guest names or IP addresses with these counts.",
+            "Anonymous counts of scans, views and downloads, including the type of device (phone, tablet or computer) and its system (such as iOS or Android), so studios can see how their albums are used. We do not log guest names or IP addresses with these counts.",
             "Technical error reports (browser and device type, error message) to fix problems.",
             "A list of albums you recently opened, saved only on your own device.",
           ]}
@@ -79,14 +79,16 @@ export default function PrivacyPage() {
                 <b>Names:</b> we do not identify anyone. A studio may add a label such as a first name or “Bride” to a group.
               </>,
               <>
-                <b>Selfies:</b> a “Find me” selfie is processed in memory to find matching photos and discarded immediately. It is never saved, and taking one is your choice.
+                <b>Selfies:</b> a “Find me” selfie is processed in memory to find matching photos and discarded immediately. It is never saved or logged, and taking one is your
+                choice. Guests confirm they are 18 or older, or that a parent agrees, before using it.
               </>,
               <>
                 <b>Processed by us, not third parties:</b> face processing runs on our own servers with open-source models. No outside face-recognition service receives your photos.
               </>,
               <>
                 <b>Deletion:</b> deleting a photo deletes the faces found in it; a person’s group and thumbnail are deleted once none of their photos remain; deleting an event
-                deletes all of its face data. Studios can also hide a person from the gallery at any time.
+                deletes all of its face data. Studios can hide a person from the gallery, erase one person’s face data on request (their photos stay), or switch face search
+                off for an event, which erases all of that event’s face data at once.
               </>,
               <>
                 <b>Consent:</b> studios must tell their clients and guests that photos are taken and grouped by face, and obtain consent where the law requires it, including consent from a

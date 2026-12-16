@@ -13,3 +13,11 @@ export async function studioPublicBase(customDomain: string | null): Promise<str
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") || /^\d+\.\d+\.\d+\.\d+/.test(host) ? "http" : "https");
   return `${proto}://${host}`;
 }
+
+/**
+ * ShotHut's own home page, for the small "made with" link on studio pages. Absolute in production,
+ * because "/" on a studio's own domain is that studio's login, not our site.
+ */
+export function platformHome(): string {
+  return process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") || "/";
+}

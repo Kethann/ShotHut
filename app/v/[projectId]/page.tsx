@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: { params: Promise<{ projectId
   return {
     title: `${m.project.title} · ${m.brand.name}`,
     description: `Scan the photos in your album to watch them come alive — by ${m.brand.name}.`,
-    openGraph: { title: m.project.title, description: `A living album by ${m.brand.name}`, images: m.project.scene.targets[0]?.crop_url ? [m.project.scene.targets[0].crop_url] : undefined },
+    openGraph: { title: m.project.title, description: `An AR album by ${m.brand.name}`, images: m.project.scene.targets[0]?.crop_url ? [m.project.scene.targets[0].crop_url] : undefined },
   };
 }
 

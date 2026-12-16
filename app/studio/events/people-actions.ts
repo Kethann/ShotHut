@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { forgetCached } from "@/lib/micro-cache";
 import { z } from "zod";
 import { HttpError, requireCreator } from "@/lib/auth";
 import { one, pgRaised, q } from "@/lib/db";
@@ -50,6 +51,7 @@ export async function updatePerson(eventId: string, personId: string, input: Per
        where id = $1`,
       [p.id, d.label !== undefined, d.label ?? null, d.role_tag !== undefined, d.role_tag ?? null, d.is_hidden ?? null],
     );
+    forgetCached(`ev:${p.event_id}:`);
     revalidatePath(`/studio/events/${p.event_id}`);
     return undefined;
   });
@@ -68,8 +70,25 @@ export async function mergePeople(eventId: string, sourceId: string, targetId: s
     ]);
     const orphan = r?.r.orphan_avatar_key;
     if (orphan) await (await storage()).deleteObject(orphan).catch(() => undefined);
+    forgetCached(`ev:${t.event_id}:`);
     revalidatePath(`/studio/events/${t.event_id}`);
     return { id: t.id };
+  });
+}
+
+/**
+ * Erases a person's face data (a guest's deletion request): their face templates, group and avatar.
+ * Their photos stay in the gallery.
+ */
+export async function erasePerson(eventId: string, personId: string): Promise<ActionResult> {
+  return run(async () => {
+    const { tenant } = await requireCreator();
+    const p = await ownPerson(tenant.id, eventId, personId);
+    const r = await one<{ r: { avatar_key: string | null } }>("select public.erase_person($1, $2) as r", [p.id, tenant.id]);
+    if (r?.r.avatar_key) await (await storage()).deleteObject(r.r.avatar_key).catch(() => undefined);
+    forgetCached(`ev:${p.event_id}:`);
+    revalidatePath(`/studio/events/${p.event_id}`);
+    return undefined;
   });
 }
 

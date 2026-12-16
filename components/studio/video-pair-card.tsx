@@ -90,9 +90,9 @@ export function VideoPairCard({
         <div className="mt-2 grid grid-cols-[1fr_auto] items-center gap-2">
           <Select value={target.effect} onChange={(e) => onChange({ effect: e.target.value as ShaderEffect })} className="h-10 text-sm" aria-label="3D effect">
             <option value="none">No 3D effect</option>
-            <option value="petals">🌹 Rose petals</option>
-            <option value="bokeh">✨ Soft bokeh</option>
-            <option value="gold_dust">💫 Gold dust</option>
+            <option value="petals">Rose petals</option>
+            <option value="bokeh">Soft bokeh</option>
+            <option value="gold_dust">Gold dust</option>
           </Select>
           <label className="flex items-center gap-2 text-[11px] text-white/55" title="Soft edges">
             Soft edge

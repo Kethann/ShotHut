@@ -21,6 +21,7 @@ export async function POST(req: Request) {
   } catch {
     return err("invalid_request");
   }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return err("invalid_request");
   const deviceCode = typeof body.device_code === "string" ? body.device_code : "";
   if (body.grant_type && body.grant_type !== "urn:ietf:params:oauth:grant-type:device_code") return err("unsupported_grant_type");
   if (!/^[\w-]{20,100}$/.test(deviceCode)) return err("invalid_request");

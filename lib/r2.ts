@@ -58,6 +58,14 @@ export const r2Driver: StorageDriver = {
       return null;
     }
   },
+  async getRange(key, start, end) {
+    try {
+      const res = await s3().send(new GetObjectCommand({ Bucket: serverEnv.r2Bucket, Key: key, Range: `bytes=${start}-${end}` }));
+      return res.Body ? Buffer.from(await res.Body.transformToByteArray()) : null;
+    } catch {
+      return null;
+    }
+  },
   async headSize(key) {
     try {
       const res = await s3().send(new HeadObjectCommand({ Bucket: serverEnv.r2Bucket, Key: key }));

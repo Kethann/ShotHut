@@ -3,24 +3,47 @@
 @theme {
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: var(--font-instrument), "Iowan Old Style", Georgia, serif;
-  --color-white: #faf6ef;
-  --color-ink-950: #0e0c0a;
-  --color-ink-900: #1a1714;
-  --color-ink-800: #24201b;
-  --color-ink-700: #332d26;
+  /* Platform default = Ruby & Soft Gold: ivory "print paper" text on oxblood "album velvet". */
+  --color-white: #f6eee2;
+  --color-ink-950: #1a0d11;
+  --color-ink-900: #24131a;
+  --color-ink-800: #2f1b22;
+  --color-ink-700: #42272f;
   --color-brand: var(--brand);
   --color-brand-2: var(--brand-2);
   --radius-4xl: 2rem;
 }
 
-/* Platform default: warm black + champagne gold. Studios override --brand/--accent/--on-brand with their own colours. */
+/* Platform default: ruby red + brass gold on oxblood velvet. Studios override --brand/--accent/--on-brand with their own colours. */
 :root {
-  --brand: #e8c07a;
-  --brand-2: #c9974a;
-  --accent: #6b4f2a;
-  --on-brand: #1a1408;
-  --glow-3: #c9974a;
+  --brand: #e0112b;
+  --brand-2: #8c0a1d;
+  --accent: #f2d89b;
+  --on-brand: #ffffff;
+  --glow-3: #e0112b;
+  /* secondary highlight (counts, AI labels); each preset can set its own, others fall back to the brand */
+  --gold: #e2bd78;
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
   color-scheme: dark;
+}
+
+/* Ruby & Soft Gold, taken from the wedding-album world: oxblood velvet covers (surfaces), ivory print paper
+   (text), sindoor ruby (actions) and brass (counts, highlights). Velvet, not black, so ruby reads rich, not neon. */
+.theme-ruby_gold {
+  --color-white: #f6eee2;
+  --color-ink-950: #1a0d11;
+  --color-ink-900: #24131a;
+  --color-ink-800: #2f1b22;
+  --color-ink-700: #42272f;
+  --glow-3: #e0112b;
+  --gold: #e2bd78;
+}
+.theme-luxury_dark,
+.theme-royal_editorial,
+.theme-modern_print,
+.theme-clean_light {
+  --gold: var(--brand);
 }
 
 /* ---------- Theme presets (per studio) ----------
@@ -136,22 +159,54 @@ html.sheet-open body {
   overflow: hidden;
 }
 
-.app-bg {
-  /* Quiet, directional light instead of three loud blobs */
-  background:
-    radial-gradient(70rem 36rem at 85% -18%, color-mix(in oklab, var(--brand) 16%, transparent), transparent 62%),
-    radial-gradient(56rem 34rem at -12% -6%, color-mix(in oklab, var(--accent) 14%, transparent), transparent 60%),
-    linear-gradient(180deg, color-mix(in oklab, var(--color-ink-900) 70%, transparent), transparent 40rem),
-    var(--color-ink-950);
+.app-bg,
+.banner-drape {
+  /* Red silk: a dark fold sweeping down from the top right over a lit ruby drape, shadowed at the left edge.
+     Built from --brand so each studio's guest pages get the same drape in their own colour.
+     The top stays darkest, where headings and controls sit; the light gathers low and to the side. */
+  --silk-glow: color-mix(in oklab, var(--brand) 88%, #000);
+  --silk-mid: color-mix(in oklab, var(--brand-2) 62%, #000);
+  --silk-deep: color-mix(in oklab, var(--brand-2) 22%, #050102);
+  background-color: var(--silk-deep);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .045 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(90deg, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0) 24%),
+    linear-gradient(180deg, color-mix(in srgb, var(--silk-deep) 62%, transparent), transparent 34%),
+    radial-gradient(ellipse 46% 106% at 62% -16%, var(--silk-deep) 0 52%, color-mix(in srgb, var(--silk-deep) 70%, transparent) 60%, transparent 68%),
+    radial-gradient(ellipse 40% 78% at 104% 64%, var(--silk-glow), color-mix(in srgb, var(--silk-glow) 35%, transparent) 50%, transparent 76%),
+    radial-gradient(ellipse 52% 58% at 33% 98%, color-mix(in oklab, var(--brand) 96%, #fff), var(--silk-glow) 22%, color-mix(in srgb, var(--silk-glow) 40%, transparent) 50%, transparent 76%),
+    linear-gradient(158deg, var(--silk-deep) 6%, var(--silk-mid) 46%, color-mix(in oklab, var(--brand) 62%, #000));
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+  /* One viewport tall: fixed where the browser allows it, and on phones that scroll it the page simply
+     continues in the deep tone below. */
+  background-size: 160px, 100% 100lvh, 100% 100lvh, 100% 100lvh, 100% 100lvh, 100% 100lvh, 100% 100lvh;
   background-attachment: fixed;
+}
+/* The default studio banner wears the very same silk as the app, fitted to the banner instead of the screen. */
+.banner-drape {
+  background-size: 160px, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+  background-attachment: scroll;
+}
+/* The light preset keeps a quiet paper background. */
+.theme-clean_light.app-bg,
+.theme-clean_light .app-bg {
+  background: var(--color-ink-950);
 }
 
 /* Solid layered surface for content; glass is kept for things that float (bars, sheets, overlays). */
+/* Gold hairline: the gilt edge of an album page. Resolved per element, so each theme gets its own --gold. */
+@utility border-edge {
+  border-color: color-mix(in srgb, var(--gold) 42%, transparent);
+}
+@utility ring-edge {
+  --tw-ring-color: color-mix(in srgb, var(--gold) 42%, transparent);
+}
+
 @utility surface {
   background: color-mix(in srgb, var(--color-ink-900) 86%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-white) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gold) 42%, transparent);
   box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--color-white) 5%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--gold) 18%, transparent),
     0 1px 2px rgb(0 0 0 / 0.18),
     0 12px 32px -20px rgb(0 0 0 / 0.55);
 }
@@ -164,20 +219,23 @@ html.sheet-open body {
 
 @utility glass {
   background: color-mix(in srgb, var(--color-white) 6%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-white) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);
   backdrop-filter: blur(22px) saturate(140%);
   -webkit-backdrop-filter: blur(22px) saturate(140%);
 }
 
 @utility glass-strong {
-  background: color-mix(in srgb, var(--color-ink-900) 80%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-white) 12%, transparent);
+  /* Bars that float over content (phone header, bottom menu): opaque enough that text never shows through. */
+  background: color-mix(in srgb, var(--color-ink-900) 94%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
   backdrop-filter: blur(28px) saturate(150%);
   -webkit-backdrop-filter: blur(28px) saturate(150%);
 }
 
+/* Solid brand fill (name kept for its many call sites). No gradient: flat colour reads as ink on paper, and
+   keeps a studio's exact brand colour exact. */
 @utility bg-brand-gradient {
-  background-image: linear-gradient(120deg, var(--brand) 0%, color-mix(in oklab, var(--brand) 45%, var(--brand-2)) 55%, var(--brand-2) 100%);
+  background-color: var(--brand);
 }
 
 /* Text on brand-coloured surfaces: dark on light brands (gold), white on dark ones — set per brand in lib/branding.ts */
@@ -185,12 +243,6 @@ html.sheet-open body {
   color: var(--on-brand, #fff);
 }
 
-@utility text-brand-gradient {
-  background-image: linear-gradient(120deg, var(--color-white) 0%, var(--brand) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
 
 @utility safe-bottom {
   padding-bottom: max(env(safe-area-inset-bottom), 0.75rem);
@@ -226,6 +278,24 @@ html.sheet-open body {
 .animate-pulse-ring { animation: pulse-ring 1.6s ease-out infinite; }
 .animate-scan-line { animation: scan-line 2.6s ease-in-out infinite; }
 
+/* A single quick fade, no stagger or slide: the photo-sort animation is the page's one motion moment. */
+.animate-rise { animation: fade-in 0.2s ease-out both; }
+
+@keyframes sweep {
+  from { transform: translateX(-120%) skewX(-18deg); }
+  to { transform: translateX(320%) skewX(-18deg); }
+}
+.animate-sweep { animation: sweep 1.6s var(--ease-out-soft) infinite; }
+
+@keyframes ai-pulse {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+.animate-ai-pulse { animation: ai-pulse 1.4s ease-in-out infinite; }
+
+/* Long lists: skip layout/paint for off-screen cards (smoother scrolling on phones). */
+.cv-auto { content-visibility: auto; contain-intrinsic-size: auto 320px; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.001ms !important;
@@ -241,4 +311,28 @@ html.sheet-open body {
 :focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
+}
+
+/* ---------- Home: the hero contact sheet ---------- */
+/* Frames are painted, not photographed: warm stage light on velvet, each a different moment of the evening. */
+.sheet-photo {
+  aspect-ratio: 4 / 5;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--gold) 38%, transparent);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.04);
+}
+.sheet-photo.f1 { background: radial-gradient(60% 45% at 35% 30%, #ffd9a0 0%, transparent 60%), radial-gradient(80% 60% at 70% 90%, #7a1018 0%, transparent 70%), linear-gradient(160deg, #3b0a0f, #120305); }
+.sheet-photo.f2 { background: radial-gradient(14% 11% at 22% 26%, #fff1c9 0%, transparent 100%), radial-gradient(12% 10% at 68% 20%, #ffd28a 0%, transparent 100%), radial-gradient(10% 8% at 50% 48%, #f7b267 0%, transparent 100%), linear-gradient(180deg, #2a0609, #4c0d13); }
+.sheet-photo.f3 { background: radial-gradient(50% 40% at 50% 38%, #e9b98a 0%, #a2433a 45%, transparent 75%), linear-gradient(200deg, #5a0f16, #18040a); }
+.sheet-photo.f4 { background: radial-gradient(70% 50% at 50% 100%, #c8952f 0%, transparent 70%), radial-gradient(40% 30% at 30% 20%, #ffe7b8 0%, transparent 70%), linear-gradient(170deg, #4a0b12, #1a0407); }
+.sheet-photo.f5 { background: radial-gradient(9% 7% at 30% 30%, #fff 0%, transparent 100%), radial-gradient(8% 6% at 62% 58%, #ffdca0 0%, transparent 100%), radial-gradient(7% 6% at 78% 24%, #ffc777 0%, transparent 100%), radial-gradient(60% 50% at 50% 80%, #8f1520 0%, transparent 75%), linear-gradient(180deg, #1c0407, #3a090f); }
+.sheet-photo.f6 { background: radial-gradient(55% 45% at 60% 40%, #f4cf9a 0%, #b35a3a 40%, transparent 72%), linear-gradient(140deg, #22050a, #611119); }
+
+.sheet-frame { animation: sheet-arrive 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(250ms + var(--i, 0) * 260ms); }
+.sheet-toast { animation: sheet-arrive 600ms cubic-bezier(0.2, 0.8, 0.2, 1) 2000ms both; }
+.live-pip { animation: live-pip 1.6s ease-in-out infinite; }
+@keyframes sheet-arrive { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes live-pip { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  .sheet-frame, .sheet-toast, .live-pip { animation: none; }
 }

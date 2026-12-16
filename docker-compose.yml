@@ -57,12 +57,18 @@ services:
     healthcheck: { disable: true }
 
   # Camera FTP bridge: forwards each uploaded photo to the web app over the internal network.
+  # Photos wait in the ftp_spool volume until the app has them, so a restart or outage loses none.
+  # Cameras that only allow port 21: change "2121:2121" to "21:2121" (and set FTP_PORT=21 for the app's
+  # instructions); the container still listens on 2121.
   ftp:
     image: ${FTP_IMAGE:-ar-living-ftp:latest}
     build: { context: ., target: ftp }
     env_file: .env.production
     environment:
       APP_URL: http://web:3000
+      FTP_SPOOL_DIR: /spool
+    volumes:
+      - ftp_spool:/spool
     ports:
       - "2121:2121"
       - "30000-30100:30000-30100"
@@ -100,6 +106,7 @@ services:
 
 volumes:
   models:
+  ftp_spool:
   caddy_data:
   caddy_config:
 

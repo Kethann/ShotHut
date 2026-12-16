@@ -1,6 +1,8 @@
 import "server-only";
 import { one, q } from "@/lib/db";
+import { entitlements } from "@/lib/billing";
 import { normaliseBranding } from "@/lib/branding";
+import { syncPlanCatalog } from "@/lib/plans";
 import { storage } from "@/lib/storage";
 import { watermarkPhoto, type StudioMark } from "@/lib/watermark";
 import type { BrandingConfig } from "@/lib/types";
@@ -31,24 +33,27 @@ export interface EventStudio {
   instagram_handle: string | null;
   website_url: string | null;
   branding: BrandingConfig;
+  /** Signature studios run white-label: no ShotHut credit on their pages. */
+  white_label: boolean;
 }
 
-type RawEventStudio = Omit<EventStudio, "branding"> & { branding_config: Partial<BrandingConfig> | null; logo_url: string | null };
+type RawEventStudio = Omit<EventStudio, "branding" | "white_label"> & { plan_slab_id: string | null; branding_config: Partial<BrandingConfig> | null; logo_url: string | null };
 
 const EVENT_STUDIO_SQL = `
   select e.id as event_id, e.event_slug, e.title as event_title, e.couple_names, e.allow_full_res_download, e.watermark_downloads,
          public.live_event_is_public(e.id) as is_public,
          t.id as tenant_id, t.name as studio_name, t.custom_domain, t.whatsapp_number, t.instagram_handle, t.website_url,
-         t.branding_config, t.logo_url
+         t.branding_config, t.logo_url, t.plan_slab_id
     from public.live_events e join public.tenants t on t.id = e.tenant_id`;
 
 function shape(r: RawEventStudio | null): EventStudio | null {
   if (!r) return null;
-  const { branding_config, logo_url, ...rest } = r;
-  return { ...rest, branding: normaliseBranding({ ...(branding_config ?? {}), logo_url: branding_config?.logo_url ?? logo_url }, r.studio_name) };
+  const { branding_config, logo_url, plan_slab_id, ...rest } = r;
+  return { ...rest, white_label: entitlements(plan_slab_id).whiteLabelPwa, branding: normaliseBranding({ ...(branding_config ?? {}), logo_url: branding_config?.logo_url ?? logo_url }, r.studio_name) };
 }
 
 export async function eventStudioById(eventId: string) {
+  await syncPlanCatalog();
   return shape(await one<RawEventStudio>(`${EVENT_STUDIO_SQL} where e.id = $1`, [eventId]));
 }
 

@@ -23,6 +23,8 @@ jobs:
         run: npm run typecheck
       - name: Lint
         run: npm run lint
+      - name: Logic tests (plans, pricing, cameras, AR, video rules)
+        run: npm run test:logic
       - name: Migrations (fresh Postgres)
         run: node scripts/check-migrations.mjs
       - name: Build
@@ -64,3 +66,42 @@ jobs:
             buildenv=${{ secrets.ENV_PRODUCTION }}
           cache-from: type=gha,scope=${{ matrix.target }}
           cache-to: type=gha,mode=max,scope=${{ matrix.target }}
+
+  # Optional continuous deploy to one VM running docker-compose.yml.
+  # Turns on when the DEPLOY_HOST repository variable is set; needs secrets DEPLOY_SSH_KEY (private key)
+  # and optional variables DEPLOY_USER (default "deploy") and DEPLOY_PATH (default "/opt/ar-albums").
+  deploy:
+    needs: images
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_HOST != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Pull new images and restart
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          HOST: ${{ vars.DEPLOY_HOST }}
+          USER_NAME: ${{ vars.DEPLOY_USER || 'deploy' }}
+          APP_DIR: ${{ vars.DEPLOY_PATH || '/opt/ar-albums' }}
+          TAG: ${{ github.sha }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s
+' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          REPO="ghcr.io/${GITHUB_REPOSITORY,,}"
+          # The server needs `docker login ghcr.io` once if the images are private.
+          ssh -i ~/.ssh/id_deploy "$USER_NAME@$HOST"             "cd '$APP_DIR' && export APP_IMAGE='$REPO-app:$TAG' FTP_IMAGE='$REPO-ftp:$TAG' && docker compose pull && docker compose up -d --remove-orphans && docker image prune -f"
+      - name: Health check
+        env:
+          HEALTH_URL: ${{ vars.DEPLOY_HEALTH_URL }}
+        if: env.HEALTH_URL != ''
+        run: |
+          for i in $(seq 1 30); do
+            curl -fsS "$HEALTH_URL" && exit 0
+            sleep 5
+          done
+          echo "Site did not come back healthy" && exit 1

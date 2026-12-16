@@ -1,6 +1,6 @@
 import "server-only";
 import path from "node:path";
-import { mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { IS_LOCAL } from "@/lib/config";
 import { dataPath } from "@/lib/data-path";
 
@@ -50,6 +50,43 @@ async function migrateLocal(pg: import("@electric-sql/pglite").PGlite): Promise<
   }
 }
 
+/**
+ * The local database can only be used by one running copy of the app. Two copies (say `npm run dev`
+ * and `npm start` at once) each keep their own in-memory copy and overwrite each other's changes,
+ * silently losing data. The first copy writes its process id next to the data; a second copy refuses
+ * to start while that process is alive.
+ */
+function claimLocalData(dir: string): void {
+  if (process.env.NEXT_PHASE === "phase-production-build") return;
+  const lock = path.join(dir, "..", "pglite.lock");
+  const alive = (pid: number) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (e) {
+      return (e as NodeJS.ErrnoException).code === "EPERM";
+    }
+  };
+  if (existsSync(lock)) {
+    const pid = Number(readFileSync(lock, "utf8").trim());
+    if (pid && pid !== process.pid && alive(pid)) {
+      throw new Error(
+        `Another copy of the app (process ${pid}) is already using ${dir}. Two copies would overwrite each other's data. ` +
+          `Stop the other one (or, if no other copy is running, delete ${lock}).`,
+      );
+    }
+  }
+  writeFileSync(lock, String(process.pid));
+  const release = () => {
+    try {
+      if (readFileSync(lock, "utf8").trim() === String(process.pid)) rmSync(lock);
+    } catch {
+      /* already gone */
+    }
+  };
+  process.once("exit", release);
+}
+
 async function createLocal(): Promise<Driver> {
   const { PGlite, types } = await import("@electric-sql/pglite");
   const dir = dataPath(".local-data", "pglite");
@@ -60,6 +97,7 @@ async function createLocal(): Promise<Driver> {
     [types.TIMESTAMPTZ]: (v: string) => isoFromPg(v),
     [types.DATE]: (v: string) => v, // keep calendar dates as 'YYYY-MM-DD' (no timezone shift)
   };
+  claimLocalData(dir);
   const { vector } = await import("@electric-sql/pglite-pgvector");
   const pg = await PGlite.create({ dataDir: dir, parsers, extensions: { vector } });
 

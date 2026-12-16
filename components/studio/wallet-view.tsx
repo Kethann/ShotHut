@@ -1,18 +1,21 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowUpCircle, CalendarClock, ChevronRight, CreditCard, FlaskConical, HardDrive, Receipt, Sparkles, TrendingUp } from "lucide-react";
+import { AlertTriangle, ArrowUpCircle, CalendarClock, ChevronRight, CreditCard, FlaskConical, HardDrive, Receipt, Tag, TrendingUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { Sheet } from "@/components/ui/sheet";
 import { StorageMeter } from "@/components/ui/storage-meter";
 import { useToast } from "@/components/ui/toast";
-import { addonQuote, EVENT_LABEL, formatBytes, formatGb, formatInr, GIB, monthsLeft, PLAN_SLABS, RECHARGE_PACKS, renewalQuote, slabById, upgradeQuote } from "@/lib/billing";
+import {
+  addonQuote, addonRatePerGbYear, applyPlanCatalog, bestDiscount, CURRENT_PLANS, discountText, EVENT_LABEL, formatBytes, formatGb, formatInr, GB, RECHARGE_PACKS,
+  renewalQuote, renewalShortfall, slabById, upgradeOptions, upgradeQuote, type Discount, type PlanOverride,
+} from "@/lib/billing";
 import { cn, daysUntil, formatDate } from "@/lib/utils";
 import type { LedgerRow } from "@/lib/types";
 
-type Purchase = { kind: "addon"; gb: number } | { kind: "renewal"; slabId: string; keepAddonGb: number } | { kind: "upgrade"; slabId: string };
+type Purchase = { kind: "addon"; gb: number } | { kind: "renewal"; slabId: string; keepAddonGb: number; acceptShrink?: boolean } | { kind: "upgrade"; slabId: string };
 
 interface OrderResponse {
   mode: "mock" | "razorpay";
@@ -43,6 +46,9 @@ function loadRazorpay(): Promise<void> {
   });
 }
 
+/** A full-size camera JPEG is about 10 MB, so 1 GB holds about 100. Shown as a rough guide only. */
+const PHOTOS_PER_GB = 100;
+
 export interface WalletPlan {
   used: number;
   limit: number;
@@ -59,13 +65,25 @@ export function WalletView({
   paymentsMode,
   brandColor,
   ledger,
+  catalog,
+  discounts,
 }: {
   p: WalletPlan;
   canPay: boolean;
   paymentsMode: "mock" | "razorpay";
   brandColor: string;
   ledger: LedgerRow[];
+  /** The super admin's plan edits, so prices here match checkout. */
+  catalog: PlanOverride[];
+  /** Discounts running for this studio; checkout applies the same best one. */
+  discounts: Discount[];
 }) {
+  applyPlanCatalog(catalog);
+  /** What the studio pays for an amount, after the best discount (same rule as checkout). */
+  const offer = (amountInr: number, scope: "plans" | "storage") => {
+    const b = bestDiscount(amountInr, discounts, scope);
+    return { pay: amountInr - (b?.offInr ?? 0), was: b ? amountInr : null, off: b?.offInr ?? 0, label: b?.discount.label ?? null };
+  };
   const router = useRouter();
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
@@ -74,24 +92,35 @@ export function WalletView({
   const days = daysUntil(p.subscriptionEnd);
   const ended = days < 0;
   const current = slabById(p.slabId);
-  const addonGb = Math.floor(p.addon / GIB);
-  const left = monthsLeft(p.subscriptionEnd);
-  const bigger = PLAN_SLABS.filter((s) => s.baseGb * GIB > p.plan);
+  const addonGb = Math.floor(p.addon / GB);
+  const bigger = upgradeOptions(current, p.plan);
+  // Extra storage: the plain per-GB rate (packs save against it) and the smallest pack that brings usage under 75%.
+  const baseRate = addonRatePerGbYear(1);
+  const fitGb = p.used / Math.max(1, p.limit) < 0.75 ? null : (RECHARGE_PACKS.find((pk) => p.used / (p.limit + pk.gb * GB) < 0.75)?.gb ?? RECHARGE_PACKS.at(-1)!.gb);
 
   // Renewal sheet state: defaults to "same plan, keep all extra storage".
-  const [renewSlab, setRenewSlab] = useState(current?.id ?? PLAN_SLABS[0]!.id);
+  const [renewSlab, setRenewSlab] = useState((current && !current.legacy ? current.id : CURRENT_PLANS[0]!.id));
   const [keepGb, setKeepGb] = useState(addonGb);
-  const renewQ = renewalQuote(slabById(renewSlab) ?? PLAN_SLABS[0]!, keepGb);
-  const defaultQ = renewalQuote(current ?? PLAN_SLABS[0]!, addonGb);
+  const renewQ = renewalQuote(slabById(renewSlab) ?? CURRENT_PLANS[0]!, keepGb);
+  const defaultQ = renewalQuote(current ?? CURRENT_PLANS[0]!, addonGb);
+  const defaultOffer = offer(defaultQ.totalInr, "plans");
+  const renewOffer = offer(renewQ.totalInr, "plans");
   // A bigger plan that already covers plan + extra storage for less money.
-  const betterDeal = PLAN_SLABS.find((s) => s.id !== current?.id && s.baseGb * GIB >= p.plan + p.addon && s.priceInr < defaultQ.totalInr && addonGb > 0);
-  const afterRenew = (slabById(renewSlab)?.baseGb ?? 0) * GIB + Math.min(keepGb * GIB, p.addon) + p.bonus;
+  const betterDeal = CURRENT_PLANS.find((s) => s.id !== current?.id && s.baseGb * GB >= p.plan + p.addon && s.priceInr < defaultQ.totalInr && addonGb > 0);
+  const renewPlan = slabById(renewSlab) ?? CURRENT_PLANS[0]!;
+  const keptBytes = keepGb >= addonGb ? p.addon : keepGb * GB;
+  const afterRenew = renewPlan.baseGb * GB + keptBytes + p.bonus;
+  const shortfall = renewalShortfall(p.used, renewPlan, keptBytes, p.bonus);
+  // Tied to the exact choice, so a tick given for a small shortfall never carries over to a bigger one.
+  const [shrinkOk, setShrinkOk] = useState<string | null>(null);
+  const shrinkKey = renewSlab + ":" + keepGb;
+  const shrinkAccepted = shortfall === 0 || shrinkOk === shrinkKey;
 
   async function verify(body: Record<string, string>) {
     const res = await fetch("/api/payments/razorpay/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const data = (await res.json()) as { ok?: boolean; duplicate?: boolean; error?: string };
     if (!res.ok) throw new Error(data.error ?? "Payment could not be verified.");
-    toast(data.duplicate ? "Payment already applied." : "Payment received — storage updated 🎉");
+    toast(data.duplicate ? "Payment already applied." : "Payment received. Storage updated.");
     setRenewOpen(false);
     router.refresh();
   }
@@ -131,9 +160,9 @@ export function WalletView({
   }
 
   const parts = [
-    { label: "Plan", value: p.plan, cls: "bg-sky-400" },
+    { label: "Plan", value: p.plan, cls: "bg-[var(--gold)]" },
     { label: "Extra", value: p.addon, cls: "bg-[var(--brand)]" },
-    { label: "Bonus", value: Math.max(0, p.bonus), cls: "bg-emerald-400" },
+    { label: "Bonus", value: Math.max(0, p.bonus), cls: "bg-[var(--color-white)]" },
   ];
 
   return (
@@ -144,7 +173,8 @@ export function WalletView({
           <div className="p-5 md:p-6">
             <p className="flex items-center gap-2 text-sm font-semibold text-white/60"><HardDrive className="h-4 w-4" /> Your storage</p>
             <div className="mt-3"><StorageMeter used={p.used} limit={p.limit} /></div>
-            <div className="mt-4 flex h-2 w-full overflow-hidden rounded-full bg-white/10" aria-hidden>
+            <p className="mt-4 text-xs font-semibold text-white/40">Your {formatGb(p.limit)} GB limit is made of</p>
+            <div className="mt-1.5 flex h-1 w-full gap-px overflow-hidden rounded-full bg-white/10" aria-hidden>
               {parts.map((x) => (x.value > 0 ? <div key={x.label} className={cn("h-full", x.cls)} style={{ width: `${(x.value / Math.max(p.limit, 1)) * 100}%` }} /> : null))}
             </div>
             <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/60">
@@ -165,15 +195,18 @@ export function WalletView({
               <p className="text-xs text-white/55">{ended ? "Ended" : "Renews"} {formatDate(p.subscriptionEnd)}</p>
             </div>
             <div className="rounded-2xl bg-white/6 p-3.5 text-sm">
-              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-white/45">Next renewal</p>
+              <p className="mb-1.5 text-xs font-semibold text-white/45">Next renewal</p>
               <p className="flex justify-between"><span className="text-white/60">{current?.label ?? "Plan"}</span><span className="tabular-nums">{formatInr(defaultQ.planInr)}</span></p>
               {addonGb > 0 ? (
                 <p className="flex justify-between"><span className="text-white/60">Extra {addonGb} GB</span><span className="tabular-nums">{formatInr(defaultQ.addonInr)}</span></p>
               ) : null}
-              <p className="mt-1.5 flex justify-between border-t border-white/10 pt-1.5 font-bold"><span>Total</span><span className="tabular-nums">{formatInr(defaultQ.totalInr)}</span></p>
+              {defaultOffer.off ? (
+                <p className="flex justify-between text-[var(--gold)]"><span>{defaultOffer.label}</span><span className="tabular-nums">−{formatInr(defaultOffer.off)}</span></p>
+              ) : null}
+              <p className="mt-1.5 flex justify-between border-t border-white/10 pt-1.5 font-bold"><span>Total</span><span className="tabular-nums">{formatInr(defaultOffer.pay)}</span></p>
             </div>
-            <Button disabled={!canPay} onClick={() => { setRenewSlab(current?.id ?? PLAN_SLABS[0]!.id); setKeepGb(addonGb); setRenewOpen(true); }}>
-              <Sparkles className="h-4 w-4" /> {ended ? "Renew now" : "Renew early"}
+            <Button disabled={!canPay} onClick={() => { setRenewSlab((current && !current.legacy ? current.id : CURRENT_PLANS[0]!.id)); setKeepGb(addonGb); setRenewOpen(true); }}>
+              {ended ? "Renew now" : "Renew early"}
             </Button>
           </div>
         </div>
@@ -183,9 +216,9 @@ export function WalletView({
         <button
           onClick={() => { setRenewSlab(betterDeal.id); setKeepGb(0); setRenewOpen(true); }}
           disabled={!canPay}
-          className="flex w-full items-center gap-3 rounded-2xl bg-emerald-400/10 px-4 py-3 text-left text-sm text-emerald-100 ring-1 ring-emerald-400/25 transition hover:bg-emerald-400/15"
+          className="flex w-full items-center gap-3 rounded-2xl bg-[color-mix(in_srgb,var(--gold)_10%,transparent)] px-4 py-3 text-left text-sm text-white/90 ring-1 ring-inset ring-edge transition hover:bg-[color-mix(in_srgb,var(--gold)_16%,transparent)]"
         >
-          <TrendingUp className="h-5 w-5 shrink-0" />
+          <TrendingUp className="h-5 w-5 shrink-0 text-[var(--gold)]" />
           <span className="flex-1">
             <b>{betterDeal.label}</b> gives you {betterDeal.baseGb} GB for {formatInr(betterDeal.priceInr)} — less than renewing your plan + extra storage ({formatInr(defaultQ.totalInr)}).
           </span>
@@ -193,30 +226,79 @@ export function WalletView({
         </button>
       ) : null}
 
+      {discounts.length ? (
+        <ul className="space-y-2">
+          {discounts.map((d) => (
+            <li key={d.id} className="flex items-center gap-3 rounded-2xl bg-[var(--brand)] px-4 py-3 text-sm text-white">
+              <Tag className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 flex-1">
+                <b>{d.label}</b>: {discountText(d)} {d.appliesTo === "plans" ? "plans and renewals" : d.appliesTo === "storage" ? "extra storage" : "everything"}
+                {d.endsAt ? <span className="text-white/75">, until {formatDate(d.endsAt)}</span> : null}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
       {paymentsMode === "mock" ? (
-        <p className="flex items-center gap-2 rounded-2xl bg-sky-400/10 px-4 py-3 text-sm text-sky-200">
+        <p className="flex items-center gap-2 rounded-2xl bg-[color-mix(in_srgb,var(--gold)_10%,transparent)] px-4 py-3 text-sm text-[var(--gold)] ring-1 ring-inset ring-edge">
           <FlaskConical className="h-4 w-4 shrink-0" /> Test mode: payments are simulated locally. No real money is charged.
         </p>
       ) : null}
       {!canPay ? <p className="text-sm text-white/55">Only the studio owner can buy storage or renew.</p> : null}
 
-      {/* 2 · Extra storage */}
-      <section>
+      {/* 2 · Extra storage (the sidebar's "Buy storage" lands here) */}
+      <section id="buy-storage" className="scroll-mt-24">
         <SectionTitle
           title="Add extra storage"
-          hint={ended ? "Renew first" : `Priced for the ${left} month${left === 1 ? "" : "s"} left`}
+          hint={ended ? "Renew your plan first" : `Lasts until your plan ends on ${formatDate(p.subscriptionEnd)}`}
         />
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-3">
           {RECHARGE_PACKS.map((pk) => {
             const qt = addonQuote(pk.gb, p.subscriptionEnd);
+            const o = offer(qt.amountInr, "storage");
+            const perGb = Math.round(pk.priceInr / pk.gb);
+            const save = Math.round((1 - pk.priceInr / pk.gb / baseRate) * 100);
+            const fits = pk.gb === fitGb;
+            const tag = fits ? "Fits your usage" : pk.tag;
+            // A bigger plan can give at least this much storage for no more money: say so instead of hiding it.
+            const viaUpgrade = ended
+              ? null
+              : bigger
+                  .map((b) => ({ b, q: upgradeQuote(current, b, p.subscriptionEnd) }))
+                  .find(({ b, q }) => b.baseGb - (current?.baseGb ?? 0) >= pk.gb && q.amountInr > 0 && q.amountInr <= qt.amountInr);
             return (
-              <Card key={pk.gb} className={cn("relative flex flex-col gap-2", pk.tag && "ring-1 ring-[var(--brand)]")}>
-                {pk.tag ? <Badge tone="brand" className="absolute -top-2.5 right-3">{pk.tag}</Badge> : null}
-                <p className="text-3xl font-extrabold">+{pk.gb} <span className="text-base font-semibold text-white/55">GB</span></p>
-                <p className="text-xs text-white/50">{formatInr(qt.yearly)}/yr after</p>
-                <Button className="mt-1" disabled={!canPay || ended} loading={busy === `a${pk.gb}`} onClick={() => void buy({ kind: "addon", gb: pk.gb }, `a${pk.gb}`)}>
-                  {formatInr(qt.amountInr)}
+              <Card key={pk.gb} className={cn("relative flex flex-col gap-3", tag && "ring-1 ring-[var(--gold)]")}>
+                {tag ? <Badge tone="gold" className="absolute -top-2.5 right-3">{tag}</Badge> : null}
+                <div>
+                  <p className="text-3xl font-extrabold tabular-nums">+{pk.gb} <span className="text-base font-semibold text-white/55">GB</span></p>
+                  <p className="text-sm text-white/60">About {(pk.gb * PHOTOS_PER_GB).toLocaleString("en-IN")} full-size photos</p>
+                </div>
+                <dl className="grid gap-1 text-xs">
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-white/50">Per GB a year</dt>
+                    <dd className="tabular-nums">
+                      ₹{perGb}
+                      {save > 0 ? <span className="ml-1.5 font-semibold text-[var(--gold)]">save {save}%</span> : null}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-white/50">Your storage becomes</dt>
+                    <dd className="tabular-nums">{formatGb(p.limit + pk.gb * GB)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-white/50">At renewal</dt>
+                    <dd className="tabular-nums">{formatInr(qt.yearly)} a year, optional</dd>
+                  </div>
+                </dl>
+                <Button className="mt-auto" disabled={!canPay || ended} loading={busy === `a${pk.gb}`} onClick={() => void buy({ kind: "addon", gb: pk.gb }, `a${pk.gb}`)}>
+                  Add for <Price o={o} />
                 </Button>
+                {viaUpgrade ? (
+                  <a href="#upgrade" className="text-xs leading-snug text-[var(--gold)] underline-offset-2 hover:underline">
+                    {viaUpgrade.b.label} gives +{viaUpgrade.b.baseGb - (current?.baseGb ?? 0)} GB for {formatInr(viaUpgrade.q.amountInr)}, plus everything in the plan
+                  </a>
+                ) : null}
               </Card>
             );
           })}
@@ -225,18 +307,19 @@ export function WalletView({
 
       {/* 3 · Upgrade */}
       {bigger.length && !ended ? (
-        <section>
-          <SectionTitle title="Upgrade plan" hint="Pay only the difference" />
+        <section id="upgrade" className="scroll-mt-24">
+          <SectionTitle title="Upgrade plan" hint="Pay only the difference for the months left" />
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             {bigger.map((s) => {
               const qt = upgradeQuote(current, s, p.subscriptionEnd);
+              const o = offer(qt.amountInr, "plans");
               return (
                 <Card key={s.id} className="flex flex-col gap-2">
                   <p className="font-bold">{s.label}</p>
                   <p className="text-sm text-white/55">{s.baseGb} GB · {s.bestFor}</p>
                   <p className="text-xs text-white/45">Renews at {formatInr(s.priceInr)} / {s.months} months</p>
                   <Button variant="glass" className="mt-auto" disabled={!canPay || qt.amountInr < 1} loading={busy === `u${s.id}`} onClick={() => void buy({ kind: "upgrade", slabId: s.id }, `u${s.id}`)}>
-                    <ArrowUpCircle className="h-4 w-4" /> Upgrade · {formatInr(qt.amountInr)}
+                    <ArrowUpCircle className="h-4 w-4" /> Upgrade · <Price o={o} />
                   </Button>
                 </Card>
               );
@@ -271,7 +354,7 @@ export function WalletView({
       <Sheet open={renewOpen} onClose={() => setRenewOpen(false)} title="Renew your plan">
         <div className="space-y-4">
           <div className="grid gap-2">
-            {PLAN_SLABS.map((s) => (
+            {CURRENT_PLANS.map((s) => (
               <button
                 key={s.id}
                 onClick={() => setRenewSlab(s.id)}
@@ -288,7 +371,7 @@ export function WalletView({
           {addonGb > 0 ? (
             <div className="rounded-2xl bg-white/6 p-4">
               <p className="text-sm font-semibold">Keep extra storage</p>
-              <p className="mb-3 text-xs text-white/55">You have {addonGb} GB extra. Keep it, or drop some to pay less.</p>
+              <p className="mb-3 text-xs text-white/55">Extra storage: {addonGb} GB</p>
               <div className="flex items-center gap-3">
                 <input type="range" min={0} max={addonGb} step={Math.min(10, addonGb)} value={keepGb} onChange={(e) => setKeepGb(Number(e.target.value))} className="flex-1 accent-[var(--brand)]" aria-label="Extra GB to keep" />
                 <span className="w-16 text-right font-bold tabular-nums">{keepGb} GB</span>
@@ -298,14 +381,40 @@ export function WalletView({
           <div className="space-y-1.5 rounded-2xl bg-white/6 px-4 py-3 text-sm">
             <p className="flex justify-between"><span className="text-white/60">Plan</span><span className="tabular-nums">{formatInr(renewQ.planInr)}</span></p>
             {keepGb > 0 ? <p className="flex justify-between"><span className="text-white/60">Extra {keepGb} GB</span><span className="tabular-nums">{formatInr(renewQ.addonInr)}</span></p> : null}
-            <p className="flex justify-between border-t border-white/10 pt-1.5 font-bold"><span>Total</span><span className="tabular-nums">{formatInr(renewQ.totalInr)}</span></p>
-            <p className={cn("text-xs", afterRenew < p.used ? "text-rose-200" : "text-white/50")}>
-              Storage after renewal: {formatGb(afterRenew)} GB
-              {afterRenew < p.used ? ` — less than the ${formatGb(p.used)} GB you use. Uploads will pause until you free space.` : ""}
-            </p>
+            {renewOffer.off ? <p className="flex justify-between text-[var(--gold)]"><span>{renewOffer.label}</span><span className="tabular-nums">−{formatInr(renewOffer.off)}</span></p> : null}
+            <p className="flex justify-between border-t border-white/10 pt-1.5 font-bold"><span>Total</span><span className="tabular-nums">{formatInr(renewOffer.pay)}</span></p>
+            <p className="text-xs text-white/50">Storage after renewal: {formatGb(afterRenew)} GB · you use {formatGb(p.used)} GB</p>
           </div>
-          <Button size="lg" className="w-full" loading={busy === "renew"} onClick={() => void buy({ kind: "renewal", slabId: renewSlab, keepAddonGb: keepGb }, "renew")}>
-            Pay {formatInr(renewQ.totalInr)}
+          {shortfall > 0 ? (
+            <div role="alert" className="space-y-3 rounded-2xl bg-rose-500/12 p-4 text-sm text-rose-100 ring-1 ring-rose-400/40">
+              <p className="flex items-start gap-2 font-semibold">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                {formatGb(shortfall)} GB of your photos won&apos;t fit and will have to be deleted.
+              </p>
+              <p className="text-xs text-rose-100/80">
+                This choice gives {formatGb(afterRenew)} GB, but you already store {formatGb(p.used)} GB. Until you delete {formatGb(shortfall)} GB, no new
+                photos can be uploaded, including live event uploads. Deleted photos can&apos;t be recovered. To avoid this, keep more extra storage or
+                pick a bigger plan.
+              </p>
+              <label className="flex cursor-pointer items-start gap-2.5 text-xs font-medium">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 accent-rose-400"
+                  checked={shrinkOk === shrinkKey}
+                  onChange={(e) => setShrinkOk(e.target.checked ? shrinkKey : null)}
+                />
+                I understand I must delete {formatGb(shortfall)} GB of photos after renewing.
+              </label>
+            </div>
+          ) : null}
+          <Button
+            size="lg"
+            className="w-full"
+            disabled={!shrinkAccepted}
+            loading={busy === "renew"}
+            onClick={() => void buy({ kind: "renewal", slabId: renewSlab, keepAddonGb: keepGb, acceptShrink: shortfall > 0 }, "renew")}
+          >
+            Pay {formatInr(renewOffer.pay)}
           </Button>
         </div>
       </Sheet>
@@ -344,5 +453,15 @@ export function WalletView({
         ) : null}
       </Sheet>
     </div>
+  );
+}
+
+/** A price after discount, with the original struck through when a discount applies. */
+function Price({ o }: { o: { pay: number; was: number | null } }) {
+  return (
+    <span className="inline-flex items-baseline gap-1.5 tabular-nums">
+      {o.was !== null ? <s className="text-[0.85em] font-medium opacity-60">{formatInr(o.was)}</s> : null}
+      {formatInr(o.pay)}
+    </span>
   );
 }

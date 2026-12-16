@@ -4,19 +4,21 @@ import { WalletView } from "@/components/studio/wallet-view";
 import { requireCreatorPage } from "@/lib/auth";
 import { PAYMENTS_MODE } from "@/lib/config";
 import { q } from "@/lib/db";
+import { liveDiscountsFor, planCatalog } from "@/lib/plans";
 import type { LedgerRow } from "@/lib/types";
 
-export const metadata: Metadata = { title: "Wallet" };
+export const metadata: Metadata = { title: "Plan & billing" };
 
 export default async function WalletPage() {
   const { tenant, profile } = await requireCreatorPage();
-  const ledger = await q<LedgerRow>(
-    "select * from public.storage_and_billing_ledger where tenant_id = $1 order by created_at desc limit 100",
-    [tenant.id],
-  );
+  const [ledger, catalog, discounts] = await Promise.all([
+    q<LedgerRow>("select * from public.storage_and_billing_ledger where tenant_id = $1 order by created_at desc limit 100", [tenant.id]),
+    planCatalog(),
+    liveDiscountsFor(tenant.id),
+  ]);
   return (
     <>
-      <PageHeader title="Storage wallet" />
+      <PageHeader title="Plan & billing" />
       <WalletView
         p={{
           used: tenant.storage_used_bytes,
@@ -31,6 +33,8 @@ export default async function WalletPage() {
         paymentsMode={PAYMENTS_MODE}
         brandColor={tenant.branding_config?.primary_color ?? tenant.primary_color}
         ledger={ledger}
+        catalog={catalog}
+        discounts={discounts}
       />
     </>
   );

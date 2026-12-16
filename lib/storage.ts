@@ -44,6 +44,8 @@ export interface StorageDriver {
   headSize(key: string): Promise<number | null>;
   /** Reads a whole object (server-side processing such as watermarking). Null when missing. */
   getObject(key: string): Promise<Buffer | null>;
+  /** Reads bytes start..end (inclusive) of an object, e.g. a video's header. Null when missing. */
+  getRange(key: string, start: number, end: number): Promise<Buffer | null>;
   deleteObject(key: string): Promise<void>;
   deletePrefix(prefix: string): Promise<number>;
   publicUrl(key: string): string;

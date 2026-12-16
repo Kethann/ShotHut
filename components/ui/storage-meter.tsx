@@ -1,13 +1,6 @@
-import { formatGb, usageLevel, usagePercent } from "@/lib/billing";
+import { formatBytes, USAGE_BAR, usageLevel, usagePercent } from "@/lib/billing";
 import { cn } from "@/lib/utils";
 import { Badge } from "./badge";
-
-const barColor = {
-  ok: "bg-brand-gradient",
-  warn: "bg-gradient-to-r from-amber-400 to-orange-500",
-  critical: "bg-gradient-to-r from-orange-500 to-rose-500",
-  full: "bg-rose-500",
-};
 
 export function StorageMeter({ used, limit, compact, className }: { used: number; limit: number; compact?: boolean; className?: string }) {
   const pct = usagePercent(used, limit);
@@ -16,7 +9,7 @@ export function StorageMeter({ used, limit, compact, className }: { used: number
     <div className={cn("w-full", className)}>
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
         <span className={cn("font-bold tabular-nums", compact ? "text-sm" : "text-2xl")}>
-          {formatGb(used)} <span className="font-medium text-white/50">/ {formatGb(limit)} GB</span>
+          {formatBytes(used)} <span className="font-medium text-white/50">of {formatBytes(limit)}</span>
         </span>
         {level === "warn" ? <Badge tone="warn">80% used</Badge> : null}
         {level === "critical" ? <Badge tone="bad">95% used</Badge> : null}
@@ -31,7 +24,7 @@ export function StorageMeter({ used, limit, compact, className }: { used: number
         aria-valuemax={100}
         aria-label="Storage used"
       >
-        <div className={cn("h-full rounded-full transition-[width] duration-500", barColor[level])} style={{ width: `${Math.max(pct, 1.5)}%` }} />
+        <div className={cn("h-full rounded-full transition-[width] duration-500", USAGE_BAR[level])} style={{ width: `${Math.max(pct, 1.5)}%` }} />
       </div>
     </div>
   );

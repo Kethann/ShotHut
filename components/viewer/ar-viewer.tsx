@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  CameraOff, Film, Flashlight, FlashlightOff, Home, Instagram, Loader2, MessageCircle, Play, Sparkles, Volume2, VolumeX, X,
+  CameraOff, Film, Flashlight, FlashlightOff, Home, Instagram, Loader2, MessageCircle, Pin, PinOff, Play, Volume2, VolumeX, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
@@ -28,7 +28,7 @@ export function ArViewer({ manifest }: { manifest: ViewerManifest }) {
   const [error, setError] = useState<string>("");
   const [cameraIssue, setCameraIssue] = useState<CameraError["kind"]>("denied");
   const [targets, setTargets] = useState<TargetView[]>([]);
-  const [playback, setPlayback] = useState<PlaybackState>({ index: null, mode: "none", playing: false, muted: false });
+  const [playback, setPlayback] = useState<PlaybackState>({ index: null, mode: "none", playing: false, muted: false, pinned: false });
   const [torch, setTorch] = useState<{ available: boolean; on: boolean }>({ available: false, on: false });
   const [drawer, setDrawer] = useState(false);
   const [inApp, setInApp] = useState(false);
@@ -101,7 +101,7 @@ export function ArViewer({ manifest }: { manifest: ViewerManifest }) {
       v.src = t.video_url;
       v.muted = false;
       void v.play().catch(() => undefined);
-      setPlayback({ index: i, mode: "pip", playing: true, muted: false });
+      setPlayback({ index: i, mode: "pip", playing: true, muted: false, pinned: false });
       return;
     }
     engineRef.current.playFromDrawer(i);
@@ -111,7 +111,7 @@ export function ArViewer({ manifest }: { manifest: ViewerManifest }) {
     if (engineRef.current) engineRef.current.stopPlayback();
     else {
       playerRef.current?.pause();
-      setPlayback({ index: null, mode: "none", playing: false, muted: false });
+      setPlayback({ index: null, mode: "none", playing: false, muted: false, pinned: false });
     }
   };
 
@@ -181,9 +181,18 @@ export function ArViewer({ manifest }: { manifest: ViewerManifest }) {
           })}
 
           {playback.mode === "ar" ? (
-            <button onClick={() => engineRef.current?.toggleMute()} className="glass absolute right-4 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full" aria-label={playback.muted ? "Unmute" : "Mute"}>
-              {playback.muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
-            </button>
+            <div className="absolute right-4 top-1/2 flex -translate-y-1/2 flex-col items-center gap-3">
+              <button onClick={() => engineRef.current?.toggleMute()} className="glass grid h-11 w-11 place-items-center rounded-full" aria-label={playback.muted ? "Unmute" : "Mute"}>
+                {playback.muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+              </button>
+              <button
+                onClick={() => engineRef.current?.setPinned(true)}
+                className="glass flex h-11 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold"
+                aria-label="Pin video to the screen to watch hands-free"
+              >
+                <Pin className="h-4 w-4" /> Pin
+              </button>
+            </div>
           ) : null}
         </>
       ) : null}
@@ -198,7 +207,16 @@ export function ArViewer({ manifest }: { manifest: ViewerManifest }) {
         <video ref={playerRef} playsInline crossOrigin="anonymous" preload="metadata" controls={playback.mode === "pip"} className="aspect-video w-full rounded-2xl bg-black object-contain" />
         {playback.mode === "pip" ? (
           <div className="flex items-center justify-between gap-2 px-2 pb-1 pt-2">
-            <p className="truncate text-sm font-semibold">{pipTarget?.label || "Memory"}</p>
+            <p className="min-w-0 flex-1 truncate text-sm font-semibold">{pipTarget?.label || "Memory"}</p>
+            {engineRef.current && playback.pinned ? (
+              <button
+                onClick={() => engineRef.current?.setPinned(false)}
+                className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-semibold"
+                aria-label="Unpin: show the video on the photo again"
+              >
+                <PinOff className="h-3.5 w-3.5" /> Unpin
+              </button>
+            ) : null}
             <button onClick={closePlayer} className="grid h-9 w-9 place-items-center rounded-full bg-white/10" aria-label="Close video">
               <X className="h-4 w-4" />
             </button>
@@ -247,7 +265,7 @@ export function ArViewer({ manifest }: { manifest: ViewerManifest }) {
               </div>
             ) : (
               <Button size="lg" className="w-full text-[17px]" onClick={() => void start()}>
-                <Sparkles className="h-5 w-5" /> Start AR &amp; sound
+                <Play className="h-5 w-5" /> Start AR &amp; sound
               </Button>
             )}
             {moments.length && phase === "intro" ? (

@@ -1,14 +1,14 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { ArrowUpCircle, CalendarPlus, Lock, LockOpen, PauseCircle, PlayCircle } from "lucide-react";
-import { adminChangePlan, setSuspended, setUploadsLocked, updateFlags, type ActionResult } from "@/app/super-admin/actions";
+import { ArrowUpCircle, CalendarClock, CalendarPlus, Lock, LockOpen, PauseCircle, PlayCircle } from "lucide-react";
+import { adminChangePlan, adminExtendPlan, setSuspended, setUploadsLocked, updateFlags, type ActionResult } from "@/app/super-admin/actions";
 import { Button } from "@/components/ui/button";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { Field, Input, Select, Toggle } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
-import { formatGb, formatInr, GIB, PLAN_SLABS, renewalQuote, slabById, upgradeQuote } from "@/lib/billing";
+import { applyPlanCatalog, formatGb, formatInr, GB, CURRENT_PLANS, type PlanOverride, renewalQuote, slabById, upgradeQuote, upgradeOptions } from "@/lib/billing";
 import type { FeatureFlags, PaymentGateway, TenantStatus } from "@/lib/types";
 import { cn, formatDate } from "@/lib/utils";
 
@@ -33,7 +33,8 @@ export interface TenantPlanState {
   subscription_end: string;
 }
 
-export function TenantActions({ tenant }: { tenant: TenantPlanState }) {
+export function TenantActions({ tenant, catalog }: { tenant: TenantPlanState; catalog: PlanOverride[] }) {
+  applyPlanCatalog(catalog);
   const router = useRouter();
   const toast = useToast();
   const [sheet, setSheet] = useState<null | "renew" | "upgrade">(null);
@@ -41,24 +42,24 @@ export function TenantActions({ tenant }: { tenant: TenantPlanState }) {
   const [flags, setFlags] = useState(tenant.feature_flags);
 
   const current = slabById(tenant.plan_slab_id);
-  const ownedAddonGb = Math.floor(tenant.addon_storage_bytes / GIB);
-  const bigger = PLAN_SLABS.filter((s) => s.baseGb * GIB > tenant.plan_storage_bytes);
+  const ownedAddonGb = Math.floor(tenant.addon_storage_bytes / GB);
+  const bigger = upgradeOptions(current, tenant.plan_storage_bytes);
 
-  const [slabId, setSlabId] = useState(current?.id ?? PLAN_SLABS[0]!.id);
+  const [slabId, setSlabId] = useState((current && !current.legacy ? current.id : CURRENT_PLANS[0]!.id));
   const [keepGb, setKeepGb] = useState(ownedAddonGb);
   const [amount, setAmount] = useState(0);
   const [gateway, setGateway] = useState<PaymentGateway>("upi_manual");
   const [ref, setRef] = useState("");
 
-  const slab = slabById(slabId) ?? PLAN_SLABS[0]!;
+  const slab = slabById(slabId) ?? CURRENT_PLANS[0]!;
   const quote = useMemo(() => {
-    if (sheet === "upgrade") return { total: upgradeQuote(current, slab, tenant.subscription_end).amountInr, newLimit: slab.baseGb * GIB + tenant.addon_storage_bytes + tenant.bonus_storage_bytes };
+    if (sheet === "upgrade") return { total: upgradeQuote(current, slab, tenant.subscription_end).amountInr, newLimit: slab.baseGb * GB + tenant.addon_storage_bytes + tenant.bonus_storage_bytes };
     const r = renewalQuote(slab, keepGb);
-    return { total: r.totalInr, plan: r.planInr, addon: r.addonInr, newLimit: slab.baseGb * GIB + Math.min(keepGb * GIB, tenant.addon_storage_bytes) + tenant.bonus_storage_bytes };
+    return { total: r.totalInr, plan: r.planInr, addon: r.addonInr, newLimit: slab.baseGb * GB + Math.min(keepGb * GB, tenant.addon_storage_bytes) + tenant.bonus_storage_bytes };
   }, [sheet, current, slab, keepGb, tenant]);
 
   function openSheet(kind: "renew" | "upgrade") {
-    const s = kind === "upgrade" ? (bigger[0] ?? PLAN_SLABS[0]!) : (current ?? PLAN_SLABS[0]!);
+    const s = kind === "upgrade" ? (bigger[0] ?? CURRENT_PLANS[0]!) : (current && !current.legacy ? current : CURRENT_PLANS[0]!);
     setSlabId(s.id);
     setKeepGb(ownedAddonGb);
     setAmount(kind === "upgrade" ? upgradeQuote(current, s, tenant.subscription_end).amountInr : renewalQuote(s, ownedAddonGb).totalInr);
@@ -97,6 +98,19 @@ export function TenantActions({ tenant }: { tenant: TenantPlanState }) {
             <ArrowUpCircle className="h-5 w-5" /> Upgrade plan now
           </Button>
         ) : null}
+        <Button
+          variant="glass"
+          className={cn(big, "w-full")}
+          onClick={() => {
+            if (!confirm(`Give ${tenant.name} 30 more days? No payment is recorded; it's noted in the ledger.`)) return;
+            act(async () => {
+              const r = await adminExtendPlan(tenant.id, 30);
+              return r.ok ? { ok: true, data: undefined } : r;
+            }, "Plan extended by 30 days.");
+          }}
+        >
+          <CalendarClock className="h-5 w-5" /> Extend 30 days
+        </Button>
         <Button
           variant={tenant.uploads_locked ? "white" : "glass"}
           className={cn(big, "w-full")}
@@ -144,13 +158,13 @@ export function TenantActions({ tenant }: { tenant: TenantPlanState }) {
       <Sheet open={sheet !== null} onClose={() => setSheet(null)} title={sheet === "upgrade" ? `Upgrade · ${tenant.name}` : `Renew · ${tenant.name}`}>
         <div className="space-y-4">
           <div className="grid gap-2">
-            {(sheet === "upgrade" ? bigger : PLAN_SLABS).map((s) => (
+            {(sheet === "upgrade" ? bigger : CURRENT_PLANS).map((s) => (
               <button
                 key={s.id}
                 onClick={() => pick(s.id)}
                 className={cn(
                   "flex items-center justify-between rounded-2xl border px-4 py-3 text-left transition",
-                  slabId === s.id ? "border-[var(--brand)] bg-white/10" : "border-white/10 bg-white/4 hover:bg-white/8",
+                  slabId === s.id ? "border-[var(--brand)] bg-white/10" : "border-edge bg-white/4 hover:bg-white/8",
                 )}
               >
                 <span>

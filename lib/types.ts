@@ -21,7 +21,7 @@ export interface FeatureFlags {
   enable_sub_clients: boolean;
 }
 
-export type ThemePreset = "luxury_dark" | "clean_light" | "royal_editorial" | "modern_print";
+export type ThemePreset = "ruby_gold" | "luxury_dark" | "clean_light" | "royal_editorial" | "modern_print";
 
 export interface BrandingConfig {
   portal_title: string;
@@ -77,6 +77,8 @@ export interface Tenant {
   whatsapp_webhook_url: string | null;
   whatsapp_api_token: string | null;
   website_url: string | null;
+  /** Owner-set banner over the Live events page (null = the default drape). */
+  studio_banner_url: string | null;
   created_at: string;
 }
 
@@ -237,6 +239,8 @@ export interface LiveEvent {
   ftp_password_hash: string;
   ftp_password_encrypted: string;
   allow_full_res_download: boolean;
+  /** Face grouping + selfie search for this event (off = its face data is erased). */
+  face_search: boolean;
   watermark_enabled: boolean;
   watermark_downloads: boolean;
   total_downloads: number;

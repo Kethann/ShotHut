@@ -1,0 +1,123 @@
+import "server-only";
+import { applyPlanCatalog, type Discount, type DiscountScope, type PlanOverride } from "@/lib/billing";
+import { q } from "@/lib/db";
+
+/**
+ * The super admin's plan edits and discounts, read from the database.
+ * Plans are applied in place to lib/billing's PLAN_SLABS (see applyPlanCatalog), refreshed at most every
+ * 30 seconds per server instance and at once after a save on this instance.
+ */
+
+const TTL_MS = 30_000;
+let loadedAt = 0;
+let rows: PlanOverride[] = [];
+let pending: Promise<void> | null = null;
+
+interface PlanRow {
+  slab_id: string;
+  label: string;
+  price_inr: number;
+  base_gb: number;
+  cameras: number;
+  ar_albums_per_year: number | null;
+  custom_domain: boolean;
+  white_label: boolean;
+  best_for: string;
+  is_active: boolean;
+}
+
+async function load(): Promise<void> {
+  try {
+    const r = await q<PlanRow>("select * from public.plan_settings");
+    rows = r.map((x) => ({
+      id: x.slab_id,
+      label: x.label,
+      priceInr: Number(x.price_inr),
+      baseGb: Number(x.base_gb),
+      cameras: Number(x.cameras),
+      arAlbumsPerYear: x.ar_albums_per_year === null ? null : Number(x.ar_albums_per_year),
+      customDomain: x.custom_domain,
+      whiteLabelPwa: x.white_label,
+      bestFor: x.best_for,
+      active: x.is_active,
+    }));
+    applyPlanCatalog(rows);
+    loadedAt = Date.now();
+  } catch (e) {
+    // Before the migration runs (or if the database blips), keep serving the last known plans.
+    console.error("[plans] could not load plan settings:", e instanceof Error ? e.message : e);
+    loadedAt = Date.now() - TTL_MS + 5_000;
+  }
+}
+
+/** Makes sure plans reflect the super admin's latest edits. Cheap: cached for 30 s. */
+export async function syncPlanCatalog(): Promise<void> {
+  if (Date.now() - loadedAt < TTL_MS) return;
+  pending ??= load().finally(() => {
+    pending = null;
+  });
+  await pending;
+}
+
+/** The edits, for client components (they call applyPlanCatalog with them before rendering prices). */
+export async function planCatalog(): Promise<PlanOverride[]> {
+  await syncPlanCatalog();
+  return rows;
+}
+
+/** Call after a save so this instance shows it at once (others pick it up within 30 s). */
+export async function reloadPlanCatalog(): Promise<void> {
+  loadedAt = 0;
+  await syncPlanCatalog();
+}
+
+interface DiscountRow {
+  id: string;
+  label: string;
+  percent_off: string | number | null;
+  amount_off_inr: number | null;
+  applies_to: DiscountScope;
+  tenant_id: string | null;
+  ends_at: string | Date | null;
+}
+
+function toDiscount(r: DiscountRow): Discount {
+  return {
+    id: r.id,
+    label: r.label,
+    percentOff: r.percent_off === null ? null : Number(r.percent_off),
+    amountOffInr: r.amount_off_inr === null ? null : Number(r.amount_off_inr),
+    appliesTo: r.applies_to,
+    tenantId: r.tenant_id,
+    endsAt: r.ends_at === null ? null : new Date(r.ends_at).toISOString(),
+  };
+}
+
+/** Discounts running right now for this studio: its own, and the ones for everyone. */
+export async function liveDiscountsFor(tenantId: string): Promise<Discount[]> {
+  try {
+    const r = await q<DiscountRow>(
+      `select id, label, percent_off, amount_off_inr, applies_to, tenant_id, ends_at from public.discounts
+        where is_active and starts_at <= now() and (ends_at is null or ends_at > now())
+          and (tenant_id is null or tenant_id = $1)`,
+      [tenantId],
+    );
+    return r.map(toDiscount);
+  } catch (e) {
+    console.error("[plans] could not load discounts:", e instanceof Error ? e.message : e);
+    return [];
+  }
+}
+
+/** Discounts for everyone, running now (the public pricing page shows the best one for plans). */
+export async function liveDiscountsForEveryone(): Promise<Discount[]> {
+  try {
+    const r = await q<DiscountRow>(
+      `select id, label, percent_off, amount_off_inr, applies_to, tenant_id, ends_at from public.discounts
+        where is_active and tenant_id is null and starts_at <= now() and (ends_at is null or ends_at > now())`,
+    );
+    return r.map(toDiscount);
+  } catch {
+    return [];
+  }
+}

@@ -1,5 +1,6 @@
 "use client";
 import * as THREE from "three";
+import { Hysteresis, PoseGlide, StabilizedPoseTracker } from "@/lib/ar/stabilized-pose";
 import { detectInAppBrowser } from "@/components/viewer/in-app-browser";
 import { createCornerFrame, createParticles, createVideoMaterial, disposeObject, setCoverUv } from "@/components/viewer/shaders";
 import { reportTelemetry } from "@/lib/telemetry-client";
@@ -26,6 +27,8 @@ export interface PlaybackState {
   mode: PlayMode;
   playing: boolean;
   muted: boolean;
+  /** Pinned: the video stays docked on screen even when the page is in view (hands-free). */
+  pinned: boolean;
 }
 export interface EngineCallbacks {
   onProgress: (fraction: number, label: string) => void;
@@ -43,12 +46,22 @@ interface TargetRuntime {
   state: VerifyState;
   verifiedAt: number;
   verifying: boolean;
+  /** Smooths position / rotation / scale separately, then rebuilds a clean matrix. */
+  pose: StabilizedPoseTracker;
+  /** Newest smoothed pose from the tracker; the anchor glides toward it every frame. */
+  goal: THREE.Matrix4;
+  /** 60 fps glide + still-noise deadband between tracker updates. */
+  glide: PoseGlide;
+  /** Keeps a page "found" through brief glare or a shaky hand (450 ms below the bar before hiding). */
+  lock: Hysteresis;
+  /** MindAR reported the page lost; it hides once the hysteresis lets go. */
+  missing: boolean;
 }
 
 const VERIFIED_STICKY_MS = 4000;
 
 /**
- * Zero-login WebAR engine. Plain TS (no React state per frame).
+ * Zero-login in-browser AR engine. Plain TS (no React state per frame).
  * Implements the 7 core viewer functions; the React layer only renders overlays.
  */
 export class ArEngine {
@@ -78,7 +91,9 @@ export class ArEngine {
   private videoMaterial: THREE.ShaderMaterial | null = null;
   private videoMesh: THREE.Mesh | null = null;
   private particles: THREE.Points | null = null;
-  private playing: PlaybackState = { index: null, mode: "none", playing: false, muted: false };
+  private playing: PlaybackState = { index: null, mode: "none", playing: false, muted: false, pinned: false };
+  private pinned = false;
+  private rawPose = new THREE.Matrix4();
 
   private frameCanvas = document.createElement("canvas");
   private raf = 0;
@@ -190,10 +205,13 @@ export class ArEngine {
       inputWidth: vw,
       inputHeight: vh,
       maxTrack: 3,
-      filterMinCF: 0.0001,
-      filterBeta: 0.001,
+      // MindAR's own filter smooths the 16 matrix numbers one by one (skews the rotation):
+      // a huge cutoff turns it into a pass-through and StabilizedPoseTracker does the smoothing.
+      filterMinCF: 1000,
+      filterBeta: 0,
       warmupTolerance: 5,
-      missTolerance: 5,
+      // Lost quickly here; the 450 ms hysteresis hold decides when the page really hides.
+      missTolerance: 3,
       onUpdate: (d) => this.onMindUpdate(d),
     });
     const { dimensions } = this.controller.addImageTargetsFromBuffer(this.mindBuffer!);
@@ -231,7 +249,21 @@ export class ArEngine {
       const frame = createCornerFrame(aspect);
       anchor.add(frame);
       this.scene.add(anchor);
-      return { anchor, frame, aspect, visible: false, lastSeen: 0, state: "checking" as VerifyState, verifiedAt: 0, verifying: false };
+      return {
+        anchor,
+        frame,
+        aspect,
+        visible: false,
+        lastSeen: 0,
+        state: "checking" as VerifyState,
+        verifiedAt: 0,
+        verifying: false,
+        pose: new StabilizedPoseTracker(),
+        goal: new THREE.Matrix4(),
+        glide: new PoseGlide(),
+        lock: new Hysteresis(),
+        missing: false,
+      };
     });
 
     this.resize();
@@ -287,28 +319,45 @@ export class ArEngine {
     if (d.type !== "updateMatrix" || d.targetIndex === undefined || this.disposed) return;
     const t = this.targets[d.targetIndex];
     if (!t) return;
+    const now = performance.now();
     if (d.worldMatrix) {
-      const m = new THREE.Matrix4();
-      m.fromArray(d.worldMatrix);
-      m.multiply(this.postMatrices[d.targetIndex]!);
-      t.anchor.matrix.copy(m);
-      t.anchor.updateMatrixWorld(true);
+      this.rawPose.fromArray(d.worldMatrix).multiply(this.postMatrices[d.targetIndex]!);
+      t.pose.update(this.rawPose, now, t.goal);
+      t.lock.update(1, now);
+      t.missing = false;
       const wasVisible = t.visible;
+      if (!wasVisible) {
+        t.glide.snap(t.goal, t.anchor.matrix); // just found: show it where it is, no glide in from elsewhere
+        t.anchor.updateMatrixWorld(true);
+      }
       t.visible = true;
       t.anchor.visible = true;
-      t.lastSeen = performance.now();
+      t.lastSeen = now;
       if (!wasVisible) this.onTargetFound(d.targetIndex);
     } else if (t.visible) {
-      t.visible = false;
-      t.anchor.visible = false;
-      this.onTargetLost(d.targetIndex);
+      // Don't hide yet: the anchor holds its last smoothed pose until the hold runs out (see loop).
+      t.missing = true;
+      t.lock.update(0, now);
     }
+  }
+
+  /** Hides pages that have stayed lost past the hysteresis hold. Runs every frame. */
+  private settleLostTargets(now: number): void {
+    this.targets.forEach((t, i) => {
+      if (!t.visible || !t.missing || t.lock.update(0, now)) return;
+      t.visible = false;
+      t.missing = false;
+      t.anchor.visible = false;
+      t.pose.reset();
+      t.glide.reset();
+      this.onTargetLost(i);
+    });
   }
 
   private onTargetFound(i: number): void {
     const t = this.targets[i]!;
     if (t.state === "ok" && performance.now() - t.verifiedAt < VERIFIED_STICKY_MS) {
-      if (this.playing.index === i && this.playing.mode === "pip") this.attachToAnchor(i, "ar");
+      if (this.playing.index === i && this.playing.mode === "pip" && !this.pinned) this.attachToAnchor(i, "ar");
       return;
     }
     t.state = "checking";
@@ -438,7 +487,7 @@ export class ArEngine {
   }
 
   private autoPlayIfSingle(): void {
-    if (this.playing.playing && this.playing.mode === "ar") return;
+    if (this.playing.playing && (this.playing.mode === "ar" || this.pinned)) return;
     const ready = this.targets
       .map((t, i) => ({ t, i }))
       .filter(({ t, i }) => t.visible && t.state === "ok" && this.sceneTargets[i]?.video_url);
@@ -466,7 +515,7 @@ export class ArEngine {
       this.player.load();
     }
     const tr = this.targets[i];
-    const mode: PlayMode = tr?.visible && tr.state === "ok" ? "ar" : "pip";
+    const mode: PlayMode = tr?.visible && tr.state === "ok" && !this.pinned ? "ar" : "pip";
     this.attachToAnchor(i, mode);
     void this.player.play().catch(() => {
       // Autoplay with sound refused → play muted, user can unmute.
@@ -501,7 +550,23 @@ export class ArEngine {
     } else {
       this.videoMesh?.removeFromParent();
     }
-    this.playing = { index: i, mode, playing: true, muted: this.player.muted };
+    this.playing = { index: i, mode, playing: true, muted: this.player.muted, pinned: this.pinned };
+    this.emitPlayback();
+  }
+
+  /**
+   * "Pin video": dock the playing video on screen so the guest can put the album down.
+   * Unpinning puts it back on the page if the page is in view.
+   */
+  setPinned(on: boolean): void {
+    this.pinned = on;
+    const i = this.playing.index;
+    if (i !== null && this.playing.playing) {
+      const t = this.targets[i];
+      const onPage = !on && !!t?.visible && t.state === "ok" && !!this.videoMesh;
+      if (on && this.playing.mode === "ar") this.attachToAnchor(i, "pip");
+      else if (onPage && this.player.loop) this.attachToAnchor(i, "ar");
+    }
     this.emitPlayback();
   }
 
@@ -522,7 +587,7 @@ export class ArEngine {
     this.player.muted = false;
     this.player.load();
     this.videoMesh?.removeFromParent();
-    this.playing = { index: i, mode: "pip", playing: true, muted: false };
+    this.playing = { index: i, mode: "pip", playing: true, muted: false, pinned: this.pinned };
     void this.player.play().catch(() => undefined);
     this.emitPlayback();
   }
@@ -534,7 +599,8 @@ export class ArEngine {
       disposeObject(this.particles);
       this.particles = null;
     }
-    this.playing = { index: null, mode: "none", playing: false, muted: this.player.muted };
+    this.pinned = false; // a closed video leaves the next one free to play on the page
+    this.playing = { index: null, mode: "none", playing: false, muted: this.player.muted, pinned: false };
     this.emitPlayback();
   }
 
@@ -544,13 +610,19 @@ export class ArEngine {
   }
 
   private emitPlayback(): void {
-    this.cb.onPlayback({ ...this.playing, muted: this.player.muted });
+    this.cb.onPlayback({ ...this.playing, muted: this.player.muted, pinned: this.pinned });
   }
 
   private loop = (): void => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.loop);
     const dt = this.clock.getDelta();
+    this.settleLostTargets(performance.now());
+    for (const t of this.targets) {
+      if (!t.visible) continue;
+      t.glide.step(t.goal, dt, t.anchor.matrix);
+      t.anchor.updateMatrixWorld(true);
+    }
     if (this.videoMaterial && this.playing.mode === "ar") {
       const u = this.videoMaterial.uniforms.opacity!;
       u.value = Math.min(1, (u.value as number) + dt * 3);

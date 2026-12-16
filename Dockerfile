@@ -48,6 +48,9 @@ COPY package.json ./
 RUN npm install --no-save --no-audit --no-fund "ftp-srv@$(node -p "require('./package.json').dependencies['ftp-srv']")" \
  && rm package.json
 COPY workers/ftp-bridge.ts ./workers/ftp-bridge.ts
+# Spool for photos waiting to reach the app; the compose volume mounted here inherits this owner.
+RUN mkdir -p /spool && chown node:node /spool
+ENV FTP_SPOOL_DIR=/spool
 USER node
 EXPOSE 2121
 CMD ["node", "--experimental-strip-types", "workers/ftp-bridge.ts"]

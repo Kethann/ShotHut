@@ -1,4 +1,5 @@
 import "server-only";
+import { GB, slabById } from "@/lib/billing";
 import { hashPassword } from "@/lib/password";
 import type { Query } from "@/lib/db";
 
@@ -12,24 +13,26 @@ export const TEST_ACCOUNTS = [
 ] as const;
 
 const TENANTS = [
-  { slug: "royal-frames", name: "Royal Frames Studio", category: "wedding_studio", color: "#ff4f8b", cycle: "6_months", slab: "starter_6m", credits: 5, amount: 12000, wa: "+91 98765 43210", ig: "royalframes" },
-  { slug: "prime-album-lab", name: "Prime Album Lab", category: "album_lab", color: "#8b5cf6", cycle: "12_months", slab: "lab_12m", credits: 50, amount: 45000, wa: "+91 98765 11111", ig: "primealbumlab" },
-  { slug: "pixel-press", name: "Pixel Press & Ads", category: "commercial_printer", color: "#f59e0b", cycle: "12_months", slab: "studio_12m", credits: 10, amount: 20000, wa: "+91 98765 22222", ig: "pixelpress" },
+  { slug: "royal-frames", name: "Royal Frames Studio", category: "wedding_studio", color: "#ff4f8b", slab: "professional_12m", wa: "+91 98765 43210", ig: "royalframes" },
+  { slug: "prime-album-lab", name: "Prime Album Lab", category: "album_lab", color: "#8b5cf6", slab: "signature_12m", wa: "+91 98765 11111", ig: "primealbumlab" },
+  { slug: "pixel-press", name: "Pixel Press & Ads", category: "commercial_printer", color: "#f59e0b", slab: "essential_12m", wa: "+91 98765 22222", ig: "pixelpress" },
 ] as const;
 
 export async function seedLocal(q: Query): Promise<void> {
   const tenantIds = new Map<string, string>();
   for (const t of TENANTS) {
+    const plan = slabById(t.slab);
+    if (!plan) throw new Error(`seed: unknown plan ${t.slab}`);
     const [row] = await q<{ id: string }>(
       `insert into public.tenants (name, slug, category, primary_color, billing_cycle, whatsapp_number, instagram_handle, subscription_end)
        values ($1, $2, $3::public.tenant_category, $4, $5::public.billing_cycle, $6, $7, now()) returning id`,
-      [t.name, t.slug, t.category, t.color, t.cycle, t.wa, t.ig],
+      [t.name, t.slug, t.category, t.color, plan.cycle, t.wa, t.ig],
     );
     tenantIds.set(t.slug, row!.id);
     await q(
       `select public.apply_billing_change($1::uuid, 'initial_plan_activation', $2::bigint, $3::numeric,
          'upi_manual', null, 'Seeded test plan', null, $4::public.billing_cycle, $5::text, null)`,
-      [row!.id, t.credits * 10 * 1024 ** 3, t.amount, t.cycle, t.slab],
+      [row!.id, plan.baseGb * GB, plan.priceInr, plan.cycle, plan.id],
     );
   }
   for (const a of TEST_ACCOUNTS) {

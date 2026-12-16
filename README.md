@@ -1,8 +1,8 @@
-# AR Living Albums & Smart Print
+# ShotHut
 
 A white-label platform for photo studios, album labs and printers:
 
-- **Living albums.** Guests scan a printed photo with their phone and the photo's video plays on top of it. No app or login is needed.
+- **AR albums.** Guests scan a printed photo with their phone and the photo's video plays on top of it. No app or login is needed.
 - **Live events.** Photos go from the camera to every guest's phone in seconds, through a 6-digit camera pairing code or camera FTP.
 - **Storage wallet.** Studios prepay for storage (1 credit = 10 GB). There are no per-album fees.
 

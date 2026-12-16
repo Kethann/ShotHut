@@ -1,15 +1,20 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Camera, CheckSquare, Download, FileArchive, Instagram, Loader2, MessageCircle, QrCode, Sparkles, Users, X } from "lucide-react";
+import { ArrowUp, Camera, CheckSquare, Download, Instagram, Loader2, MessageCircle, QrCode, ScanFace, Smartphone, Users, X } from "lucide-react";
 import { Lightbox, type ViewerPhoto } from "@/components/gallery/lightbox";
 import { QrSheet } from "@/components/gallery/qr-sheet";
 import { PeopleRail, personName } from "@/components/photos/people-rail";
 import { SelfieSheet } from "@/components/photos/selfie-sheet";
 import { LegalFooter } from "@/components/legal/legal-links";
+import { MadeWithShotHut } from "@/components/gallery/made-with";
 import { SmartGrid } from "@/components/photos/smart-grid";
 import { usePeople } from "@/components/photos/use-people";
 import { ViewTabs, type PhotoView } from "@/components/photos/view-tabs";
+import { InstallBanner } from "@/components/pwa";
+import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
+import { canShareImages, downloadPhotosDirect, fetchPhotoFiles, SHARE_MAX_FILES, shareFiles } from "@/lib/save-to-phone";
+import { trackGalleryView } from "@/lib/telemetry-client";
 import type { PublicPhoto } from "@/lib/types";
 import { cn, formatDate, normaliseWhatsapp } from "@/lib/utils";
 
@@ -22,6 +27,8 @@ interface GalleryEvent {
   venue_name: string | null;
   total_photos: number;
   allow_download: boolean;
+  /** Studio switched face search on for this event (and the server has the models). */
+  face_search: boolean;
 }
 
 interface Studio {
@@ -32,6 +39,15 @@ interface Studio {
 }
 
 type Live = "connecting" | "live" | "offline";
+
+/** "Save to phone": fetching the photos, then a tap to open the share sheet (browsers need a fresh tap). */
+type SaveState = { phase: "fetching"; done: number; total: number } | { phase: "ready"; files: File[] } | null;
+
+/** The guest's own match, kept for this visit (tab) so new photos of them can be announced. Never the face itself. */
+interface Me {
+  id: string;
+  count: number;
+}
 
 interface QrState {
   title: string;
@@ -45,12 +61,15 @@ export function GalleryView({
   studio,
   initial,
   publicBase,
+  madeWith,
 }: {
   event: GalleryEvent;
   studio: Studio;
   initial: { photos: PublicPhoto[]; next: string | null };
   /** The studio's own domain (or the platform URL) — every QR points here. */
   publicBase: string;
+  /** ShotHut's home for the footer credit; null for white-label studios. */
+  madeWith: string | null;
 }) {
   const toast = useToast();
   const [selecting, setSelecting] = useState(false);
@@ -69,7 +88,16 @@ export function GalleryView({
   const [chosen, setChosen] = useState<string[]>([]);
   const [selfie, setSelfie] = useState(false);
   const [smartOpen, setSmartOpen] = useState<{ list: ViewerPhoto[]; index: number } | null>(null);
-  const { people, progress, setPeople } = usePeople(event.id);
+  const { people, progress, setPeople, refresh: refreshPeople } = usePeople(event.id);
+  const [canSave, setCanSave] = useState(false);
+  const [save, setSave] = useState<SaveState>(null);
+  const saveAbort = useRef<AbortController | null>(null);
+  const [me, setMe] = useState<Me | null>(null);
+  const [meNew, setMeNew] = useState(0);
+  const [gridKey, setGridKey] = useState(0);
+  const meKey = `arl.me.${event.id}`;
+  const peopleRefresh = useRef(refreshPeople);
+  peopleRefresh.current = refreshPeople;
   const choosePerson = (id: string) => {
     setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id].slice(-2)));
     if (view === "all") setView("people");
@@ -80,10 +108,57 @@ export function GalleryView({
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const title = event.couple_names || event.title;
 
+  // Views by device (anonymous: device type and system only), once per visit.
+  useEffect(() => {
+    trackGalleryView(event.id);
+    setCanSave(canShareImages());
+  }, [event.id]);
+
+  // The event QR opens straight on "Find my photos" (?find=me): scan, selfie, see your photos.
+  // Closing the sheet shows the whole gallery. The flag is dropped from the address so a reload doesn't reopen it.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("find") !== "me") return;
+    url.searchParams.delete("find");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    if (event.face_search) setSelfie(true);
+  }, [event.face_search]);
+
+  // ---------- "New photos of you" (the match from an earlier selfie this visit) ----------
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(meKey);
+      if (raw) setMe(JSON.parse(raw) as Me);
+    } catch {
+      /* storage blocked or bad value */
+    }
+  }, [meKey]);
+
+  useEffect(() => {
+    if (!me) return;
+    const p = people.find((x) => x.id === me.id);
+    if (p && p.photo_count > me.count) setMeNew(p.photo_count - me.count);
+  }, [people, me]);
+
+  const rememberMe = useCallback(
+    (id: string, count: number) => {
+      const v = { id, count };
+      setMe(v);
+      setMeNew(0);
+      try {
+        sessionStorage.setItem(meKey, JSON.stringify(v));
+      } catch {
+        /* storage blocked: works for this page only */
+      }
+    },
+    [meKey],
+  );
+
   // ---------- Live updates (Server-Sent Events, auto-reconnect with Last-Event-ID) ----------
   useEffect(() => {
     let es: EventSource | null = null;
     let retry: ReturnType<typeof setTimeout> | undefined;
+    let peopleTimer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
     const connect = () => {
       if (stopped) return;
@@ -100,6 +175,8 @@ export function GalleryView({
         setPhotos((cur) => [...add, ...cur]);
         setTotal((t) => t + add.length);
         setFresh((f) => new Set([...f, ...add.map((p) => p.id)]));
+        clearTimeout(peopleTimer);
+        peopleTimer = setTimeout(() => peopleRefresh.current(), 15_000 + Math.random() * 15_000);
         setNotice((n) => n + add.length);
         clearTimeout(noticeTimer.current);
         noticeTimer.current = setTimeout(() => setNotice(0), 4500);
@@ -125,6 +202,7 @@ export function GalleryView({
     return () => {
       stopped = true;
       clearTimeout(retry);
+      clearTimeout(peopleTimer);
       clearTimeout(noticeTimer.current);
       es?.close();
       document.removeEventListener("visibilitychange", onVisible);
@@ -168,6 +246,7 @@ export function GalleryView({
   const albumUrl = `${publicBase}/gallery/${event.slug}`;
   const photoUrl = (id: string) => `${publicBase}/d/${id}`;
 
+  const selectedSet = new Set(selected);
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length >= 200 ? s : [...s, id]));
 
   /** Saves the selection as a short link (/s/<code>) on the studio's domain. */
@@ -192,7 +271,27 @@ export function GalleryView({
       setSharing(false);
     }
   }
-  const studioWa = studio.whatsapp ? `https://wa.me/${normaliseWhatsapp(studio.whatsapp)}?text=${encodeURIComponent(`Hi ${studio.name}! I saw your photos at ${title} 📸`)}` : null;
+  async function prepareSave() {
+    saveAbort.current?.abort();
+    const ac = new AbortController();
+    saveAbort.current = ac;
+    const ids = [...selected];
+    setSave({ phase: "fetching", done: 0, total: ids.length });
+    try {
+      const files = await fetchPhotoFiles(event.id, ids, (done, total) => !ac.signal.aborted && setSave({ phase: "fetching", done, total }), ac.signal);
+      if (!ac.signal.aborted) setSave({ phase: "ready", files });
+    } catch (e) {
+      if (ac.signal.aborted) return;
+      setSave(null);
+      toast(e instanceof Error && e.message ? e.message : "Couldn't get the photos. Try again.", "error");
+    }
+  }
+  const closeSave = () => {
+    saveAbort.current?.abort();
+    setSave(null);
+  };
+
+  const studioWa = studio.whatsapp ? `https://wa.me/${normaliseWhatsapp(studio.whatsapp)}?text=${encodeURIComponent(`Hi ${studio.name}! I saw your photos at ${title}`)}` : null;
 
   return (
     <div className="mx-auto min-h-dvh max-w-6xl 2xl:max-w-7xl min-[1900px]:max-w-[1600px]">
@@ -236,9 +335,28 @@ export function GalleryView({
               window.scrollTo({ top: 0, behavior: "smooth" });
               setNotice(0);
             }}
-            className="bg-brand-gradient text-on-brand animate-pop pointer-events-auto flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold shadow-2xl"
+            className="text-on-brand animate-pop pointer-events-auto flex items-center gap-2 rounded-full bg-[var(--brand)] px-4 py-2.5 text-sm font-semibold shadow-2xl"
           >
-            <Sparkles className="h-4 w-4" /> {notice === 1 ? "New photo just captured" : `${notice} new photos just captured`}
+            <ArrowUp className="h-4 w-4" /> {notice === 1 ? "1 new photo" : `${notice} new photos`}
+          </button>
+        </div>
+      ) : null}
+
+      {/* New photos of the guest (after a selfie match this visit) */}
+      {meNew > 0 && me ? (
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+20px)] z-40 flex justify-center px-3">
+          <button
+            onClick={() => {
+              const p = people.find((x) => x.id === me.id);
+              rememberMe(me.id, p?.photo_count ?? me.count + meNew);
+              setChosen([me.id]);
+              setView("people");
+              setGridKey((k) => k + 1);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            className="text-on-brand animate-pop pointer-events-auto flex items-center gap-2 rounded-full bg-[var(--brand)] px-5 py-3 text-sm font-semibold shadow-2xl"
+          >
+            View {meNew} new photo{meNew === 1 ? "" : "s"} of you
           </button>
         </div>
       ) : null}
@@ -251,6 +369,14 @@ export function GalleryView({
               {[event.event_date ? formatDate(event.event_date) : null, event.venue_name].filter(Boolean).join(" · ") || "Live photo gallery"}
             </p>
           </div>
+          {photos.length && selecting && view === "all" ? (
+            <button
+              onClick={() => setSelected(selected.length ? [] : photos.slice(0, 200).map((p) => p.id))}
+              className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-4 text-sm font-semibold hover:bg-white/15"
+            >
+              {selected.length ? "Clear" : photos.length > 200 ? "Select 200" : "Select all"}
+            </button>
+          ) : null}
           {photos.length ? (
             <button
               onClick={() => {
@@ -267,20 +393,45 @@ export function GalleryView({
             </button>
           ) : null}
         </div>
-        {selecting ? <p className="mb-3 px-2.5 text-sm text-white/60 sm:px-0">Tap photos to pick them, then download them or get one QR for all of them.</p> : null}
+        {photos.length && !selecting ? (
+          <div className="mb-5 grid grid-cols-2 gap-2 px-2.5 sm:max-w-md sm:px-0">
+            {event.face_search ? (
+              <button onClick={() => setSelfie(true)} className="bg-brand-gradient text-on-brand flex h-12 items-center justify-center gap-2 rounded-2xl text-sm font-semibold">
+                <ScanFace className="h-4 w-4" /> Find my photos
+              </button>
+            ) : null}
+            {event.allow_download ? (
+              <button
+                onClick={() => {
+                  setSelecting(true);
+                  setSelected([]);
+                }}
+                className="glass flex h-12 items-center justify-center gap-2 rounded-2xl text-sm font-semibold"
+              >
+                <Download className="h-4 w-4" /> Download photos
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        {selecting ? (
+          <p className="mb-3 px-2.5 text-sm text-white/60 sm:px-0">
+            Tap photos to pick them, then download them{canSave ? ", save them to your phone" : ""} or get one QR for all of them.
+          </p>
+        ) : null}
 
         {photos.length ? (
           <div className="mb-5 space-y-4 px-2.5 sm:px-0">
-            <ViewTabs value={view} onChange={setView} allLabel="Live" className="max-w-md" />
-            <PeopleRail people={people} selected={chosen} onToggle={choosePerson} onFindMe={() => setSelfie(true)} progress={progress} />
+            <ViewTabs value={view} onChange={setView} allLabel="Latest" className="max-w-md" />
+            <PeopleRail people={people} selected={chosen} onToggle={choosePerson} onFindMe={event.face_search ? () => setSelfie(true) : undefined} progress={progress} />
           </div>
         ) : null}
 
         {view !== "all" && photos.length ? (
           view === "people" && !chosen.length ? (
-            <PeoplePicker people={people} onPick={choosePerson} onFindMe={() => setSelfie(true)} indexing={!!progress && progress.done < progress.total} />
+            <PeoplePicker people={people} onPick={choosePerson} onFindMe={event.face_search ? () => setSelfie(true) : undefined} indexing={!!progress && progress.done < progress.total} />
           ) : (
             <SmartGrid
+              key={gridKey}
               eventId={event.id}
               view={view === "highlights" ? "highlights" : "all"}
               people={chosen}
@@ -297,12 +448,12 @@ export function GalleryView({
               <Camera className="h-7 w-7" />
             </div>
             <p className="text-lg font-bold">The first photos are on their way</p>
-            <p className="max-w-xs text-sm text-white/60">Keep this page open — new pictures appear here automatically as {studio.name} shoots.</p>
+            <p className="max-w-xs text-sm text-white/60">New photos appear here as {studio.name} shoots.</p>
           </div>
         ) : (
           <div className="photo-grid">
             {photos.map((p, i) => {
-              const on = selecting && selected.includes(p.id);
+              const on = selecting && selectedSet.has(p.id);
               return (
                 <button
                   key={p.id}
@@ -346,7 +497,7 @@ export function GalleryView({
 
         {/* Studio CTA */}
         <footer className="glass mx-1.5 mt-4 rounded-3xl p-5 text-center sm:mx-0">
-          <p className="text-xs font-semibold uppercase tracking-wider text-white/50">Captured by</p>
+          <p className="text-xs font-semibold text-white/50">Captured by</p>
           <p className="mt-1 text-xl font-extrabold">{studio.name}</p>
           <p className="mx-auto mt-1 max-w-sm text-sm text-white/60">Planning a celebration? Get photos like these — live on every guest&apos;s phone.</p>
           <div className="mx-auto mt-4 grid max-w-sm gap-2">
@@ -362,6 +513,7 @@ export function GalleryView({
             ) : null}
           </div>
           <LegalFooter className="mt-5" only={["/privacy", "/terms"]} />
+          <MadeWithShotHut href={madeWith} />
         </footer>
       </main>
 
@@ -375,29 +527,32 @@ export function GalleryView({
                 disabled={sharing}
                 onClick={async () => {
                   const s = await createShare();
-                  if (s) setQr({ title: `QR for ${selected.length} photo${selected.length > 1 ? "s" : ""}`, hint: "Scan to open and download just these photos.", url: s.url, filename: `${event.slug}-${s.code}` });
+                  if (s) setQr({ title: `QR for ${selected.length} photo${selected.length > 1 ? "s" : ""}`, hint: "Scan to open these photos.", url: s.url, filename: `${event.slug}-${s.code}` });
                 }}
                 className="glass flex h-11 items-center gap-1.5 rounded-2xl px-4 text-sm font-semibold disabled:opacity-50"
               >
                 {sharing ? <Loader2 className="h-4 w-4 animate-spin" /> : <QrCode className="h-4 w-4" />} QR
               </button>
+              {event.allow_download && canSave && selected.length <= SHARE_MAX_FILES ? (
+                <button
+                  disabled={sharing || !!save}
+                  onClick={() => void prepareSave()}
+                  className="glass flex h-11 items-center gap-1.5 rounded-2xl px-4 text-sm font-semibold disabled:opacity-50"
+                  aria-label="Save to phone gallery"
+                >
+                  <Smartphone className="h-4 w-4" /> Save
+                </button>
+              ) : null}
               {event.allow_download ? (
                 <button
-                  disabled={sharing}
                   onClick={async () => {
-                    if (selected.length === 1) {
-                      window.location.href = `/api/events/${event.id}/photos/${selected[0]}/download`;
-                      return;
-                    }
-                    const s = await createShare();
-                    if (s) {
-                      window.location.href = `/api/shares/${s.code}/zip`;
-                      toast("Preparing your download…", "info");
-                    }
+                    // Each photo downloads as its own image file (no ZIP).
+                    if (selected.length > 1) toast(`Downloading ${selected.length} photos…`, "info");
+                    await downloadPhotosDirect(event.id, selected);
                   }}
                   className="bg-brand-gradient text-on-brand flex h-11 items-center gap-1.5 rounded-2xl px-4 text-sm font-semibold disabled:opacity-50"
                 >
-                  {selected.length > 1 ? <FileArchive className="h-4 w-4" /> : <Download className="h-4 w-4" />} Download
+                  <Download className="h-4 w-4" /> Download
                 </button>
               ) : null}
             </div>
@@ -412,18 +567,55 @@ export function GalleryView({
         hint={qr?.hint ?? ""}
         url={qr?.url ?? null}
         filename={qr?.filename ?? "qr"}
-        shareText={`📸 ${title} — photos by ${studio.name}`}
+        shareText={`${title}: photos by ${studio.name}`}
       />
+
+      <Sheet open={!!save} onClose={closeSave} title="Save to your phone">
+        {save?.phase === "fetching" ? (
+          <div className="space-y-3 py-2 text-center">
+            <p className="text-sm text-white/70">
+              Preparing {Math.min(save.done + 1, save.total)} of {save.total} photo{save.total === 1 ? "" : "s"}…
+            </p>
+            <div className="h-2 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={save.done} aria-valuemin={0} aria-valuemax={save.total}>
+              <div className="bg-brand-gradient h-full rounded-full transition-[width]" style={{ width: `${(save.done / Math.max(1, save.total)) * 100}%` }} />
+            </div>
+          </div>
+        ) : save?.phase === "ready" ? (
+          <div className="space-y-3 py-2 text-center">
+            <p className="text-sm text-white/70">Then choose “Save Image” (iPhone) or “Save to Photos / Gallery”.</p>
+            <button
+              onClick={async () => {
+                try {
+                  const r = await shareFiles(save.files, title);
+                  if (r === "shared") {
+                    closeSave();
+                    setSelecting(false);
+                    setSelected([]);
+                  }
+                } catch {
+                  toast("Your phone couldn't open the share menu. Use Download instead.", "error");
+                }
+              }}
+              className="bg-brand-gradient text-on-brand flex h-14 w-full items-center justify-center gap-2 rounded-2xl font-semibold"
+            >
+              <Smartphone className="h-5 w-5" /> Save {save.files.length} photo{save.files.length === 1 ? "" : "s"}
+            </button>
+          </div>
+        ) : null}
+      </Sheet>
+
+      {!selecting && !meNew ? <InstallBanner studioName={studio.name} /> : null}
 
       <SelfieSheet
         eventId={event.id}
         open={selfie}
         onClose={() => setSelfie(false)}
         onFound={(p) => {
+          rememberMe(p.id, p.photo_count);
           setPeople((cur) => (cur.some((x) => x.id === p.id) ? cur : [p, ...cur]));
           setChosen([p.id]);
           setView("people");
-          toast(`Found you in ${p.photo_count} photo${p.photo_count === 1 ? "" : "s"} 🎉`);
+          toast(`Found you in ${p.photo_count} photo${p.photo_count === 1 ? "" : "s"}`);
         }}
       />
 
@@ -435,7 +627,7 @@ export function GalleryView({
           onClose={() => setSmartOpen(null)}
           eventId={event.id}
           allowDownload={event.allow_download}
-          shareText={`📸 ${title} — photo by ${studio.name}`}
+          shareText={`${title}: photo by ${studio.name}`}
           photoUrl={photoUrl}
         />
       ) : null}
@@ -451,7 +643,7 @@ export function GalleryView({
           onClose={() => setOpen(null)}
           eventId={event.id}
           allowDownload={event.allow_download}
-          shareText={`📸 ${title} — photo by ${studio.name}`}
+          shareText={`${title}: photo by ${studio.name}`}
           photoUrl={photoUrl}
         />
       ) : null}
@@ -459,7 +651,7 @@ export function GalleryView({
   );
 }
 
-function PeoplePicker({ people, onPick, onFindMe, indexing }: { people: import("@/lib/people").Person[]; onPick: (id: string) => void; onFindMe: () => void; indexing: boolean }) {
+function PeoplePicker({ people, onPick, onFindMe, indexing }: { people: import("@/lib/people").Person[]; onPick: (id: string) => void; onFindMe?: () => void; indexing: boolean }) {
   if (!people.length)
     return (
       <div className="glass mx-1.5 flex flex-col items-center gap-3 rounded-3xl px-6 py-14 text-center sm:mx-0">
@@ -467,10 +659,12 @@ function PeoplePicker({ people, onPick, onFindMe, indexing }: { people: import("
           <Users className="h-7 w-7" />
         </div>
         <p className="text-lg font-bold">{indexing ? "Recognising faces…" : "No faces found yet"}</p>
-        <p className="max-w-xs text-sm text-white/60">{indexing ? "People appear here as photos are sorted. It takes a few seconds per photo." : "People appear here as photos with faces arrive."}</p>
-        <button onClick={onFindMe} className="bg-brand-gradient text-on-brand mt-1 h-12 rounded-2xl px-5 font-semibold">
-          Find photos of me
-        </button>
+        <p className="max-w-xs text-sm text-white/60">{indexing ? "People appear here as photos are sorted." : "People appear here as photos with faces arrive."}</p>
+        {onFindMe ? (
+          <button onClick={onFindMe} className="bg-brand-gradient text-on-brand mt-1 h-12 rounded-2xl px-5 font-semibold">
+            Find photos of me
+          </button>
+        ) : null}
       </div>
     );
   return (

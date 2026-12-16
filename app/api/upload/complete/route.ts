@@ -1,10 +1,32 @@
 import { z } from "zod";
 import { HttpError, jsonError, requireCreator } from "@/lib/auth";
+import { AR_VIDEO } from "@/lib/ar-video-rules";
 import { one, pgFloatArray, pgRaised } from "@/lib/db";
-import { storage, tenantProjectPrefix } from "@/lib/storage";
+import { MP4_HEADER_BYTES, mp4InfoFromChunk } from "@/lib/mp4-info";
+import { ASSET_RULES, storage, tenantProjectPrefix } from "@/lib/storage";
 import type { MediaAsset } from "@/lib/types";
 
 export const runtime = "nodejs";
+
+/**
+ * AR videos must fit the album limits (lib/ar-video-rules.ts): H.264, up to 1080p, moderate bitrate.
+ * The album builder compresses to fit; this stops anything that skipped it. Reads only the header.
+ */
+async function checkArVideo(store: Awaited<ReturnType<typeof storage>>, key: string, size: number): Promise<string | null> {
+  const head = await store.getRange(key, 0, Math.min(size, MP4_HEADER_BYTES) - 1);
+  let info = head ? mp4InfoFromChunk(head) : null;
+  if (!info && size > MP4_HEADER_BYTES) {
+    const tail = await store.getRange(key, Math.max(0, size - MP4_HEADER_BYTES), size - 1);
+    info = tail ? mp4InfoFromChunk(tail) : null;
+  }
+  if (!info) return "This doesn't look like an MP4 video. Add it through the album builder, which prepares it for you.";
+  const shortSide = Math.min(info.width, info.height);
+  if (info.codec && !AR_VIDEO.codecs.includes(info.codec)) return "Videos must be H.264 MP4 (HEVC / H.265 doesn't play on many phones). Add it through the album builder to convert it.";
+  if (shortSide > AR_VIDEO.maxShortSide + AR_VIDEO.shortSideTolerance) return `Videos can be up to Full HD (1080p). This one is ${info.width}×${info.height}; add it through the album builder to resize it.`;
+  if (info.durationSec > AR_VIDEO.maxSeconds) return `Videos can be up to ${AR_VIDEO.maxSeconds / 60} minutes long.`;
+  if (info.durationSec > 0 && (size * 8) / info.durationSec > AR_VIDEO.maxBitrate) return "This video's file is too heavy for smooth playback on phones. Add it through the album builder to compress it.";
+  return null;
+}
 
 const Body = z.object({
   projectId: z.string().uuid(),
@@ -25,10 +47,22 @@ export async function POST(req: Request) {
     const prefix = `${tenantProjectPrefix(tenant.id, b.projectId)}${b.assetType}/`;
     if (!b.key.startsWith(prefix) || b.key.includes("..")) throw new HttpError(403, "Upload does not belong to this album.");
 
+    // A lost response must be safe to retry, even if the studio has since filled its quota.
+    const existing = await one<MediaAsset>("select * from public.media_assets where r2_key = $1 and tenant_id = $2 and project_id = $3 and asset_type = $4", [b.key, tenant.id, b.projectId, b.assetType]);
+    if (existing) return Response.json({ asset: existing });
+
     const store = await storage();
     // Exact size comes from storage, never from the client.
     const size = await store.headSize(b.key);
     if (!size) throw new HttpError(409, "Upload not found in storage. Please retry.");
+    if (size > ASSET_RULES[b.assetType].maxBytes) throw new HttpError(413, "File exceeds the size limit for this upload type.");
+    if (b.assetType === "video_mp4") {
+      const problem = await checkArVideo(store, b.key, size);
+      if (problem) {
+        await store.deleteObject(b.key).catch(() => undefined);
+        throw new HttpError(422, problem);
+      }
+    }
 
     try {
       const asset = await one<MediaAsset>(
@@ -38,8 +72,8 @@ export async function POST(req: Request) {
       );
       return Response.json({ asset });
     } catch (e) {
-      // Never keep bytes we are not billing for.
-      await store.deleteObject(b.key).catch(() => undefined);
+      // The database may have committed before the connection failed. Keep the object so a
+      // retry can recover it; deleting here can destroy an already-published album asset.
       if (pgRaised(e, "QUOTA_EXCEEDED")) throw new HttpError(402, "Storage is full. Recharge to continue.");
       if (pgRaised(e, "TENANT_LOCKED")) throw new HttpError(402, "Uploads are locked. Renew your plan to continue.");
       if (pgRaised(e, "PROJECT_NOT_FOUND")) throw new HttpError(404, "Album not found.");

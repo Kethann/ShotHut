@@ -11,7 +11,7 @@ const root = process.env.NEXT_PUBLIC_ROOT_DOMAIN || host;
 
 const config: CapacitorConfig = {
   appId: process.env.ANDROID_PACKAGE || "app.arliving.viewer",
-  appName: "AR Living Albums",
+  appName: "ShotHut",
   webDir: "capacitor-shell",
   server: {
     url: serverUrl,

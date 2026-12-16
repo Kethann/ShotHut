@@ -4,6 +4,7 @@ out
 .env
 .env.local
 .env.production
+.env.ftp
 .env.*.local
 *.tsbuildinfo
 next-env.d.ts

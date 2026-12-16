@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { HttpError, jsonError, requireCreator } from "@/lib/auth";
 import { PAYMENTS_MODE } from "@/lib/config";
-import { createMockOrder, notesFor, pricePurchase } from "@/lib/payments";
+import { createMockOrder, notesFor, priceForCheckout } from "@/lib/payments";
 
 export const runtime = "nodejs";
 
 const Body = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("addon"), gb: z.number().int().positive() }),
-  z.object({ kind: z.literal("renewal"), slabId: z.string().min(1).max(40), keepAddonGb: z.number().int().min(0).max(100000) }),
+  z.object({ kind: z.literal("renewal"), slabId: z.string().min(1).max(40), keepAddonGb: z.number().int().min(0).max(100000), acceptShrink: z.boolean().optional() }),
   z.object({ kind: z.literal("upgrade"), slabId: z.string().min(1).max(40) }),
 ]);
 
@@ -18,7 +18,7 @@ export async function POST(req: Request) {
     if (tenant.status === "suspended") throw new HttpError(403, "Workspace suspended. Please contact support.");
     const parsed = Body.safeParse(await req.json().catch(() => null));
     if (!parsed.success) throw new HttpError(400, "Invalid purchase.");
-    const priced = pricePurchase(parsed.data, tenant);
+    const priced = await priceForCheckout(parsed.data, tenant);
     if ("error" in priced) throw new HttpError(400, priced.error);
     if (priced.amountInr < 1) throw new HttpError(400, "Nothing to pay for this change.");
     const notes = notesFor(tenant.id, userId, priced);

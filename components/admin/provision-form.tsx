@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { Field, Input, Select, Toggle } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
-import { CATEGORY_LABEL, formatInr, PLAN_SLABS } from "@/lib/billing";
+import { applyPlanCatalog, CATEGORY_LABEL, formatInr, CURRENT_PLANS, type PlanOverride } from "@/lib/billing";
 import { THEME_PRESETS } from "@/lib/branding";
 import type { FeatureFlags, PaymentGateway, TenantCategory, ThemePreset } from "@/lib/types";
 import { cn, slugify } from "@/lib/utils";
@@ -25,7 +25,8 @@ const FLAG_LABELS: { key: keyof FeatureFlags; label: string; hint: string }[] = 
   { key: "enable_sub_clients", label: "Sub-clients", hint: "Labs managing albums for many photographers" },
 ];
 
-export function ProvisionForm() {
+export function ProvisionForm({ catalog }: { catalog: PlanOverride[] }) {
+  applyPlanCatalog(catalog);
   const router = useRouter();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -39,8 +40,8 @@ export function ProvisionForm() {
     owner_email: "",
     owner_phone: "",
     password: "",
-    slab_id: PLAN_SLABS[0]!.id,
-    amount_inr: PLAN_SLABS[0]!.priceInr,
+    slab_id: CURRENT_PLANS[0]!.id,
+    amount_inr: CURRENT_PLANS[0]!.priceInr,
     gateway: "upi_manual" as PaymentGateway,
     payment_ref: "",
     custom_domain: "",
@@ -106,7 +107,7 @@ export function ProvisionForm() {
             ))}
           </div>
         </div>
-        <Field label="Custom domain (optional)" hint="Optional">
+        <Field label="Custom domain (optional)">
           <Input value={f.custom_domain} onChange={(e) => set("custom_domain", e.target.value)} placeholder="albums.royalframes.in" />
         </Field>
       </Card>
@@ -159,14 +160,14 @@ export function ProvisionForm() {
       <Card className="space-y-4">
         <SectionTitle title="3 · Plan & payment" />
         <div className="grid gap-2">
-          {PLAN_SLABS.map((s) => (
+          {CURRENT_PLANS.map((s) => (
             <button
               type="button"
               key={s.id}
               onClick={() => setF((x) => ({ ...x, slab_id: s.id, amount_inr: s.priceInr }))}
               className={cn(
                 "flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition",
-                f.slab_id === s.id ? "border-[var(--brand)] bg-white/10" : "border-white/10 bg-white/4 hover:bg-white/8",
+                f.slab_id === s.id ? "border-[var(--brand)] bg-white/10" : "border-edge bg-white/4 hover:bg-white/8",
               )}
             >
               <span>
@@ -194,7 +195,7 @@ export function ProvisionForm() {
             </Select>
           </Field>
         </div>
-        <Field label="Payment reference (optional)" hint="Optional">
+        <Field label="Payment reference (optional)">
           <Input value={f.payment_ref} onChange={(e) => set("payment_ref", e.target.value)} placeholder="UTR 4123…" />
         </Field>
       </Card>
@@ -209,7 +210,7 @@ export function ProvisionForm() {
               onClick={() => setF((x) => ({ ...x, theme_preset: p.id, primary_color: p.primary }))}
               className={cn(
                 "flex items-center gap-3 rounded-2xl border px-3 py-3 text-left text-sm font-semibold transition",
-                f.theme_preset === p.id ? "border-[var(--brand)] bg-white/10" : "border-white/10 bg-white/4 hover:bg-white/8",
+                f.theme_preset === p.id ? "border-[var(--brand)] bg-white/10" : "border-edge bg-white/4 hover:bg-white/8",
               )}
             >
               <span className="flex shrink-0 -space-x-1.5">
@@ -233,9 +234,9 @@ export function ProvisionForm() {
         </div>
       </Card>
 
-      <div className="glass-strong sticky bottom-24 z-30 flex items-center justify-between gap-3 rounded-3xl p-3 md:bottom-4 lg:col-span-2">
+      <div className="sticky bottom-24 z-30 flex items-center justify-between gap-3 rounded-3xl border border-edge bg-[var(--color-ink-800)] p-3 shadow-[0_-10px_30px_-12px_rgb(0_0_0/0.7)] md:bottom-4 lg:col-span-2">
         <p className="hidden pl-2 text-sm text-white/60 sm:block">
-          {PLAN_SLABS.find((s) => s.id === f.slab_id)?.baseGb} GB · {formatInr(Number(f.amount_inr) || 0)} received
+          {CURRENT_PLANS.find((s) => s.id === f.slab_id)?.baseGb} GB · {formatInr(Number(f.amount_inr) || 0)} received
         </p>
         <Button type="submit" size="lg" loading={busy} className="w-full sm:w-auto">
           Create partner

@@ -25,7 +25,7 @@ interface Row {
 
 /** Published album + studio brand for the zero-login viewer (expiry is decided by the viewer page). */
 export async function loadManifest(projectId: string): Promise<ViewerManifest | null> {
-  if (!/^[0-9a-f-]{36}$/i.test(projectId)) return null;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(projectId)) return null;
   const r = await one<Row>(
     `select p.id, p.title, p.project_type, p.updated_at, p.mind_file_url, p.vit_embeddings_url, p.scene_config, p.expires_at,
             t.name t_name, t.logo_url t_logo, t.whatsapp_number t_wa, t.instagram_handle t_ig,
