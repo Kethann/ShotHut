@@ -177,10 +177,10 @@ html.sheet-open body {
     radial-gradient(ellipse 52% 58% at 33% 98%, color-mix(in oklab, var(--brand) 96%, #fff), var(--silk-glow) 22%, color-mix(in srgb, var(--silk-glow) 40%, transparent) 50%, transparent 76%),
     linear-gradient(158deg, var(--silk-deep) 6%, var(--silk-mid) 46%, color-mix(in oklab, var(--brand) 62%, #000));
   background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
-  /* One viewport tall: fixed where the browser allows it, and on phones that scroll it the page simply
-     continues in the deep tone below. */
-  background-size: 160px, 100% 100lvh, 100% 100lvh, 100% 100lvh, 100% 100lvh, 100% 100lvh, 100% 100lvh;
-  background-attachment: fixed;
+  /* The drape covers the whole page and scrolls with it (never shorter than one screen), so long pages
+     keep the silk all the way down instead of ending in a hard edge. */
+  background-size: 160px, 100% max(100%, 100lvh), 100% max(100%, 100lvh), 100% max(100%, 100lvh), 100% max(100%, 100lvh), 100% max(100%, 100lvh), 100% max(100%, 100lvh);
+  background-attachment: scroll;
 }
 /* The default studio banner wears the very same silk as the app, fitted to the banner instead of the screen. */
 .banner-drape {

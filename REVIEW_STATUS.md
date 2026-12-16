@@ -1,6 +1,13 @@
 # Independent review — 2026-12-16
 
-## Simplified user flows - latest review
+## AI Sort visual refinement - latest review
+
+- Replaced the overlapping, translucent print animation with a compact photo overview. Empty galleries show a clear next step; pending analysis has a separate status; populated categories use actual thumbnails, immediate counts and direct review buttons.
+- Category cards use a wrapping responsive grid, zero-count groups are disabled, broken thumbnails have an icon fallback, and a clear result replaces empty issue cards. Photo totals are not inflated by summing overlapping categories.
+- Event-filter requests are cancelled when the selection changes. Loading and retry states prevent showing the previous event's groups under a new filter; polling pauses while the tab is hidden. Rechecking retains the selected event.
+- Verification: full TypeScript and ESLint, rendered-component checks for empty/pending/populated/no-issues states, and an isolated production build passed. Browser inventory was empty, so visual/device and interactive browser testing remain unverified. Other agents' concurrent changes are outside this component review.
+
+## Simplified user flows - previous review
 
 - Event creation now asks for one required field and an explicit guest-access choice. Optional fields/settings are collapsed; expiry and download defaults remain visible. The form resets after success and keeps values after failure.
 - Event activity, download history and existing-code pairing are expandable. Sharing uses a plain Share gallery label. Guest settings explain automatic saving and prevent an incompatible face-search choice while selfie-only access is enabled.

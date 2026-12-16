@@ -65,7 +65,7 @@ export default async function Home() {
             </div>
             {sample && <Link href={`/v/${sample}`} className="mt-5 inline-flex items-center gap-2 py-2 text-sm text-white/70 underline-offset-4 hover:text-white hover:underline">Try a sample album <ArrowRight className="h-3.5 w-3.5" aria-hidden /></Link>}
           </div>
-          <div className="relative px-3 pb-6 sm:px-4">
+          <div className="relative pb-6 sm:px-4">
             <div aria-hidden className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(224,17,43,0.14),transparent_70%)]" />
             <ContactSheet />
           </div>

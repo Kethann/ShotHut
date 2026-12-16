@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, Eye, EyeOff, FlaskConical, LockKeyhole, Mail } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, Eye, EyeOff, FlaskConical, LockKeyhole, Mail } from "lucide-react";
 import { BrandedLoginView } from "@/components/branded-login-view";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
@@ -118,9 +118,10 @@ export function LoginForm({
       </form>
 
       {testAccounts.length ? (
-        <details className="mt-7 border-t border-white/10 pt-5">
-          <summary className="cursor-pointer rounded-md py-1 text-xs font-medium text-white/50 hover:text-white/80">
-            <span className="ml-1 inline-flex items-center gap-2"><FlaskConical className="h-3.5 w-3.5" aria-hidden /> Local test accounts</span>
+        <details className="group mt-7 border-t border-white/10 pt-5">
+          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md py-1 text-xs font-medium text-white/50 hover:text-white/80 [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" aria-hidden />
+            <FlaskConical className="h-3.5 w-3.5" aria-hidden /> Local test accounts
           </summary>
           <div className="mt-4 space-y-2">
             {testAccounts.map((a) => (

@@ -377,7 +377,8 @@ export function EventConsole({
               }
             />
 
-            <div className="mb-3 flex flex-wrap gap-2">
+            {/* Phones: an even two-column grid; wider screens: one row. */}
+            <div className="mb-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
               <Button variant="glass" size="sm" onClick={() => fileInput.current?.click()} disabled={!!upload || !!blockReason || !isLive}>
                 <Upload className="h-4 w-4" /> {upload ? `Uploading ${upload.done}/${upload.total}…` : "Upload photos"}
               </Button>
@@ -416,6 +417,7 @@ export function EventConsole({
                 <Button
                   variant="ghost"
                   size="sm"
+                  className={photos.length ? "" : "col-span-2"}
                   disabled={pending}
                   onClick={() =>
                     start(async () => {
@@ -430,7 +432,7 @@ export function EventConsole({
                 </Button>
               ) : null}
               {selecting && view === "all" ? (
-                <Button variant="ghost" size="sm" onClick={() => setSelected(selected.length === photos.length ? [] : photos.slice(0, 500).map((p) => p.id))}>
+                <Button variant="ghost" size="sm" className="col-span-2 sm:col-span-1" onClick={() => setSelected(selected.length === photos.length ? [] : photos.slice(0, 500).map((p) => p.id))}>
                   {selected.length === photos.length ? "Clear" : "Select all"}
                 </Button>
               ) : null}
