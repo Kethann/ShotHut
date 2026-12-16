@@ -1,8 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { Camera, Copy, Eye, EyeOff, KeyRound, Link2, Server, Unplug } from "lucide-react";
-import { disconnectCamera, pairCamera, resetFtpPassword, revealFtpPassword } from "@/app/studio/events/actions";
+import { Camera, Link2, Unplug } from "lucide-react";
+import { disconnectCamera, pairCamera } from "@/app/studio/events/actions";
 import { Button } from "@/components/ui/button";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -39,12 +39,16 @@ export function PairBox({ eventId, disabled }: { eventId: string; disabled: bool
   function submit(e: React.FormEvent) {
     e.preventDefault();
     start(async () => {
-      const r = await pairCamera(eventId, code, label);
-      if (!r.ok) return toast(r.error, "error");
-      toast("Camera connected. Photos will appear here as they're shot.");
-      setCode("");
-      setLabel("");
-      router.refresh();
+      try {
+        const r = await pairCamera(eventId, code, label);
+        if (!r.ok) return toast(r.error, "error");
+        toast("Camera connected. Photos will appear here as they're shot.");
+        setCode("");
+        setLabel("");
+        router.refresh();
+      } catch {
+        toast("Couldn't pair the camera. Check your connection and try again.", "error");
+      }
     });
   }
 
@@ -106,14 +110,19 @@ export function CameraList({ eventId, devices }: { eventId: string; devices: Dev
                 variant="ghost"
                 size="sm"
                 loading={pending && busyId === d.id}
+                disabled={pending}
                 onClick={() => {
                   if (!confirm(`Disconnect ${d.camera_label || "this camera"}? It will stop sending photos.`)) return;
                   setBusyId(d.id);
                   start(async () => {
-                    const r = await disconnectCamera(eventId, d.id);
-                    if (!r.ok) toast(r.error, "error");
-                    else toast("Camera disconnected.");
-                    router.refresh();
+                    try {
+                      const r = await disconnectCamera(eventId, d.id);
+                      if (!r.ok) toast(r.error, "error");
+                      else toast("Camera disconnected.");
+                      router.refresh();
+                    } catch {
+                      toast("Couldn't disconnect. Check your connection and try again.", "error");
+                    }
                   });
                 }}
               >
@@ -123,110 +132,6 @@ export function CameraList({ eventId, devices }: { eventId: string; devices: Dev
           );
         })}
       </ul>
-    </Card>
-  );
-}
-
-export function FtpCard({ eventId, host, port, username, isOwner }: { eventId: string; host: string | null; port: number; username: string; isOwner: boolean }) {
-  const toast = useToast();
-  const [password, setPassword] = useState<string | null>(null);
-  const [show, setShow] = useState(false);
-  const [pending, start] = useTransition();
-  const server = host ?? (typeof window !== "undefined" ? window.location.hostname : "localhost");
-
-  async function getPassword(): Promise<string | null> {
-    if (password) return password;
-    const r = await revealFtpPassword(eventId);
-    if (!r.ok) {
-      toast(r.error, "error");
-      return null;
-    }
-    setPassword(r.data.password);
-    return r.data.password;
-  }
-
-  async function copy(text: string, what: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast(`${what} copied`);
-    } catch {
-      toast("Couldn't copy. Select the text and copy it manually.", "error");
-    }
-  }
-
-  const rows: [string, string][] = [
-    ["Server", server],
-    ["Port", String(port)],
-    ["Username", username],
-  ];
-
-  return (
-    <Card>
-      <SectionTitle title="Camera FTP" hint="Passive mode · folder /" />
-      <dl className="space-y-1.5 text-sm">
-        {rows.map(([k, v]) => (
-          <div key={k} className="flex items-center justify-between gap-3 rounded-xl bg-white/5 px-3 py-2">
-            <dt className="text-white/55">{k}</dt>
-            <dd className="flex min-w-0 items-center gap-1 font-mono">
-              <span className="truncate">{v}</span>
-              <button onClick={() => void copy(v, k)} className="hit relative grid h-8 w-8 shrink-0 place-items-center rounded-full transition active:scale-90 hover:bg-white/10" aria-label={`Copy ${k}`}>
-                <Copy className="h-3.5 w-3.5" />
-              </button>
-            </dd>
-          </div>
-        ))}
-        <div className="flex items-center justify-between gap-3 rounded-xl bg-white/5 px-3 py-2">
-          <dt className="text-white/55">Password</dt>
-          <dd className="flex items-center gap-1 font-mono">
-            <span>{show && password ? password : "••••••••••"}</span>
-            <button
-              onClick={() =>
-                start(async () => {
-                  if (show) return setShow(false);
-                  if (await getPassword()) setShow(true);
-                })
-              }
-              className="hit relative grid h-8 w-8 place-items-center rounded-full transition active:scale-90 hover:bg-white/10"
-              aria-label={show ? "Hide password" : "Show password"}
-            >
-              {show ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            </button>
-          </dd>
-        </div>
-      </dl>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <Button
-          variant="glass"
-          size="sm"
-          loading={pending}
-          onClick={() =>
-            start(async () => {
-              const pw = await getPassword();
-              if (pw) await copy(`Server: ${server}\nPort: ${port}\nUser: ${username}\nPassword: ${pw}\nMode: Passive\nFolder: /`, "FTP settings");
-            })
-          }
-        >
-          <Server className="h-4 w-4" /> Copy config
-        </Button>
-        {isOwner ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              if (!confirm("Make a new FTP password? Cameras using the old one must be updated.")) return;
-              start(async () => {
-                const r = await resetFtpPassword(eventId);
-                if (!r.ok) return toast(r.error, "error");
-                setPassword(r.data.password);
-                setShow(true);
-                toast("New FTP password created.");
-              });
-            }}
-          >
-            <KeyRound className="h-4 w-4" /> New password
-          </Button>
-        ) : null}
-      </div>
     </Card>
   );
 }

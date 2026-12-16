@@ -22,6 +22,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ eventId: strin
     const byStudio = !!session && session.profile.tenant_id === studio.tenant_id;
     if (!byStudio && !studio.is_public) throw new HttpError(404, "Event not found.");
 
+    if (!byStudio && studio.guest_selfie_only) throw new HttpError(403, "Photo sharing is disabled for this private gallery.");
     const ids = [...new Set(Body.parse(await req.json()).photo_ids)];
     const valid = await q<{ id: string }>("select id from public.event_photos where event_id = $1 and id = any($2::uuid[])", [eventId, `{${ids.join(",")}}`]);
     if (!valid.length) throw new HttpError(400, "Those photos are no longer available.");

@@ -9,7 +9,12 @@ const code = ts.transpileModule(readFileSync(new URL("../lib/save-to-phone.ts", 
 }).outputText;
 function load(globals) {
   const exports = {};
-  vm.runInNewContext(code, { exports, AbortController, File, setTimeout, ...globals });
+  const require = (name) => {
+    if (name === "@/lib/native/platform") return { isMobileApp: () => false };
+    if (name === "@/lib/native/files") return { shareFilesNative: () => { throw new Error("Browser test invoked native sharing"); } };
+    throw new Error(`Unexpected dependency ${name}`);
+  };
+  vm.runInNewContext(code, { exports, require, AbortController, File, setTimeout, ...globals });
   return exports;
 }
 

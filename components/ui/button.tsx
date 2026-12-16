@@ -7,7 +7,7 @@ type Variant = "primary" | "glass" | "ghost" | "danger" | "white";
 type Size = "lg" | "md" | "sm" | "icon" | "icon-lg";
 
 const base =
-  "relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap font-semibold transition-[transform,opacity,background-color,box-shadow] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50";
+  "relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap font-semibold transition-[transform,opacity,background-color,box-shadow] duration-150 active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] disabled:pointer-events-none disabled:opacity-50";
 
 const variants: Record<Variant, string> = {
   primary: "bg-brand-gradient text-on-brand shadow-[inset_0_1px_0_rgb(255_255_255/0.16)] hover:brightness-[1.08]",

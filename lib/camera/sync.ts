@@ -4,7 +4,7 @@ import { HttpError } from "@/lib/auth";
 import { cameraLimit } from "@/lib/billing";
 import { syncPlanCatalog } from "@/lib/plans";
 import { cameraById, modeOf, type CameraBrand, type SyncMode } from "@/lib/camera/catalog";
-import { one, pgRaised, q } from "@/lib/db";
+import { one, pgRaised, q, tx } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { open, seal } from "@/lib/secret-box";
 
@@ -88,15 +88,14 @@ function toSync(r: Row): CameraSync {
   };
 }
 
-/** Cameras live on an event (expired syncs are closed first), oldest first. */
+/** Paired cameras using this event's plan allowance. */
 export async function listCameraSyncs(eventId: string, tenantId: string): Promise<CameraSync[]> {
-  await q("select public.expire_camera_syncs($1)", [eventId]);
   const rows = await q<Row>(
     `select d.id, d.camera_label, d.camera_brand, d.camera_model, d.connection_type, d.sync_code, d.ftp_username,
             d.ftp_password_encrypted, d.last_seen_at, d.last_upload_at, d.sync_expires_at, d.created_at,
             (select count(*) from public.event_photos ph where ph.device_id = d.id)::int as photos
        from public.paired_devices d
-      where d.event_id = $1 and d.tenant_id = $2 and d.status = 'paired'
+      where d.event_id = $1 and d.tenant_id = $2 and d.status = 'paired' and (d.sync_expires_at is null or d.sync_expires_at > now())
       order by d.created_at`,
     [eventId, tenantId],
   );
@@ -126,7 +125,7 @@ export async function createCameraSync(opts: {
   if (!camera) throw new HttpError(400, "Choose a camera from the list.");
   const mode: SyncMode = opts.phoneBridge ? "phone_bridge" : modeOf(camera);
   await syncPlanCatalog();
-  const max = cameraLimit(opts.planSlabId);
+  let max = cameraLimit(opts.planSlabId);
   const label = (opts.label?.trim() || camera.model).slice(0, 60);
   const password = newPassword();
   const [hash, sealed] = [await hashPassword(password), seal(password)];
@@ -135,7 +134,14 @@ export async function createCameraSync(opts: {
   for (let attempt = 0; attempt < 8; attempt++) {
     const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
     try {
-      const row = await one<{ id: string }>(
+      const row = await tx(async (query) => {
+        // Read the current plan under the same lock as billing changes, after hashing the password.
+        const [tenant] = await query<{ plan_slab_id: string | null }>("select plan_slab_id from public.tenants where id = $1 for update", [opts.tenantId]);
+        if (!tenant) throw new HttpError(404, "Studio not found.");
+        const [plan] = await query<{ cameras: number; mode: string }>("select cameras, mode from public.plan_settings where slab_id = $1", [tenant.plan_slab_id]);
+        if (!plan || plan.mode === "ar_only") throw new HttpError(403, "Your plan does not include live events.");
+        max = plan.cameras;
+        const [created] = await query<{ id: string }>(
         "select (public.create_camera_sync($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)).id as id",
         [
           opts.tenantId,
@@ -152,6 +158,8 @@ export async function createCameraSync(opts: {
           sealed,
         ],
       );
+        return created;
+      });
       const created = (await listCameraSyncs(opts.eventId, opts.tenantId)).find((c) => c.id === row!.id);
       if (!created) throw new Error("camera sync vanished after insert");
       return created;
@@ -159,10 +167,12 @@ export async function createCameraSync(opts: {
       if (pgRaised(e, "CAMERA_LIMIT")) {
         throw new HttpError(
           409,
-          `Your plan connects up to ${max} camera${max === 1 ? "" : "s"} at a time on one event. Disconnect one, or upgrade your plan for more.`,
+          `Your plan allows ${max} paired camera${max === 1 ? "" : "s"} per event. Disconnect a camera from this event, or upgrade your plan for more.`,
         );
       }
       if (pgRaised(e, "EVENT_NOT_FOUND")) throw new HttpError(404, "Event not found.");
+      if (pgRaised(e, "EVENT_CLOSED")) throw new HttpError(409, "Resume or extend this event before connecting a camera.");
+      if (pgRaised(e, "STUDIO_BLOCKED")) throw new HttpError(403, "Your studio cannot accept uploads. Check your plan and storage before connecting a camera.");
       if (pgRaised(e, "duplicate key") || pgRaised(e, "unique")) continue; // code or username taken: try another
       throw e;
     }

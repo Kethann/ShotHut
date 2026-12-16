@@ -17,12 +17,12 @@ const LIFETIME_MS = 240_000; // close before the platform limit; EventSource rec
 export async function GET(req: Request, ctx: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await ctx.params;
   if (!isUuid(eventId)) return new Response("Not found", { status: 404 });
-  const access = () => one<{ allow_full_res_download: boolean; is_public: boolean }>(
-    "select allow_full_res_download, public.live_event_is_public(id) as is_public from public.live_events where id = $1",
+  const access = () => one<{ allow_full_res_download: boolean; is_public: boolean; guest_selfie_only: boolean }>(
+    "select allow_full_res_download, guest_selfie_only, public.live_event_is_public(id) as is_public from public.live_events where id = $1",
     [eventId],
   );
   const ev = await access();
-  if (!ev?.is_public) return new Response("Not found", { status: 404 });
+  if (!ev?.is_public || ev.guest_selfie_only) return new Response("Not found", { status: 404 });
 
   const url = new URL(req.url);
   const sinceId = req.headers.get("last-event-id") || url.searchParams.get("since");
@@ -82,7 +82,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
           do {
             again = false;
             const current = await access();
-            if (!current?.is_public) {
+            if (!current?.is_public || current.guest_selfie_only) {
               close();
               return;
             }

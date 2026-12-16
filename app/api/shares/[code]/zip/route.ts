@@ -16,12 +16,13 @@ export async function GET(req: Request, ctx: { params: Promise<{ code: string }>
   if (!share) return new Response("Not found", { status: 404 });
   const studio = await eventStudioById(share.event_id);
   if (!studio?.is_public) return new Response("This gallery is not available.", { status: 404 });
+  if (studio.guest_selfie_only) return new Response("Open the gallery and match your selfie to download your photos.", { status: 403 });
   if (!studio.allow_full_res_download) return new Response("Downloads are turned off for this gallery.", { status: 403 });
 
   const photos = await photosByIds(share.event_id, share.photo_ids);
   if (!photos.length) return new Response("Not found", { status: 404 });
   await q("select public.record_photo_download($1, $2::uuid[], 'zip', $3)", [share.event_id, `{${photos.map((p) => p.id).join(",")}}`, code]).catch(() => undefined);
-  const stream = zipStream(photos.map((p) => ({ name: downloadName(p, studio, studio.watermark_downloads), load: () => downloadBytes(p, studio) })));
+  const stream = zipStream(photos.map((p) => ({ name: downloadName(p, studio, studio.watermark_downloads), load: () => downloadBytes(p, studio), date: new Date(p.captured_at) })));
   const zipName = `${(studio.couple_names || studio.event_title).replace(/[^\w\- ]+/g, "").trim().slice(0, 60) || "photos"} - ${studio.studio_name.replace(/[^\w\- ]+/g, "").trim()}.zip`;
   return new Response(stream, {
     headers: {

@@ -32,7 +32,7 @@ const ADDON_TIERS = [
 
 function planFeatures(s: PlanSlab): string[] {
   const f = [FEATURE_MODE_LABEL[s.mode]];
-  if (s.mode !== "ar_only") f.push(`${s.cameras} live camera${s.cameras === 1 ? "" : "s"} per event`);
+  if (s.mode !== "ar_only") f.push(`${s.cameras} paired camera${s.cameras === 1 ? "" : "s"} per event`);
   if (s.mode !== "live_only") f.push(s.arAlbumsPerYear === null ? "Unlimited AR albums" : `${s.arAlbumsPerYear} AR albums a year`);
   if (s.customDomain) f.push("Your own domain");
   if (s.whiteLabelPwa) f.push("White-label app");

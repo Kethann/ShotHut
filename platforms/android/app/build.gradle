@@ -1,0 +1,80 @@
+apply plugin: 'com.android.application'
+
+// ShotHut release settings. Nothing secret lives in this file: signing comes from keystore.properties
+// (git-ignored, next to this file's parent) or from environment variables in CI. See platforms/android/RELEASE.md.
+def env = System.getenv()
+def keystoreProps = new Properties()
+def keystoreFile = rootProject.file('keystore.properties')
+if (keystoreFile.exists()) keystoreFile.withInputStream { keystoreProps.load(it) }
+def signingValue = { String key, String envKey -> keystoreProps.getProperty(key) ?: env[envKey] }
+def releaseStore = signingValue('storeFile', 'SHOTHUT_ANDROID_KEYSTORE')
+// The live site's host for App Links (QR / share links open in the app). Set SHOTHUT_APP_URL.
+def appUrl = env['SHOTHUT_APP_URL'] ?: env['CAP_SERVER_URL'] ?: 'https://shothut.invalid'
+def appHost = new URI(appUrl).host
+
+android {
+    namespace "com.shothut.app"
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.shothut.app"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        // Play needs a higher versionCode for every upload: CI passes the run number.
+        versionCode((env['SHOTHUT_VERSION_CODE'] ?: '1') as int)
+        versionName env['SHOTHUT_VERSION_NAME'] ?: '1.0.0'
+        manifestPlaceholders = [appHost: appHost]
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            if (releaseStore) {
+                storeFile rootProject.file(releaseStore)
+                storePassword signingValue('storePassword', 'SHOTHUT_ANDROID_KEYSTORE_PASSWORD')
+                keyAlias signingValue('keyAlias', 'SHOTHUT_ANDROID_KEY_ALIAS')
+                keyPassword signingValue('keyPassword', 'SHOTHUT_ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            // Unsigned when no upload key is configured (fine for testing; Play needs it signed).
+            if (releaseStore) signingConfig signingConfigs.release
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

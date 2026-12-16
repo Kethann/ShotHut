@@ -16,7 +16,7 @@ function load(file, mocks) {
 
 let writes = 0;
 const payments = load("../lib/payments.ts", {
-  "server-only": {}, "@/lib/billing": {}, "@/lib/plans": {},
+  "server-only": {}, "@/lib/billing": {}, "@/lib/plans": {}, "@/lib/plan-versions": {},
   "@/lib/session-token": { localSecret: () => "test-only-secret" },
   "@/lib/db": { one: async () => { writes++; return { r: { duplicate: false } }; } },
 });

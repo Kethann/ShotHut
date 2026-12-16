@@ -1,3 +1,4 @@
+import { guestMatch, requirePrivateGallerySetup } from "@/lib/guest-access";
 import { cached } from "@/lib/micro-cache";
 import { HttpError, jsonError, requireCreator } from "@/lib/auth";
 import { extendCameraSync } from "@/lib/camera/sync";
@@ -22,9 +23,10 @@ async function loadEvent(id: string) {
 /**
  * Ingest a photo. Accepted callers:
  *  - paired camera app: Authorization: Bearer <device token> (token bound to this event)
- *  - FTP bridge worker: x-bridge-secret (+ x-device-id when the camera signed in with its own sync login)
+ *  - FTP bridge worker: x-bridge-secret and a paired x-device-id
  *  - signed-in studio member (manual upload from the event page)
- * Body: multipart/form-data with `file`, or the raw image bytes (filename in `x-filename`).
+ * Body: multipart/form-data with `file` (and `ai=0` to skip AI sorting), or the raw image bytes
+ * (filename in `x-filename`, `x-ai-sort: 0` to skip).
  */
 export async function POST(req: Request, ctx: Ctx) {
   try {
@@ -41,6 +43,7 @@ export async function POST(req: Request, ctx: Ctx) {
     } else if (isBridge(req)) {
       // A camera with its own sync login: credit the photo to it (only if it's still live on this event).
       const claimed = req.headers.get("x-device-id");
+      if (!isUuid(claimed)) throw new HttpError(401, "Pair the camera before uploading over FTP.");
       if (isUuid(claimed)) {
         const d = await one<{ id: string }>(
           `update public.paired_devices set last_seen_at = now()
@@ -60,9 +63,13 @@ export async function POST(req: Request, ctx: Ctx) {
 
     let buffer: Buffer;
     let filename: string | null = null;
+    // Manual uploads: the studio's answer to "Sort with AI?" ("0" = upload as they are). Cameras always sort.
+    let aiSort = req.headers.get("x-ai-sort") !== "0";
     const ct = req.headers.get("content-type") ?? "";
     if (ct.startsWith("multipart/form-data")) {
-      const file = (await req.formData()).get("file");
+      const form = await req.formData();
+      const file = form.get("file");
+      if (form.get("ai") === "0") aiSort = false;
       if (!(file instanceof File)) throw new HttpError(400, "Attach the photo as `file`.");
       buffer = Buffer.from(await file.arrayBuffer());
       filename = file.name || null;
@@ -76,7 +83,7 @@ export async function POST(req: Request, ctx: Ctx) {
       }
     }
 
-    const result = await ingestPhoto({ event, deviceId, buffer, filename, watermarkText: event.tenant_name });
+    const result = await ingestPhoto({ event, deviceId, buffer, filename, watermarkText: event.tenant_name, aiSort: deviceId ? true : aiSort });
     if (deviceId) await extendCameraSync(deviceId).catch(() => undefined);
     return Response.json(result, { status: result.duplicate ? 200 : 201 });
   } catch (e) {
@@ -112,6 +119,12 @@ export async function GET(req: Request, ctx: Ctx) {
 
     if (!event.is_public) throw new HttpError(410, "This gallery is not available.");
     const cursor = url.searchParams.get("cursor");
+    if (event.guest_selfie_only) {
+      requirePrivateGallerySetup();
+      const personId = await guestMatch(event.id);
+      if (!personId) throw new HttpError(403, "Upload a matching selfie to see your photos.");
+      return Response.json(await eventPhotosPage(event.id, event.allow_full_res_download, cursor, PAGE_SIZE, personId), { headers: { "Cache-Control": "private, no-store" } });
+    }
     const page = await cached(`ev:${event.id}:page:${event.allow_full_res_download ? 1 : 0}:${cursor ?? ""}`, 3000, () =>
       eventPhotosPage(event.id, event.allow_full_res_download, cursor, PAGE_SIZE),
     );

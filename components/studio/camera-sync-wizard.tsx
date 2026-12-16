@@ -44,7 +44,7 @@ interface SyncInfo {
 }
 
 type Filter = CameraBrand | "All" | "bridge";
-type Step = "choose" | "code" | "guide";
+type Step = "choose" | "code";
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "All", label: "All" },
@@ -65,11 +65,11 @@ function Rich({ text }: { text: string }) {
 function ModePill({ mode, className }: { mode: "direct_ftp" | "phone_bridge"; className?: string }) {
   return mode === "direct_ftp" ? (
     <span className={cn("inline-flex h-6 items-center gap-1.5 rounded-md bg-white/[0.06] px-2 text-[11px] font-semibold text-white/85 ring-1 ring-inset ring-edge", className)}>
-      <Wifi className="h-3 w-3 text-[var(--gold)]" /> Instant Wi-Fi FTP
+      <Wifi className="h-3 w-3 text-[var(--gold)]" /> Direct Wi-Fi
     </span>
   ) : (
     <span className={cn("inline-flex h-6 items-center gap-1.5 rounded-md bg-white/[0.06] px-2 text-[11px] font-semibold text-white/85 ring-1 ring-inset ring-edge", className)}>
-      <Smartphone className="h-3 w-3 text-[var(--gold)]" /> USB-C / SD card bridge
+      <Smartphone className="h-3 w-3 text-[var(--gold)]" /> Via phone / laptop
     </span>
   );
 }
@@ -110,7 +110,7 @@ function StatusLine({ cam }: { cam: CameraSyncView }) {
 }
 
 /**
- * Connect Camera (Live Sync): choose the camera → get its sync code and login → follow 4 simple steps.
+ * Choose the camera, then connect and test on one setup screen.
  * Cameras with built-in FTP upload by themselves; any other camera goes through a phone or laptop.
  */
 export function CameraSyncWizard({
@@ -146,7 +146,7 @@ export function CameraSyncWizard({
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`/api/events/${eventId}/camera-sync`, { cache: "no-store" });
+      const res = await fetch(`/api/events/${eventId}/camera-sync`, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
       const body = (await res.json()) as SyncInfo & { error?: string };
       if (!res.ok) throw new Error(body.error ?? "Couldn't load cameras.");
       setInfo(body);
@@ -217,13 +217,13 @@ export function CameraSyncWizard({
     }
   }
 
-  async function connect(camera: CameraModel, phoneBridge = false) {
+  async function connect(camera: CameraModel, phoneBridge = false, cameraLabel = label) {
     setCreating(true);
     try {
       const res = await fetch(`/api/events/${eventId}/camera-sync`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ camera_id: camera.id, label: label.trim() || undefined, phone_bridge: phoneBridge || undefined }),
+        body: JSON.stringify({ camera_id: camera.id, label: cameraLabel.trim() || undefined, phone_bridge: phoneBridge || undefined }),
       });
       const body = (await res.json()) as { camera?: CameraSyncView; error?: string };
       if (!res.ok || !body.camera) return toast(body.error ?? "Couldn't connect the camera. Try again.", "error");
@@ -253,6 +253,8 @@ export function CameraSyncWizard({
         setStep("choose");
       }
       await load();
+    } catch {
+      toast("Couldn't disconnect. Check your connection and try again.", "error");
     } finally {
       setBusyId(null);
     }
@@ -263,44 +265,50 @@ export function CameraSyncWizard({
     const model = CAMERAS_BY_MODEL.get(cam.model ?? "") ?? cameraById("other-any")!;
     setBusyId(cam.id);
     try {
-      await fetch(`/api/events/${eventId}/camera-sync?id=${cam.id}`, { method: "DELETE" });
+      const res = await fetch(`/api/events/${eventId}/camera-sync?id=${cam.id}`, { method: "DELETE" });
+      if (!res.ok && res.status !== 404) {
+        const body = await res.json().catch(() => ({})) as { error?: string };
+        return toast(body.error ?? "Couldn't disconnect the FTP camera. Try again.", "error");
+      }
       setLabel(cam.label);
-      await connect(model, true);
+      await connect(model, true, cam.label);
+    } catch {
+      toast("Couldn't switch camera connection. Please try again.", "error");
     } finally {
       setBusyId(null);
     }
   }
 
-  const title = step === "choose" ? "Connect a camera" : step === "code" ? "Your sync code" : "Set up in 4 steps";
+  const title = step === "choose" ? "Choose your camera" : "Connect and test";
 
   return (
-    <Sheet open={open} onClose={onClose} title={title} className="sm:max-w-2xl">
+    <Sheet open={open} onClose={() => { if (!creating && !busyId) onClose(); }} title={title} className="sm:max-w-2xl">
       {/* Progress */}
-      <ol className="mb-4 grid grid-cols-3 gap-2 text-xs font-semibold">
-        {(["choose", "code", "guide"] as Step[]).map((s, i) => (
-          <li key={s} className={cn("rounded-full px-2 py-1 text-center", step === s ? "bg-brand-gradient text-on-brand" : "bg-white/[0.06] text-white/50")}>
-            {i + 1}. {s === "choose" ? "Camera" : s === "code" ? "Sync code" : "Steps"}
+      <ol className="mb-4 grid grid-cols-2 gap-2 text-xs font-semibold">
+        {(["choose", "code"] as Step[]).map((s, i) => (
+          <li key={s} aria-current={step === s ? "step" : undefined} className={cn("rounded-full px-2 py-1 text-center", step === s ? "bg-brand-gradient text-on-brand" : "bg-white/[0.06] text-white/50")}>
+            {i + 1}. {s === "choose" ? "Choose camera" : "Connect and test"}
           </li>
         ))}
       </ol>
 
-      {loadError ? <p className="mb-3 rounded-2xl bg-rose-500/15 px-4 py-3 text-sm text-rose-100">{loadError}</p> : null}
+      {loadError ? <div role="alert" className="mb-3 rounded-2xl bg-rose-500/15 px-4 py-3 text-sm text-rose-100"><p>{loadError}</p><Button variant="glass" size="sm" className="mt-2" onClick={() => void load()}>Try again</Button></div> : null}
 
       {step === "choose" ? (
         <div className="space-y-4">
           {/* Live cameras + limit */}
           <div className="rounded-2xl bg-white/[0.04] p-3 ring-1 ring-inset ring-white/10">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-semibold">
                 {info ? (
                   <>
-                    <span className="tabular-nums">{live} / {limit}</span> cameras live on this event
+                    <span className="tabular-nums">{live} / {limit}</span> cameras paired to this event
                   </>
                 ) : (
                   <span className="text-white/50">Loading…</span>
                 )}
               </p>
-              {info ? <span className="text-xs text-white/45">Your plan: up to {limit} at once</span> : null}
+              {info ? <span className="text-xs text-white/45">Plan allowance per event</span> : null}
             </div>
             {info?.cameras.length ? (
               <ul className="mt-3 space-y-2">
@@ -328,11 +336,11 @@ export function CameraSyncWizard({
                           setStep("code");
                         }}
                       >
-                        Open
+                        Setup
                       </Button>
                     ) : null}
-                    <Button variant="ghost" size="sm" loading={busyId === c.id} onClick={() => void disconnect(c)} aria-label={`Disconnect ${c.label}`}>
-                      <Unplug className="h-4 w-4" />
+                    <Button variant="ghost" size="sm" loading={busyId === c.id} disabled={!!busyId || creating} onClick={() => void disconnect(c)} aria-label={`Disconnect ${c.label}`}>
+                      <Unplug className="h-4 w-4" /> <span className="hidden sm:inline">Disconnect</span>
                     </Button>
                   </li>
                 ))}
@@ -340,7 +348,7 @@ export function CameraSyncWizard({
             ) : null}
             {full ? (
               <p className="mt-3 rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-100">
-                All {limit} camera slots are in use. Disconnect a camera to add another, or upgrade your plan for more cameras at once.
+                All {limit} camera slots are in use for this event. Disconnect one camera above, then add its replacement.
               </p>
             ) : null}
           </div>
@@ -459,7 +467,7 @@ export function CameraSyncWizard({
                 aria-label="Camera name"
               />
               <Button className="w-full" loading={creating} disabled={!!blockReason || full || !info} onClick={() => void connect(picked)}>
-                Create sync code <ChevronRight className="h-4 w-4" />
+                Continue <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
           ) : null}
@@ -483,18 +491,7 @@ export function CameraSyncWizard({
             <StatusLine cam={active} />
           </div>
 
-          {step === "code" ? (
-            <>
-              <div className="rounded-3xl bg-white/[0.05] p-4 text-center ring-1 ring-inset ring-white/10">
-                <p className="text-xs font-semibold text-white/50">Sync code</p>
-                <p className="mt-1 font-mono text-5xl font-bold tabular-nums tracking-[0.12em]">
-                  {values.code.slice(0, 3)}-{values.code.slice(3)}
-                </p>
-                <Button variant="glass" size="sm" className="mt-3" onClick={() => void copy(values.code, "Sync code")}>
-                  <Copy className="h-4 w-4" /> Copy code
-                </Button>
-              </div>
-
+          <p className="text-sm text-white/65">{active.connection === "direct_ftp" ? "Enter these settings in your camera, then take a test photo." : "Open the uploader on the device with your photos, then send one test photo."}</p>
               {active.connection === "direct_ftp" ? (
                 <CredentialRows
                   rows={[
@@ -516,6 +513,7 @@ export function CameraSyncWizard({
                   </div>
                   <div className="space-y-2">
                     <p className="text-sm text-white/70">Scan with the phone that will send the photos.</p>
+                    <details><summary className="cursor-pointer text-xs text-white/60">Enter a code manually instead</summary><div className="mt-2">
                     <CredentialRows
                       rows={[
                         ["Sync code", `${values.code.slice(0, 3)}-${values.code.slice(3)}`],
@@ -523,21 +521,18 @@ export function CameraSyncWizard({
                       ]}
                       onCopy={copy}
                     />
-                    {bridgeLink ? (
+                    </div></details>
+                    {bridgeLink ? <>
+                      <a href={bridgeLink} target="_blank" rel="noopener" className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white/10 px-4 text-sm font-semibold">Open uploader on this device <ExternalLink className="h-4 w-4" /></a>
                       <Button variant="glass" size="sm" onClick={() => void copy(bridgeLink, "Sync link")}>
-                        <Copy className="h-4 w-4" /> Copy sync link
+                        <Copy className="h-4 w-4" /> Copy link for another device
                       </Button>
-                    ) : null}
+                    </> : null}
                   </div>
                 </div>
               )}
 
-              <Button className="w-full" onClick={() => setStep("guide")}>
-                Show the 4 setup steps <ChevronRight className="h-4 w-4" />
-              </Button>
-            </>
-          ) : (
-            <>
+              <h3 className="text-sm font-semibold">Setup instructions</h3>
               {activeModel?.note ? <p className="rounded-2xl bg-amber-400/10 px-4 py-3 text-sm text-amber-100">{activeModel.note}</p> : null}
               <ol className="space-y-3">
                 {(active.connection === "phone_bridge" ? FAMILIES.phone_bridge! : activeModel ? familyOf(activeModel) : FAMILIES.generic_ftp!).steps.map((s, i) => (
@@ -552,6 +547,7 @@ export function CameraSyncWizard({
                   </li>
                 ))}
               </ol>
+              <details className="rounded-2xl border border-white/10 p-3"><summary className="cursor-pointer text-sm font-semibold">Need help connecting?</summary><div className="mt-3 space-y-3">
               <ul className="space-y-1.5 text-xs text-white/55">
                 {(active.connection === "phone_bridge" ? FAMILIES.phone_bridge! : activeModel ? familyOf(activeModel) : FAMILIES.generic_ftp!).tips.map((t) => (
                   <li key={t}>
@@ -573,24 +569,22 @@ export function CameraSyncWizard({
                 </div>
               ) : null}
 
+              </div></details>
               <div className="grid gap-2 sm:grid-cols-2">
-                <Button variant="glass" onClick={() => setStep("code")}>
-                  <ArrowLeft className="h-4 w-4" /> Sync code
-                </Button>
+                <Button disabled={!!busyId || creating} onClick={onClose}>Done</Button>
                 <a
                   href={`/gallery/${gallerySlug}`}
                   target="_blank"
                   rel="noopener"
-                  className="bg-brand-gradient text-on-brand flex h-12 items-center justify-center gap-2 rounded-2xl text-[15px] font-semibold"
+                  className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-white/8 px-3 text-sm font-semibold"
                 >
-                  Test: view live gallery <ExternalLink className="h-4 w-4" />
+                  Preview guest gallery <ExternalLink className="h-4 w-4" />
                 </a>
               </div>
-              <p className="text-center text-xs text-white/45">Take one test photo to check the connection.</p>
-            </>
-          )}
+              <p className="text-center text-xs text-white/45">The status above updates when a photo arrives. Closing this window keeps your camera paired.</p>
         </div>
       ) : null}
+      {step !== "choose" && info && !active ? <div role="status" className="space-y-3"><p className="text-sm text-white/60">This camera is no longer paired. Choose a camera to connect again.</p><Button onClick={() => setStep("choose")}>Back to cameras</Button></div> : null}
     </Sheet>
   );
 }

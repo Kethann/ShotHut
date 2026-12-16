@@ -26,8 +26,8 @@ try {
   if (!tenant) throw new Error("The isolated runtime has not seeded its test accounts.");
   const eventId = "11111111-2222-4333-8444-555555555555";
   await pg.query(`insert into live_events
-    (id, tenant_id, title, event_slug, ftp_username, ftp_password_hash, ftp_password_encrypted, expires_at)
-    values ($1, $2, 'Review test gallery', 'review-test-gallery', 'review_fixture', 'disabled', 'disabled', now() + interval '1 year')
+    (id, tenant_id, title, event_slug, ftp_username, ftp_password_hash, ftp_password_encrypted, expires_at, guest_selfie_only)
+    values ($1, $2, 'Review test gallery', 'review-test-gallery', 'review_fixture', 'disabled', 'disabled', now() + interval '1 year', false)
     on conflict (id) do nothing`, [eventId, tenant.id]);
   await pg.query(`insert into projects (id, tenant_id, title, expires_at)
     values ('22222222-2222-4333-8444-555555555555', $1, 'Review draft album', now() + interval '1 year')

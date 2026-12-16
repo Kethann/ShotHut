@@ -66,6 +66,8 @@ export interface Tenant {
   storage_credits_purchased: number;
   storage_limit_bytes: number;
   plan_slab_id: string | null;
+  renewal_plan_id: string | null;
+  scheduled_plan_id: string | null;
   plan_storage_bytes: number;
   addon_storage_bytes: number;
   bonus_storage_bytes: number;
@@ -241,6 +243,7 @@ export interface LiveEvent {
   allow_full_res_download: boolean;
   /** Face grouping + selfie search for this event (off = its face data is erased). */
   face_search: boolean;
+  guest_selfie_only: boolean;
   watermark_enabled: boolean;
   watermark_downloads: boolean;
   total_downloads: number;

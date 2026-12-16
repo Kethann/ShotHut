@@ -1,0 +1,4 @@
+node_modules/
+# Written by prepare.cjs for each build
+app.json
+offline/

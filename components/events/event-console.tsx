@@ -1,8 +1,13 @@
 "use client";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { ArrowLeft, CalendarPlus, CheckSquare, Download, Eye, FileArchive, ImagePlus, Images, Pause, Play, QrCode, Settings2, Trash2, Upload, Video, X } from "lucide-react";
+import { ArrowLeft, CalendarPlus, CheckSquare, Download, Eye, FileArchive, FolderUp, HardDriveDownload, ImagePlus, Images, Pause, Pencil, Play, QrCode, Settings2, Sparkles, Trash2, Upload, Video, X } from "lucide-react";
+import { BackupSheet } from "@/components/events/backup-sheet";
+import { rememberedAiSort, UploadChoiceSheet } from "@/components/events/upload-choice-sheet";
+import { EditEventSheet } from "@/components/events/edit-event-sheet";
+import { GuestAccessChoice } from "@/components/events/guest-access-choice";
 import { QrSheet } from "@/components/gallery/qr-sheet";
 import { Lightbox, type ViewerPhoto } from "@/components/gallery/lightbox";
 import { PeopleRail } from "@/components/photos/people-rail";
@@ -12,9 +17,9 @@ import { usePeople } from "@/components/photos/use-people";
 import { ViewTabs, type PhotoView } from "@/components/photos/view-tabs";
 import { renameChapter } from "@/app/studio/events/people-actions";
 import type { Person } from "@/lib/people";
-import { deleteEventPhotos, deleteLiveEvent, extendLiveEvent, updateLiveEvent } from "@/app/studio/events/actions";
-import { CameraList, FtpCard, PairBox, type DeviceRow } from "@/components/events/camera-panel";
-import { CameraSyncWizard, type SavedCamera } from "@/components/studio/camera-sync-wizard";
+import { deleteEventPhotos, deleteLiveEvent, extendLiveEvent, sortEventWithAi, updateLiveEvent } from "@/app/studio/events/actions";
+import { CameraList, PairBox, type DeviceRow } from "@/components/events/camera-panel";
+import type { SavedCamera } from "@/components/studio/camera-sync-wizard";
 import { DeviceBreakdown, type DeviceStatRow } from "@/components/studio/device-breakdown";
 import { StatusTag } from "@/components/events/event-status";
 import { liveState } from "@/components/events/events-list";
@@ -31,6 +36,9 @@ import type { LiveEventStatus } from "@/lib/types";
 import { cn, formatDate } from "@/lib/utils";
 
 const ALBUM_MAX = 50;
+const CameraSyncWizard = dynamic(() => import("@/components/studio/camera-sync-wizard").then((m) => m.CameraSyncWizard), {
+  loading: () => <div role="status" className="fixed bottom-6 left-1/2 z-[90] -translate-x-1/2 rounded-2xl bg-ink-950 px-5 py-3 text-sm shadow-xl">Opening camera setup…</div>,
+});
 
 interface ConsoleEvent {
   id: string;
@@ -43,13 +51,13 @@ interface ConsoleEvent {
   expires_at: string | null;
   allow_full_res_download: boolean;
   face_search: boolean;
+  guest_selfie_only: boolean;
   watermark_enabled: boolean;
   watermark_downloads: boolean;
   total_downloads: number;
   total_photos: number;
   total_size_bytes: number;
   total_guest_views: number;
-  ftp_username: string;
 }
 
 interface StudioPhoto {
@@ -84,13 +92,13 @@ export function EventConsole({
   shown,
   devices,
   publicBase,
-  ftp,
   storage,
   downloads,
   viewDevices,
   cameras,
   isOwner,
   blockReason,
+  unsorted = 0,
 }: {
   event: ConsoleEvent;
   photos: StudioPhoto[];
@@ -98,7 +106,6 @@ export function EventConsole({
   shown: number;
   devices: DeviceRow[];
   publicBase: string | null;
-  ftp: { host: string | null; port: number };
   storage: { used: number; limit: number };
   downloads: DownloadRow[];
   viewDevices: DeviceStatRow[];
@@ -106,6 +113,8 @@ export function EventConsole({
   cameras: { live: number; limit: number; saved: SavedCamera[] };
   isOwner: boolean;
   blockReason: string | null;
+  /** photos uploaded "as they are", not yet scanned by the AI */
+  unsorted?: number;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -114,10 +123,12 @@ export function EventConsole({
   const [selectionQr, setSelectionQr] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
   const [camCount, setCamCount] = useState<{ live: number; limit: number } | null>(null);
   const camLive = camCount?.live ?? cameras.live;
   const camLimit = camCount?.limit ?? cameras.limit;
+  useEffect(() => setCamCount(null), [cameras.live, cameras.limit]);
   const onCamChange = useCallback((live: number, limit: number) => setCamCount({ live, limit }), []);
   const [extendOpen, setExtendOpen] = useState(false);
   const [selecting, setSelecting] = useState(false);
@@ -134,6 +145,10 @@ export function EventConsole({
   };
   const [upload, setUpload] = useState<{ done: number; total: number; failed: number } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
+  const [waiting, setWaiting] = useState<File[]>([]);
+  const [backupOpen, setBackupOpen] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const state = liveState(ev);
   const isLive = state.label === "Live";
   const [origin, setOrigin] = useState(publicBase ?? "");
@@ -146,18 +161,26 @@ export function EventConsole({
   useEffect(() => {
     if (!isLive) return;
     const t = setInterval(() => {
-      if (document.visibilityState === "visible" && !upload) router.refresh();
+      if (document.visibilityState === "visible" && !upload && !pending && !editOpen && !settingsOpen && !syncOpen) router.refresh();
     }, 10_000);
     return () => clearInterval(t);
-  }, [isLive, router, upload]);
+  }, [isLive, router, upload, pending, editOpen, settingsOpen, syncOpen]);
 
   const toggle = useCallback((id: string) => {
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length >= 500 ? s : [...s, id]));
   }, []);
 
-  async function uploadFiles(files: FileList | null) {
+  /** Picked, dropped or a whole folder: ask "Sort with AI?" (unless remembered for this event), then upload. */
+  function chooseFiles(files: FileList | File[] | null) {
     const list = Array.from(files ?? []).filter((f) => /^image\/(jpeg|png|webp)$/.test(f.type));
     if (!list.length) return toast("Choose JPG, PNG or WebP photos.", "error");
+    if (upload) return toast("Wait for the current upload to finish.", "error");
+    const remembered = rememberedAiSort(ev.id);
+    if (remembered === null) setWaiting(list);
+    else void uploadFiles(list, remembered);
+  }
+
+  async function uploadFiles(list: File[], aiSort: boolean) {
     let done = 0;
     let failed = 0;
     let lastError = "";
@@ -167,8 +190,11 @@ export function EventConsole({
       for (let f = queue.shift(); f; f = queue.shift()) {
         const fd = new FormData();
         fd.set("file", f);
+        if (!aiSort) fd.set("ai", "0");
         try {
-          const res = await fetch(`/api/events/${ev.id}/photos`, { method: "POST", body: fd });
+          // One retry on a dropped connection (phones switching networks mid-upload).
+          const send = () => fetch(`/api/events/${ev.id}/photos`, { method: "POST", body: fd });
+          const res = await send().catch(() => new Promise((r) => setTimeout(r, 1500)).then(send));
           if (!res.ok) {
             failed++;
             lastError = ((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Upload failed.";
@@ -184,7 +210,7 @@ export function EventConsole({
     };
     await Promise.all([worker(), worker(), worker()]);
     setUpload(null);
-    if (failed) toast(`${list.length - failed} uploaded, ${failed} failed. ${lastError}`, "error");
+    if (failed) toast(`${done - failed} uploaded, ${failed} failed${done < list.length ? `, ${list.length - done} skipped` : ""}. ${lastError}`, "error");
     else toast(`${list.length} photo${list.length > 1 ? "s" : ""} added.`);
     router.refresh();
   }
@@ -210,10 +236,14 @@ export function EventConsole({
 
   function patch(input: Parameters<typeof updateLiveEvent>[1], ok: string) {
     start(async () => {
-      const r = await updateLiveEvent(ev.id, input);
-      if (!r.ok) return toast(r.error, "error");
-      toast(ok);
-      router.refresh();
+      try {
+        const r = await updateLiveEvent(ev.id, input);
+        if (!r.ok) return toast(r.error, "error");
+        toast(ok);
+        router.refresh();
+      } catch {
+        toast("Couldn't save. Check your connection and try again.", "error");
+      }
     });
   }
 
@@ -223,10 +253,10 @@ export function EventConsole({
         <ArrowLeft className="h-4 w-4" /> Live events
       </ButtonLink>
 
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
+      <div className="mb-6 flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="truncate text-2xl font-extrabold tracking-tight md:text-3xl">{ev.title}</h1>
+            <h1 className="min-w-0 break-words text-2xl font-extrabold tracking-tight md:text-3xl">{ev.title}</h1>
             <StatusTag label={state.label} tone={state.tone} />
           </div>
           <p className="mt-1 text-sm text-white/55" suppressHydrationWarning>
@@ -235,23 +265,27 @@ export function EventConsole({
             Gallery {countdownLabel(ev.expires_at).toLowerCase()}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="glass" onClick={() => setSyncOpen(true)} disabled={!isLive}>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap xl:shrink-0">
+          <Button variant="glass" className="col-span-2 sm:col-auto" onClick={() => setSyncOpen(true)}>
             <Video className="h-5 w-5" /> Connect camera
             <span className={cn("rounded-full px-2 py-0.5 text-xs font-bold tabular-nums", camLive ? "bg-emerald-400/15 text-emerald-200" : "bg-white/10 text-white/60")}>
               {camLive} / {camLimit}
             </span>
           </Button>
           <Button onClick={() => setQrOpen(true)}>
-            <QrCode className="h-5 w-5" /> Guest QR
+            <QrCode className="h-5 w-5" /> Share gallery
           </Button>
-          <Button variant="glass" size="icon-lg" className="h-12 w-12" onClick={() => setSettingsOpen(true)} aria-label="Event settings">
-            <Settings2 className="h-5 w-5" />
+          <Button variant="glass" onClick={() => setEditOpen(true)}>
+            <Pencil className="h-4 w-4" /> Edit event
+          </Button>
+          <Button variant="glass" className="col-span-2 sm:col-auto" onClick={() => setSettingsOpen(true)}>
+            <Settings2 className="h-5 w-5" /> Settings
           </Button>
         </div>
       </div>
 
-      <CameraSyncWizard
+      {editOpen ? <EditEventSheet event={ev} onClose={() => setEditOpen(false)} /> : null}
+      {syncOpen ? <CameraSyncWizard
         eventId={ev.id}
         gallerySlug={ev.event_slug}
         open={syncOpen}
@@ -260,9 +294,9 @@ export function EventConsole({
           router.refresh();
         }}
         saved={cameras.saved}
-        blockReason={blockReason}
+        blockReason={blockReason ?? (!isLive ? "Resume or extend this event before connecting another camera." : null)}
         onChange={onCamChange}
-      />
+      /> : null}
 
       {blockReason ? <Card className="mb-4 border-amber-400/30 bg-amber-400/10 text-sm">{blockReason}</Card> : null}
       {state.label === "Ended" ? (
@@ -274,10 +308,12 @@ export function EventConsole({
         </Card>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_360px]">
         {/* Photos */}
         <div className="min-w-0 space-y-4">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <details className="rounded-2xl border border-white/10 p-4">
+            <summary className="cursor-pointer text-sm font-semibold">Event activity <span className="font-normal text-white/50">({ev.total_photos} photos)</span></summary>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Card className="p-4">
               <p className="text-xs text-white/50">Photos</p>
               <p className="mt-1 text-2xl font-bold tabular-nums">{ev.total_photos}</p>
@@ -300,9 +336,28 @@ export function EventConsole({
             </Card>
           </div>
 
-          <DeviceBreakdown rows={viewDevices} />
+          <div className="mt-3"><DeviceBreakdown rows={viewDevices} /></div>
+          </details>
 
-          <Card>
+          <Card
+            // Drop photos from the computer straight onto this card.
+            onDragOver={(e) => {
+              if (!isLive || blockReason || !e.dataTransfer.types.includes("Files")) return;
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+            }}
+            onDrop={(e) => {
+              if (!isLive || blockReason) return;
+              e.preventDefault();
+              setDragging(false);
+              chooseFiles(e.dataTransfer.files);
+            }}
+            className={cn("transition", dragging && "outline-2 outline-dashed outline-offset-4 outline-[var(--brand)]")}
+          >
+            {dragging ? <p className="mb-3 text-sm font-semibold text-[var(--brand)]">Drop to upload</p> : null}
             <SectionTitle
               title="Photos"
               action={
@@ -326,9 +381,6 @@ export function EventConsole({
               <Button variant="glass" size="sm" onClick={() => fileInput.current?.click()} disabled={!!upload || !!blockReason || !isLive}>
                 <Upload className="h-4 w-4" /> {upload ? `Uploading ${upload.done}/${upload.total}…` : "Upload photos"}
               </Button>
-              <Button variant="glass" size="sm" onClick={() => setSyncOpen(true)} disabled={!isLive}>
-                <Video className="h-4 w-4" /> Live camera sync · {camLive}/{camLimit}
-              </Button>
               <input
                 ref={fileInput}
                 type="file"
@@ -336,10 +388,47 @@ export function EventConsole({
                 multiple
                 className="hidden"
                 onChange={(e) => {
-                  void uploadFiles(e.target.files);
+                  chooseFiles(e.target.files);
                   e.target.value = "";
                 }}
               />
+              <Button variant="glass" size="sm" onClick={() => folderInput.current?.click()} disabled={!!upload || !!blockReason || !isLive}>
+                <FolderUp className="h-4 w-4" /> Upload a folder
+              </Button>
+              <input
+                ref={folderInput}
+                type="file"
+                multiple
+                className="hidden"
+                // A whole memory-card folder; anything that isn't a JPG, PNG or WebP photo is skipped.
+                {...({ webkitdirectory: "" } as Record<string, string>)}
+                onChange={(e) => {
+                  chooseFiles(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+              {photos.length ? (
+                <Button variant="glass" size="sm" onClick={() => setBackupOpen(true)}>
+                  <HardDriveDownload className="h-4 w-4" /> Back up all
+                </Button>
+              ) : null}
+              {unsorted > 0 ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={pending}
+                  onClick={() =>
+                    start(async () => {
+                      const r = await sortEventWithAi(ev.id);
+                      if (!r.ok) return toast(r.error, "error");
+                      toast(`Sorting ${r.data.queued} photo${r.data.queued === 1 ? "" : "s"} with AI. People and moments update as it goes.`);
+                      router.refresh();
+                    })
+                  }
+                >
+                  <Sparkles className="h-4 w-4" /> Sort {unsorted} with AI
+                </Button>
+              ) : null}
               {selecting && view === "all" ? (
                 <Button variant="ghost" size="sm" onClick={() => setSelected(selected.length === photos.length ? [] : photos.slice(0, 500).map((p) => p.id))}>
                   {selected.length === photos.length ? "Clear" : "Select all"}
@@ -385,7 +474,7 @@ export function EventConsole({
             ) : photos.length === 0 ? (
               <div className="flex flex-col items-center gap-2 py-12 text-center text-white/55">
                 <ImagePlus className="h-8 w-8" />
-                <p className="text-sm">No photos yet. Pair a camera, set up FTP, or upload photos.</p>
+                <p className="text-sm">Add your first photos using Upload photos above, or Connect camera for live uploads.</p>
               </div>
             ) : (
               <div className="photo-grid">
@@ -440,11 +529,21 @@ export function EventConsole({
 
         {/* Connect */}
         <div className="space-y-4">
-          <PairBox eventId={ev.id} disabled={!isLive} />
-          <CameraList eventId={ev.id} devices={devices} />
-          <FtpCard eventId={ev.id} host={ftp.host} port={ftp.port} username={ev.ftp_username} isOwner={isOwner} />
           <Card>
-            <SectionTitle title="Download history" hint={downloads.length ? `${ev.total_downloads} photos downloaded by guests` : "Guest downloads will show up here."} />
+            <SectionTitle title="Camera allowance" hint="Your plan's limit for this event" />
+            <p className="text-2xl font-bold tabular-nums">{camLive} <span className="text-base font-normal text-white/50">/ {camLimit} paired</span></p>
+            <p className="mt-2 text-sm text-white/60">{camLive >= camLimit ? "Disconnect one camera before adding another." : `${camLimit - camLive} camera slot${camLimit - camLive === 1 ? "" : "s"} available.`}</p>
+            <Button variant="glass" className="mt-3 w-full" onClick={() => setSyncOpen(true)}>Manage cameras</Button>
+          </Card>
+          <details className="rounded-2xl border border-white/10 p-4">
+            <summary className="cursor-pointer text-sm font-semibold">Already have a camera code?</summary>
+            <p className="my-3 text-xs text-white/55">Use this only if the camera app is showing a pairing code.</p>
+            <PairBox eventId={ev.id} disabled={!isLive || !!blockReason || camLive >= camLimit} />
+          </details>
+          <CameraList eventId={ev.id} devices={devices} />
+          <Card>
+            <details><summary className="cursor-pointer text-sm font-semibold">Download history</summary><div className="mt-3">
+            <SectionTitle title="Guest downloads" hint={downloads.length ? `${ev.total_downloads} photos downloaded by guests` : "Guest downloads will show up here."} />
             {downloads.length ? (
               <ul className="max-h-80 space-y-1.5 overflow-y-auto pr-1">
                 {downloads.map((d) => (
@@ -465,17 +564,19 @@ export function EventConsole({
                 ))}
               </ul>
             ) : null}
+            </div></details>
           </Card>
           <Card>
             <SectionTitle title="Studio storage" hint={`This event uses ${formatBytes(ev.total_size_bytes)}`} />
             <StorageMeter used={storage.used} limit={storage.limit} compact />
+            <ButtonLink href="/studio/wallet" variant="glass" size="sm" className="mt-3 w-full">Manage plan & storage</ButtonLink>
           </Card>
         </div>
       </div>
 
       {/* Selection bar */}
       {selecting && selected.length ? (
-        <div className="glass-strong animate-pop fixed inset-x-3 bottom-24 z-50 mx-auto flex max-w-xl items-center gap-2 rounded-3xl p-2.5 md:bottom-6">
+        <div className="glass-strong animate-pop fixed inset-x-3 bottom-24 z-50 mx-auto flex max-w-xl flex-wrap items-center gap-2 rounded-3xl p-2.5 md:bottom-6">
           <p className="pl-2 text-sm font-semibold">{selected.length} selected</p>
           <div className="ml-auto flex gap-2">
             <Button variant="danger" size="sm" onClick={removeSelected} loading={pending} aria-label="Delete selected">
@@ -512,12 +613,12 @@ export function EventConsole({
       <QrShareSheet
         open={qrOpen}
         onClose={() => setQrOpen(false)}
-        url={ev.face_search ? `${galleryUrl}?find=me` : galleryUrl}
+        url={ev.guest_selfie_only ? `${galleryUrl}?find=me` : galleryUrl}
         title={ev.title}
         filename={ev.event_slug}
         whatsappTo={null}
         whatsappText={
-          ev.face_search
+          ev.guest_selfie_only
             ? `Live photos from ${ev.couple_names || ev.title}! Open, take a quick selfie, and see every photo you're in:`
             : `Live photos from ${ev.couple_names || ev.title}! Open to see every picture as it's taken:`
         }
@@ -556,13 +657,29 @@ export function EventConsole({
         shareText={`Your photos from ${ev.couple_names || ev.title}`}
       />
 
+      <UploadChoiceSheet
+        eventId={ev.id}
+        count={waiting.length}
+        faceSearch={ev.face_search}
+        onClose={() => setWaiting([])}
+        onChoose={(ai) => {
+          const list = waiting;
+          setWaiting([]);
+          void uploadFiles(list, ai);
+        }}
+      />
+      <BackupSheet eventId={ev.id} open={backupOpen} onClose={() => setBackupOpen(false)} />
       <Sheet open={settingsOpen} onClose={() => setSettingsOpen(false)} title="Event settings">
-        <div className="space-y-3">
-          <Toggle
-            label="Guests can download Full HD"
-            checked={ev.allow_full_res_download}
-            onChange={(v) => patch({ allow_full_res_download: v }, v ? "Full HD downloads on." : "Full HD downloads off.")}
-          />
+        <fieldset disabled={pending} className="space-y-3" aria-busy={pending}>
+          <p className="text-xs text-white/55" role="status">{pending ? "Saving changes..." : "Changes save automatically."}</p>
+          <GuestAccessChoice restricted={ev.guest_selfie_only} disabled={pending}
+            onChange={(v) => patch({ guest_selfie_only: v, ...(v ? { face_search: true } : {}) }, v ? "Guests now see only their selfie matches." : "Guests can browse all photos. Selfie search is optional.")} />
+          <Toggle label="Allow photo downloads" checked={ev.allow_full_res_download}
+            onChange={(v) => patch({ allow_full_res_download: v }, v ? "Photo downloads on." : "Photo downloads off.")} />
+          <details className="rounded-2xl border border-white/10 p-4">
+            <summary className="cursor-pointer text-sm font-semibold">Watermarks and face search</summary>
+            <div className="mt-3 space-y-3">
+          {!ev.guest_selfie_only ? (
           <Toggle
             label="Find photos by face"
             hint="Turning it off erases this event's face data."
@@ -572,6 +689,7 @@ export function EventConsole({
               patch({ face_search: v }, v ? "Face search on. Faces are being found in all photos." : "Face search off. Face data erased.");
             }}
           />
+          ) : <p className="text-xs text-white/55">Selfie search is on so guests can find their own photos.</p>}
           <Toggle
             label="Watermark downloads"
             
@@ -584,6 +702,8 @@ export function EventConsole({
             checked={ev.watermark_enabled}
             onChange={(v) => patch({ watermark_enabled: v }, v ? "Watermark on." : "Watermark off.")}
           />
+            </div>
+          </details>
           {state.label !== "Ended" ? (
             <Button
               variant="glass"
@@ -597,13 +717,13 @@ export function EventConsole({
           ) : null}
           <Button
             variant="glass"
-            className="w-full"
+            className="h-auto min-h-12 w-full whitespace-normal py-3"
             onClick={() => {
               setSettingsOpen(false);
               setExtendOpen(true);
             }}
           >
-            <CalendarPlus className="h-4 w-4" /> Change how long the gallery stays online
+            <CalendarPlus className="h-4 w-4" /> Change gallery expiry
           </Button>
           <ButtonLink href={galleryUrl.startsWith("http") ? galleryUrl : `/gallery/${ev.event_slug}`} target="_blank" variant="ghost" className="w-full">
             <Images className="h-4 w-4" /> Open guest gallery
@@ -611,7 +731,7 @@ export function EventConsole({
           {isOwner ? (
             <Button
               variant="danger"
-              className="w-full"
+              className="h-auto min-h-12 w-full whitespace-normal py-3"
               loading={pending}
               onClick={() => {
                 if (!confirm(`Delete “${ev.title}” and all ${ev.total_photos} photos? The QR stops working. This can't be undone.`)) return;
@@ -626,7 +746,7 @@ export function EventConsole({
               <Trash2 className="h-4 w-4" /> Delete event & reclaim {formatBytes(ev.total_size_bytes)}
             </Button>
           ) : null}
-        </div>
+        </fieldset>
       </Sheet>
 
       <Sheet open={extendOpen} onClose={() => setExtendOpen(false)} title="Gallery stays online">

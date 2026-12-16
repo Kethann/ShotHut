@@ -1,0 +1,21 @@
+{
+  "name": "shothut-desktop",
+  "productName": "ShotHut",
+  "version": "1.0.0",
+  "description": "Live wedding galleries, guest selfie search and AR albums from your photo studio.",
+  "author": "ShotHut",
+  "homepage": "https://github.com/Kethann/ShotHut",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "dev": "node prepare.cjs && electron .",
+    "build:win": "node prepare.cjs --release && electron-builder --config ../windows/electron-builder.config.cjs --win",
+    "build:win:unsigned": "node prepare.cjs && electron-builder --config ../windows/electron-builder.config.cjs --win nsis",
+    "build:mac": "node prepare.cjs --release && electron-builder --config ../macos/electron-builder.config.cjs --mac dmg zip",
+    "build:mas": "node prepare.cjs --release && electron-builder --config ../macos/electron-builder.config.cjs --mac mas"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}

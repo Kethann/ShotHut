@@ -216,14 +216,14 @@ test("super admin plan edits apply everywhere and reset cleanly", () => {
   billing.applyPlanCatalog([
     { id: "essential_12m", label: "Starter", priceInr: 19999, baseGb: 250, cameras: 3, arAlbumsPerYear: null, customDomain: true, whiteLabelPwa: false, bestFor: "New studios", active: true },
     { id: "signature_12m", label: "Signature", priceInr: 89999, baseGb: 2000, cameras: 10, arAlbumsPerYear: null, customDomain: true, whiteLabelPwa: true, bestFor: "", active: false },
-    { id: "luxury_12m", label: "Hacked", priceInr: 1, baseGb: 9999, cameras: 99, arAlbumsPerYear: null, customDomain: true, whiteLabelPwa: true, bestFor: "", active: true },
+    { id: "luxury_12m", label: "Relaunched", priceInr: 59990, baseGb: 1000, cameras: 6, arAlbumsPerYear: null, customDomain: true, whiteLabelPwa: true, bestFor: "", active: true },
   ]);
   assert.equal(plan("essential_12m").priceInr, 19999);
   assert.equal(billing.cameraLimit("essential_12m"), 3, "limits follow the edit");
   assert.equal(billing.entitlements("essential_12m").customDomain, true);
-  assert.deepEqual(billing.CURRENT_PLANS.map((p) => p.id), ["essential_12m", "professional_12m"], "off-sale plan leaves the list");
+  assert.deepEqual(billing.CURRENT_PLANS.map((p) => p.id), ["essential_12m", "professional_12m", "luxury_12m"], "off-sale plans leave the list and explicitly reactivated plans return");
   assert.ok(plan("signature_12m").legacy, "off-sale plan still known for studios on it");
-  assert.equal(plan("luxury_12m").priceInr, 49990, "old plans cannot be edited");
+  assert.equal(plan("luxury_12m").priceInr, 59990, "catalog supports relaunching an older plan; paid versions are preserved on the server");
   billing.applyPlanCatalog([]);
   assert.deepEqual({ ...plan("essential_12m") }, base, "empty catalog restores built-ins");
   assert.equal(billing.CURRENT_PLANS.length, 3);

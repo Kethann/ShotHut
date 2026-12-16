@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Clock3, PauseCircle } from "lucide-react";
+import { PrivateGallery } from "@/components/gallery/private-gallery";
+import { guestMatch } from "@/lib/guest-access";
 import { GalleryView } from "@/components/gallery/gallery-view";
 import { brandStyle, normaliseBranding, themeClass } from "@/lib/branding";
 import { one, q } from "@/lib/db";
@@ -75,6 +77,12 @@ export default async function GalleryPage({ params }: { params: Promise<{ eventS
         ) : null}
       </div>
     );
+  }
+
+  const personId = ev.guest_selfie_only ? await guestMatch(ev.id) : null;
+  if (ev.guest_selfie_only) {
+    const first = personId ? await eventPhotosPage(ev.id, ev.allow_full_res_download, null, 24, personId) : { photos: [], next: null };
+    return <div className={wrap} style={brandStyle(b)}><PrivateGallery key={`${ev.id}:${personId ?? "locked"}`} eventId={ev.id} title={ev.couple_names || ev.title} studioName={studio.name} logo={b.logo_url} available={ev.face_search && facesAvailable()} matched={!!personId} allowDownload={ev.allow_full_res_download} initial={first} /></div>;
   }
 
   const [first] = await Promise.all([

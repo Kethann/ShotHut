@@ -1,6 +1,38 @@
 # Independent review — 2026-12-16
 
-## Latest payment and download review
+## Simplified user flows - latest review
+
+- Event creation now asks for one required field and an explicit guest-access choice. Optional fields/settings are collapsed; expiry and download defaults remain visible. The form resets after success and keeps values after failure.
+- Event activity, download history and existing-code pairing are expandable. Sharing uses a plain Share gallery label. Guest settings explain automatic saving and prevent an incompatible face-search choice while selfie-only access is enabled.
+- Camera setup uses two screens: choose a camera, then connect/test. Direct Wi-Fi settings remain copyable; phone uploads can open directly or use a QR. Manual codes and troubleshooting expand on request. Connection status remains live, with recovery for a removed pairing.
+- Billing prioritizes the current plan and next action. Storage details, upgrade comparisons and history are expandable. Renewal selection explains no payment today and labels the future total as an estimate. Payment and storage confirmations are retained. Native purchase restrictions are preserved.
+- Selfie matching explains consent before the action buttons. Shared buttons now have explicit keyboard focus indicators; section headings/actions can wrap on narrow screens.
+- Verification: TypeScript, full ESLint, full logic/regression suite, final isolated production build, all 89 HTTP smoke checks, and additional rendered-HTML checks for the new labels and closed optional sections passed. All eight reviewed application files matched the tested snapshot. The isolated server was stopped.
+- Browser inventory was empty; visual/touch-device usability remains unverified. This change adds no migrations and changes no billing or guest-access enforcement. See docs/simple-workflows.md.
+
+
+## Plan management and event controls - latest completed review
+
+- Super admins can add custom six/twelve-month plans, edit prices/features/quotas, take plans off sale, and delete cards. The last available plan cannot be removed. Existing subscriptions keep immutable paid terms, including storage and camera allowances.
+- Active studios can schedule/cancel a next-renewal plan. Owner and super-admin flows create no charge, ledger entry, date extension or immediate entitlement change. Staff cannot schedule changes. Checkout rejects immediate upgrades and early renewals. Renewal still requires payment; no automatic debit was introduced.
+- Checkout retains immutable terms even if the plan is subsequently edited or deleted. Successful renewal clears the scheduled choice; duplicate payment notifications apply only once. See `docs/plan-management.md` and migration `20261216000900_versioned_plan_catalog.sql`.
+- Camera allowances apply separately to each event and follow the purchased plan. Both pairing paths read current database terms under locks. Removing a camera frees its slot; old shared event FTP credentials cannot bypass pairing. See `docs/event-controls.md` and migration `20261216000800_camera_slot_enforcement.sql`.
+- Event editing preserves links/QR codes, validates real calendar dates and clears optional fields correctly. Event controls/header alignment, loading feedback, pairing errors and upload summaries were refined. Camera setup loads on demand; background refresh pauses while editing.
+- Verification passed: full logic/regression suite, dedicated plan lifecycle tests, TypeScript, full ESLint, all 22 database migrations, and the final isolated production build. All 89 HTTP smoke checks passed. Additional production checks verified plan cards, next-renewal wording, and rejected upgrade/early-renewal order requests. Upload completion/retry and camera pairing/token/quota workflows passed again.
+- The isolated production server was stopped. Application source was compared with the build snapshot. Concurrent native-wallet visibility, account-deletion and settings changes from the other agent continued after that snapshot; these are not covered by this production-build approval. No other-agent completion/handoff was received.
+- Browser inventory was empty. Visual alignment, physical camera operation, native app billing behavior and live gateway payments remain unverified. Cloud migrations/storage configuration were not deployed. Local HTTP response times are test observations, not a production performance guarantee.
+
+
+## Selfie-only guest access — latest verification
+
+- New galleries default to selfie-only guest access; existing galleries retain their prior unrestricted setting. Event settings can disable the restriction, making selfie search optional.
+- A successful selfie match grants a signed, HttpOnly, event-scoped cookie. The server filters photo lists and verifies thumbnails, originals and downloads. People browsing, timelines, bursts, unfiltered streams and photo-share links cannot bypass the restriction. Direct legacy local media links enforce the same checks.
+- Event media now uses permission-checked application URLs. Cloud deployment requires protected storage origins and a strong signing secret before private access can be enabled; see `docs/private-galleries.md`. Existing downloaded/browser-cached images cannot be recalled. No cloud infrastructure was changed by this task.
+- Production build, TypeScript, full ESLint, all regression suites and all 20 database migrations pass. Added tests for access grants, expiry/tampering, photo isolation, media permissions, settings consistency and successful-match-only grants.
+- All 89 public-gallery smoke checks pass against the isolated production build. A second run with the fixture set to restricted confirms no photo data appears in the unmatched HTML and blocks lists, people, timelines, streams, downloads, old image URLs and shared links.
+- The isolated fixture was restored and test servers stopped. Actual biometric accuracy, liveness and physical-device visual behavior are not certified by these tests; matching tests use controlled embeddings.
+
+## Earlier payment and download review
 
 - Checkout validates the order, currency and amount before capture, then checks the captured result before fulfilment.
 - Webhooks return controlled client errors for malformed signed payloads and use the gateway order as the source of purchase details. Mismatched currency/amount/order data cannot reach fulfilment.

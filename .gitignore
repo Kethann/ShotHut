@@ -15,3 +15,5 @@ capacitor-shell/*.js
 
 # face models (npm run models:fetch)
 .models
+platforms/shared/offline/app-url.js
+/dist/

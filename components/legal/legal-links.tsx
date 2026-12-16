@@ -8,6 +8,7 @@ export const LEGAL_LINKS = [
   { href: "/terms", label: "Terms" },
   { href: "/refunds", label: "Refunds" },
   { href: "/licenses", label: "Licences" },
+  { href: "/delete-account", label: "Delete account" },
 ] as const;
 
 /** Small footer row of policy links — for the home page, galleries and anywhere Razorpay expects them. */

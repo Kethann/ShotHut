@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src data:" />
+    <title>ShotHut</title>
+    <style>
+      html, body { margin: 0; height: 100%; color: #fff8ec; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+      body { background: radial-gradient(120% 80% at 80% 0%, #5c0a14 0%, transparent 60%), radial-gradient(90% 70% at 0% 100%, #3a0610 0%, transparent 65%), #120305; }
+      main { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 32px 24px; box-sizing: border-box; }
+      .mark { width: 76px; height: 76px; border-radius: 22px; background: linear-gradient(135deg, #e0112b, #8c0a1d); box-shadow: inset 0 0 0 1px rgba(226, 189, 120, .45), 0 18px 40px -14px rgba(0, 0, 0, .7); display: grid; place-items: center; }
+      .mark svg { width: 46px; height: 46px; }
+      h1 { font-family: "Iowan Old Style", Georgia, serif; font-weight: 400; font-size: 30px; line-height: 1.1; margin: 26px 0 10px; }
+      p { color: rgba(255, 248, 236, .66); margin: 0 0 28px; max-width: 300px; line-height: 1.5; font-size: 15px; }
+      button { height: 52px; padding: 0 30px; border: 0; border-radius: 16px; font-size: 16px; font-weight: 600; color: #fff; background: linear-gradient(135deg, #e0112b, #8c0a1d); box-shadow: inset 0 0 0 1px rgba(226, 189, 120, .4); cursor: pointer; }
+      button:focus-visible { outline: 2px solid #e2bd78; outline-offset: 3px; }
+      small { display: block; margin-top: 18px; color: rgba(255, 248, 236, .45); font-size: 12px; min-height: 1em; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48"><g transform="rotate(-11 22 25)"><rect x="11" y="12" width="19" height="23" rx="2.6" fill="#fff" fill-opacity=".32"/></g><g transform="rotate(7 27 25)"><rect x="16.5" y="12.5" width="19" height="23" rx="2.6" fill="#fff"/><rect x="18.5" y="14.5" width="15" height="13.5" rx="1.4" fill="#e2bd78"/></g><path d="M37 7.5l1.25 3.25L41.5 12l-3.25 1.25L37 16.5l-1.25-3.25L32.5 12l3.25-1.25z" fill="#e2bd78"/></svg>
+      </div>
+      <h1>You&rsquo;re offline</h1>
+      <p>ShotHut needs the internet to show your galleries and albums. Check your Wi-Fi or mobile data.</p>
+      <button id="retry" type="button">Try again</button>
+      <small id="status" role="status"></small>
+    </main>
+    <!-- Written by the app build (platforms/shared/write-app-url.cjs): window.SHOTHUT_APP_URL -->
+    <script src="app-url.js"></script>
+    <script>
+      // The desktop app passes the page to return to as ?to=; the mobile apps go back to the site's start page.
+      var to = new URLSearchParams(location.search).get("to") || window.SHOTHUT_APP_URL;
+      function retry() {
+        document.getElementById("status").textContent = "Connecting…";
+        if (to && /^https?:\/\//.test(to)) location.replace(to); else location.reload();
+      }
+      document.getElementById("retry").addEventListener("click", retry);
+      window.addEventListener("online", retry);
+    </script>
+  </body>
+</html>

@@ -36,7 +36,8 @@ export function SavedCameras({
 
   return (
     <Card>
-      <SectionTitle title="Saved studio cameras" hint={`Up to ${limit} at an event`} />
+      <SectionTitle title="Saved studio cameras" hint={`Pair up to ${limit} per event`} />
+      <p className="mb-3 text-xs text-white/50">Saving a camera model here does not pair it or use a camera slot.</p>
       {saved.length ? (
         <ul className="mb-4 space-y-2">
           {saved.map((s) => {

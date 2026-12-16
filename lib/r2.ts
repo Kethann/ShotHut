@@ -92,6 +92,7 @@ export const r2Driver: StorageDriver = {
     return removed;
   },
   publicUrl(key) {
+    if (/^tenants\/[^/]+\/events\//.test(key)) return `/api/event-media/${key}`;
     return `${serverEnv.r2PublicBase}/${key}`;
   },
 };

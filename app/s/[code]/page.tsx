@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { Download, Images } from "lucide-react";
 import { DownloadAllButton } from "@/components/gallery/download-all-button";
@@ -15,6 +15,7 @@ const load = cache(async (code: string) => {
   if (!share) return null;
   const studio = await eventStudioById(share.event_id);
   if (!studio) return null;
+  if (studio.guest_selfie_only) redirect(`/gallery/${studio.event_slug}`);
   return { code, studio, photos: studio.is_public ? await photosByIds(share.event_id, share.photo_ids) : [] };
 });
 

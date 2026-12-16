@@ -1,0 +1,138 @@
+name: Store apps
+
+# Builds the four store apps on demand. It never uploads to any store: download the files from the run's
+# Artifacts and upload them yourself (see platforms/*/RELEASE.md).
+# Signing uses repository secrets when they're set; without them you get unsigned test builds.
+on:
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: Live site the apps open (https://...)
+        required: true
+      version_name:
+        description: Version shown in the stores (e.g. 1.0.1)
+        required: true
+        default: 1.0.0
+
+permissions:
+  contents: read
+
+env:
+  SHOTHUT_APP_URL: ${{ inputs.app_url }}
+  SHOTHUT_VERSION_NAME: ${{ inputs.version_name }}
+  # Every store needs a higher build number for each upload: the run number always goes up.
+  SHOTHUT_VERSION_CODE: ${{ github.run_number }}
+
+jobs:
+  android:
+    name: Android (Google Play .aab)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - name: Upload key (from secrets, if set)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SHOTHUT_ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > platforms/android/upload.jks
+            echo "SHOTHUT_ANDROID_KEYSTORE=upload.jks" >> "$GITHUB_ENV"
+          else
+            echo "No upload key secret: building an unsigned bundle for testing."
+          fi
+      - name: Build release bundle
+        env:
+          SHOTHUT_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SHOTHUT_ANDROID_KEYSTORE_PASSWORD }}
+          SHOTHUT_ANDROID_KEY_ALIAS: ${{ secrets.SHOTHUT_ANDROID_KEY_ALIAS }}
+          SHOTHUT_ANDROID_KEY_PASSWORD: ${{ secrets.SHOTHUT_ANDROID_KEY_PASSWORD }}
+        run: npm run android:build:release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-${{ inputs.version_name }}
+          path: platforms/android/app/build/outputs/bundle/release/*.aab
+      - if: always()
+        run: rm -f platforms/android/upload.jks
+
+  ios:
+    name: iOS (compile check; archive in Xcode)
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run ios:sync:release
+      - run: pod install
+        working-directory: platforms/ios/App
+      # Signed archives need your certificates and profile; this proves the project builds.
+      - name: Build for the simulator (unsigned)
+        working-directory: platforms/ios/App
+        run: >
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release
+          -sdk iphonesimulator -destination "generic/platform=iOS Simulator"
+          SHOTHUT_APP_HOST=$(node -p "new URL(process.env.SHOTHUT_APP_URL).host")
+          MARKETING_VERSION=${{ inputs.version_name }} CURRENT_PROJECT_VERSION=${{ github.run_number }}
+          CODE_SIGNING_ALLOWED=NO build
+
+  windows:
+    name: Windows (Microsoft Store .appx + installer)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: platforms/desktop
+      - name: Set version
+        working-directory: platforms/desktop
+        run: npm version ${{ inputs.version_name }} --no-git-tag-version --allow-same-version
+      - name: Build
+        env:
+          WIN_CSC_LINK: ${{ secrets.SHOTHUT_WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.SHOTHUT_WIN_CSC_KEY_PASSWORD }}
+          WINDOWS_IDENTITY_NAME: ${{ vars.SHOTHUT_WINDOWS_IDENTITY_NAME }}
+          WINDOWS_PUBLISHER: ${{ vars.SHOTHUT_WINDOWS_PUBLISHER }}
+        run: npm run desktop:build:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ inputs.version_name }}
+          path: |
+            dist/windows/*.appx
+            dist/windows/*.exe
+
+  macos:
+    name: macOS (.dmg, notarized when secrets are set)
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: platforms/desktop
+      - name: Set version
+        working-directory: platforms/desktop
+        run: npm version ${{ inputs.version_name }} --no-git-tag-version --allow-same-version
+      - name: Build
+        env:
+          CSC_LINK: ${{ secrets.SHOTHUT_MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.SHOTHUT_MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.SHOTHUT_APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.SHOTHUT_APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.SHOTHUT_APPLE_TEAM_ID }}
+          # Unsigned test build when no certificate is configured.
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.SHOTHUT_MAC_CSC_LINK != '' }}
+        run: npm run desktop:build:mac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ inputs.version_name }}
+          path: |
+            dist/macos/*.dmg
+            dist/macos/*.zip

@@ -5,12 +5,17 @@
  * and download counts all still apply.
  */
 
+import { shareFilesNative } from "@/lib/native/files";
+import { isMobileApp } from "@/lib/native/platform";
+
 /** Share sheets reject large batches; 10 is a safe limit on iOS and Android. */
 export const SHARE_MAX_FILES = 10;
 const PARALLEL = 6;
 
 /** Whether this browser can share image files (iOS Safari 15+, Android Chrome; not desktop Firefox). */
 export function canShareImages(): boolean {
+  // The iPhone and Android apps share through the native sheet (Android web views have no Web Share API).
+  if (isMobileApp()) return true;
   try {
     if (typeof navigator === "undefined" || !navigator.canShare) return false;
     return navigator.canShare({ files: [new File([new Uint8Array(1)], "p.jpg", { type: "image/jpeg" })] });
@@ -73,6 +78,7 @@ export async function fetchPhotoFiles(eventId: string, photoIds: string[], onPro
 
 /** Opens the share sheet. Must run straight from a tap (browsers need a fresh user gesture). */
 export async function shareFiles(files: File[], title: string): Promise<"shared" | "cancelled"> {
+  if (isMobileApp()) return shareFilesNative(files, title);
   try {
     await navigator.share({ files, title });
     return "shared";

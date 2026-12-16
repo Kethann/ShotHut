@@ -79,6 +79,8 @@ export async function ingestPhoto(opts: {
   buffer: Buffer;
   filename: string | null;
   watermarkText: string;
+  /** false: the studio chose "upload as they are" — no face / quality scan (they can run it later). */
+  aiSort?: boolean;
 }): Promise<IngestResult> {
   const { event, buffer } = opts;
   if (!buffer.length) throw new HttpError(400, "Empty file.");
@@ -145,7 +147,9 @@ export async function ingestPhoto(opts: {
       notifyEventPhotos(event.id); // open galleries on this server show it now
       // Timeline position right away; faces / quality / bursts follow in the background indexer.
       await applyCaptureInfo(photoId, buffer, opts.filename).catch((e: unknown) => console.error("[capture-info]", e));
-      kickIndexer();
+      // Set before the indexer is kicked, so it never claims a photo the studio asked not to scan.
+      if (opts.aiSort === false) await q("update public.event_photos set index_status = 'skipped' where id = $1 and index_status = 'pending'", [photoId]);
+      else kickIndexer();
     }
     return { duplicate: r.duplicate, photo: toPublic(r.photo, event.allow_full_res_download) };
   } catch (e) {
@@ -163,28 +167,29 @@ export async function publicEventBySlug(slug: string) {
   return one<
     Pick<
       LiveEvent,
-      "id" | "tenant_id" | "title" | "event_slug" | "couple_names" | "event_date" | "venue_name" | "status" | "expires_at" | "allow_full_res_download" | "face_search" | "total_photos"
+      "id" | "tenant_id" | "title" | "event_slug" | "couple_names" | "event_date" | "venue_name" | "status" | "expires_at" | "allow_full_res_download" | "face_search" | "guest_selfie_only" | "total_photos"
     > & {
       is_public: boolean;
     }
   >(
     `select e.id, e.tenant_id, e.title, e.event_slug, e.couple_names, e.event_date, e.venue_name, e.status, e.expires_at,
-            e.allow_full_res_download, e.face_search, e.total_photos, public.live_event_is_public(e.id) as is_public
+            e.allow_full_res_download, e.face_search, e.guest_selfie_only, e.total_photos, public.live_event_is_public(e.id) as is_public
        from public.live_events e where e.event_slug = $1`,
     [slug],
   );
 }
 
 /** Newest first. The cursor is the last photo's id, so precision of timestamps never skips a photo. */
-export async function eventPhotosPage(eventId: string, allowFull: boolean, cursor: string | null, limit = PAGE_SIZE) {
+export async function eventPhotosPage(eventId: string, allowFull: boolean, cursor: string | null, limit = PAGE_SIZE, personId: string | null = null) {
   const after = isUuid(cursor) ? cursor : null;
   const rows = await q<EventPhoto>(
     `select id, thumb_url, full_res_url, width, height, captured_at from public.event_photos
       where event_id = $1
+        and ($4::uuid is null or exists (select 1 from public.detected_faces f where f.photo_id = event_photos.id and f.event_id = $1 and f.person_cluster_id = $4))
         and ($2::uuid is null or (captured_at, id) < (select c.captured_at, c.id from public.event_photos c where c.id = $2::uuid and c.event_id = $1))
       order by captured_at desc, id desc
       limit $3`,
-    [eventId, after, limit + 1],
+    [eventId, after, limit + 1, personId],
   );
   const page = rows.slice(0, limit);
   const last = page[page.length - 1];

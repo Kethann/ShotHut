@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { Download, Images } from "lucide-react";
 import { StudioFrame, UnavailablePage } from "@/components/gallery/studio-frame";
@@ -20,6 +20,7 @@ export default async function PhotoPage({ params }: { params: Promise<{ photoId:
   const f = await load((await params).photoId);
   if (!f) notFound();
   const { photo, studio } = f;
+  if (studio.guest_selfie_only) redirect(`/gallery/${studio.event_slug}`);
   if (!studio.is_public) return <UnavailablePage studio={studio} text="This gallery isn't available right now. Please contact the studio." />;
   return (
     <StudioFrame studio={studio}>

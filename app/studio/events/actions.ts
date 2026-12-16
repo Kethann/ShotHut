@@ -4,13 +4,15 @@ import { revalidatePath } from "next/cache";
 import { forgetCached } from "@/lib/micro-cache";
 import { z } from "zod";
 import { HttpError, requireCreator, writeBlockReason } from "@/lib/auth";
+import { requirePrivateGallerySetup } from "@/lib/guest-access";
+import { pairWaitingCamera } from "@/lib/camera/pair";
 import { one, pgRaised, q } from "@/lib/db";
 import { applyPreset, type ExpiryChoice, type ExpiryPreset } from "@/lib/expiry";
 import { kickIndexer } from "@/lib/photo-index/indexer";
 import { requireLiveEvents } from "@/lib/plan-gates";
 import { hashPassword } from "@/lib/password";
 import { rateLimit } from "@/lib/rate-limit";
-import { open, randomSecret, seal } from "@/lib/secret-box";
+import { randomSecret, seal } from "@/lib/secret-box";
 import { eventPrefix, storage } from "@/lib/storage";
 import type { LiveEvent } from "@/lib/types";
 import { slugify } from "@/lib/utils";
@@ -30,6 +32,12 @@ async function run<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
 
 const uuid = z.string().uuid();
 const presetSchema = z.enum(["7d", "30d", "1y", "6m", "2y", "never"]);
+const eventDate = z.string().refine((value) => {
+  if (value === "") return true;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}, "Enter a valid event date.").nullable().transform((value) => value || null);
 
 /** "never" = No expiry (null). */
 function expiryFor(choice: ExpiryChoice, current: string | null): Date | null {
@@ -45,12 +53,13 @@ async function ownEvent(tenantId: string, id: string): Promise<LiveEvent> {
 const CreateEvent = z.object({
   title: z.string().trim().min(1, "Event name is required").max(160),
   couple_names: z.string().trim().max(160).optional().default(""),
-  event_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable().or(z.literal("")).transform((v) => v || null),
+  event_date: eventDate.optional(),
   venue_name: z.string().trim().max(160).optional().default(""),
   expiry: presetSchema,
   allow_full_res_download: z.boolean(),
   watermark_enabled: z.boolean(),
   watermark_downloads: z.boolean().default(true),
+  guest_selfie_only: z.boolean().default(true),
 });
 export type CreateEventInput = z.input<typeof CreateEvent>;
 
@@ -61,6 +70,7 @@ export async function createLiveEvent(input: CreateEventInput): Promise<ActionRe
     if (block) throw new HttpError(402, block);
     requireLiveEvents(tenant);
     const d = CreateEvent.parse(input);
+    if (d.guest_selfie_only) requirePrivateGallerySetup();
     const expires = expiryFor(d.expiry, null);
     const password = randomSecret(10);
     const passwordHash = await hashPassword(password);
@@ -74,14 +84,14 @@ export async function createLiveEvent(input: CreateEventInput): Promise<ActionRe
       try {
         const row = await one<{ id: string }>(
           `insert into public.live_events (tenant_id, title, event_slug, couple_names, event_date, venue_name, expires_at,
-             ftp_username, ftp_password_hash, ftp_password_encrypted, allow_full_res_download, watermark_enabled, watermark_downloads)
-           values ($1, $2, $3, $4, $5::date, $6, $7::timestamptz, $8, $9, $10, $11, $12, $13) returning id`,
+             ftp_username, ftp_password_hash, ftp_password_encrypted, allow_full_res_download, watermark_enabled, watermark_downloads, guest_selfie_only)
+           values ($1, $2, $3, $4, $5::date, $6, $7::timestamptz, $8, $9, $10, $11, $12, $13, $14) returning id`,
           [
             tenant.id,
             d.title,
             slug,
             d.couple_names || null,
-            d.event_date,
+            d.event_date ?? null,
             d.venue_name || null,
             expires?.toISOString() ?? null,
             ftpUser,
@@ -90,6 +100,7 @@ export async function createLiveEvent(input: CreateEventInput): Promise<ActionRe
             d.allow_full_res_download,
             d.watermark_enabled,
             d.watermark_downloads,
+            d.guest_selfie_only,
           ],
         );
         revalidatePath("/studio/events");
@@ -103,13 +114,15 @@ export async function createLiveEvent(input: CreateEventInput): Promise<ActionRe
 }
 
 const UpdateEvent = z.object({
-  title: z.string().trim().min(1).max(160).optional(),
+  title: z.string().trim().min(1, "Event name is required.").max(160).optional(),
+  event_date: eventDate.optional(),
   couple_names: z.string().trim().max(160).nullable().optional(),
   venue_name: z.string().trim().max(160).nullable().optional(),
   allow_full_res_download: z.boolean().optional(),
   watermark_enabled: z.boolean().optional(),
   watermark_downloads: z.boolean().optional(),
   face_search: z.boolean().optional(),
+  guest_selfie_only: z.boolean().optional(),
   status: z.enum(["active", "paused"]).optional(),
 });
 export type UpdateEventInput = z.input<typeof UpdateEvent>;
@@ -119,6 +132,9 @@ export async function updateLiveEvent(id: string, input: UpdateEventInput): Prom
     const { tenant } = await requireCreator();
     const ev = await ownEvent(tenant.id, id);
     const d = UpdateEvent.parse(input);
+    if (d.guest_selfie_only) requirePrivateGallerySetup();
+    if ((d.guest_selfie_only ?? ev.guest_selfie_only) && !(d.face_search ?? ev.face_search))
+      throw new HttpError(400, "Turn off selfie-only guest access before disabling face search.");
     await q(
       `update public.live_events set
          title = coalesce($2, title),
@@ -128,7 +144,9 @@ export async function updateLiveEvent(id: string, input: UpdateEventInput): Prom
          watermark_enabled = coalesce($8, watermark_enabled),
          status = coalesce($9::public.live_event_status, status),
          watermark_downloads = coalesce($10, watermark_downloads),
-         face_search = coalesce($11, face_search)
+         face_search = coalesce($11, face_search),
+         guest_selfie_only = coalesce($12, guest_selfie_only),
+         event_date = case when $13::boolean then $14::date else event_date end
        where id = $1`,
       [
         ev.id,
@@ -142,6 +160,9 @@ export async function updateLiveEvent(id: string, input: UpdateEventInput): Prom
         d.status ?? null,
         d.watermark_downloads ?? null,
         d.face_search ?? null,
+        d.guest_selfie_only ?? null,
+        d.event_date !== undefined,
+        d.event_date ?? null,
       ],
     );
     if (d.face_search !== undefined && d.face_search !== ev.face_search) {
@@ -152,6 +173,7 @@ export async function updateLiveEvent(id: string, input: UpdateEventInput): Prom
       if (d.face_search) kickIndexer();
     }
     forgetCached(`ev:${ev.id}:`);
+    revalidatePath(`/gallery/${ev.event_slug}`);
     revalidatePath(`/studio/events/${ev.id}`);
     revalidatePath("/studio/events");
     return undefined;
@@ -167,6 +189,7 @@ export async function extendLiveEvent(id: string, preset: ExpiryChoice): Promise
       "update public.live_events set expires_at = $2::timestamptz, status = case when status = 'expired' then 'active' else status end where id = $1",
       [ev.id, next?.toISOString() ?? null],
     );
+    revalidatePath(`/gallery/${ev.event_slug}`);
     revalidatePath(`/studio/events/${ev.id}`);
     revalidatePath("/studio/events");
     return { expires_at: next?.toISOString() ?? null };
@@ -214,8 +237,21 @@ export async function deleteEventPhotos(eventId: string, photoIds: string[]): Pr
       await Promise.allSettled(people.filter((p) => !left.has(p.id) && p.avatar_r2_key).map((p) => store.deleteObject(p.avatar_r2_key!)));
     }
     forgetCached(`ev:${ev.id}:`);
+    revalidatePath(`/gallery/${ev.event_slug}`);
     revalidatePath(`/studio/events/${ev.id}`);
     return { deleted };
+  });
+}
+
+/** "Sort with AI" for photos uploaded "as they are": queue them for the face and quality scan. */
+export async function sortEventWithAi(eventId: string): Promise<ActionResult<{ queued: number }>> {
+  return run(async () => {
+    const { tenant } = await requireCreator();
+    const ev = await ownEvent(tenant.id, eventId);
+    const rows = await q<{ id: string }>("update public.event_photos set index_status = 'pending' where event_id = $1 and index_status = 'skipped' returning id", [ev.id]);
+    if (rows.length) kickIndexer();
+    revalidatePath(`/studio/events/${ev.id}`);
+    return { queued: rows.length };
   });
 }
 
@@ -227,6 +263,7 @@ export async function disconnectCamera(eventId: string, deviceId: string): Promi
       "update public.paired_devices set status = 'revoked', access_token_hash = null where id = $1 and event_id = $2 and tenant_id = $3",
       [uuid.parse(deviceId), ev.id, tenant.id],
     );
+    revalidatePath(`/gallery/${ev.event_slug}`);
     revalidatePath(`/studio/events/${ev.id}`);
     return undefined;
   });
@@ -240,37 +277,9 @@ export async function pairCamera(eventId: string, userCode: string, label: strin
     if (!(await rateLimit(`pair:${tenant.id}`, 20, 10 * 60_000))) throw new HttpError(429, "Too many codes tried. Wait a few minutes.");
     const code = z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code shown on the camera app.").parse(userCode);
     const name = z.string().trim().max(60).parse(label);
-    const d = await one<{ id: string }>(
-      `update public.paired_devices
-          set status = 'paired', tenant_id = $2, event_id = $3, camera_label = coalesce(nullif($4, ''), camera_label, 'Camera'), last_seen_at = now()
-        where user_code = $1 and status = 'pending' and code_expires_at > now()
-        returning id`,
-      [code, tenant.id, ev.id, name],
-    );
-    if (!d) throw new HttpError(404, "Code not found or expired. Ask the camera to show a new code.");
+    const d = await pairWaitingCamera(tenant.id, ev.id, code, name);
+    revalidatePath(`/gallery/${ev.event_slug}`);
     revalidatePath(`/studio/events/${ev.id}`);
     return { id: d.id };
-  });
-}
-
-/** Reveals the event's FTP password to the studio (decrypted on demand, never sent with the page). */
-export async function revealFtpPassword(eventId: string): Promise<ActionResult<{ password: string }>> {
-  return run(async () => {
-    const { tenant } = await requireCreator();
-    const ev = await ownEvent(tenant.id, eventId);
-    const password = open(ev.ftp_password_encrypted);
-    if (!password) throw new HttpError(500, "Couldn't read the FTP password. Reset it instead.");
-    return { password };
-  });
-}
-
-export async function resetFtpPassword(eventId: string): Promise<ActionResult<{ password: string }>> {
-  return run(async () => {
-    const { tenant, profile } = await requireCreator();
-    if (profile.role !== "creator_admin") throw new HttpError(403, "Only the studio owner can reset the FTP password.");
-    const ev = await ownEvent(tenant.id, eventId);
-    const password = randomSecret(10);
-    await q("update public.live_events set ftp_password_hash = $2, ftp_password_encrypted = $3 where id = $1", [ev.id, await hashPassword(password), seal(password)]);
-    return { password };
   });
 }

@@ -7,7 +7,7 @@ export function Card({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
 
 export function SectionTitle({ title, hint, action }: { title: string; hint?: string; action?: React.ReactNode }) {
   return (
-    <div className="mb-3.5 flex items-end justify-between gap-3">
+    <div className="mb-3.5 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
         <h2 className="text-[17px] font-semibold tracking-tight">{title}</h2>
         {hint ? <p className="mt-0.5 text-[13px] leading-snug text-white/50">{hint}</p> : null}

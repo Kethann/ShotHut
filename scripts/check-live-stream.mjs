@@ -43,9 +43,10 @@ try {
   let unsubscribed = 0;
   let accessReads = 0;
   let visible = true;
+  let restricted = false;
   let revokeOnSubscribe = false;
   const route = load("../app/api/events/[eventId]/stream/route.ts", {
-    "@/lib/db": { one: async () => ({ is_public: visible, allow_full_res_download: ++accessReads === 1 }) },
+    "@/lib/db": { one: async () => ({ is_public: visible, guest_selfie_only: restricted, allow_full_res_download: ++accessReads === 1 }) },
     "@/lib/live": live,
     "@/lib/live-feed": { subscribeEventPhotos: () => {
       if (revokeOnSubscribe) visible = false;
@@ -87,6 +88,9 @@ try {
   assert.equal(denied.status, 404);
 
   visible = true;
+  restricted = true;
+  assert.equal((await route.GET(new Request(`http://localhost/api/events/${eventId}/stream`), { params: Promise.resolve({ eventId }) })).status, 404, "restricted guests cannot open an unfiltered stream");
+  restricted = false;
   const signal = AbortSignal.abort();
   const aborted = await route.GET(new Request(`http://localhost/api/events/${eventId}/stream`, { signal }), { params: Promise.resolve({ eventId }) });
   assert.equal((await aborted.body.getReader().read()).done, true, "already aborted requests never subscribe");

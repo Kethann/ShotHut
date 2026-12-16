@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createLiveEvent } from "@/app/studio/events/actions";
+import { GuestAccessChoice } from "@/components/events/guest-access-choice";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Toggle } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
@@ -9,11 +10,7 @@ import { useToast } from "@/components/ui/toast";
 import { EVENT_PRESETS, NO_EXPIRY_LABEL, type ExpiryChoice } from "@/lib/expiry";
 import { cn } from "@/lib/utils";
 
-export function CreateEventSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const router = useRouter();
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
-  const [f, setF] = useState({
+const initialEvent = {
     title: "",
     couple_names: "",
     event_date: "",
@@ -22,30 +19,50 @@ export function CreateEventSheet({ open, onClose }: { open: boolean; onClose: ()
     allow_full_res_download: true,
     watermark_enabled: false,
     watermark_downloads: true,
-  });
+    guest_selfie_only: true,
+};
+
+export function CreateEventSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const router = useRouter();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [f, setF] = useState(initialEvent);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
-    const r = await createLiveEvent(f);
-    setBusy(false);
-    if (!r.ok) return toast(r.error, "error");
-    onClose();
-    router.push(`/studio/events/${r.data.id}`);
+    try {
+      const r = await createLiveEvent(f);
+      if (!r.ok) return toast(r.error, "error");
+      setF(initialEvent);
+      toast("Event created. Add photos or connect a camera to get started.");
+      onClose();
+      router.push(`/studio/events/${r.data.id}`);
+    } catch {
+      toast("Couldn't create the event. Check your connection and try again.", "error");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title="New live event">
-      <form onSubmit={submit} className="space-y-4">
+    <Sheet open={open} onClose={() => { if (!busy) onClose(); }} title="Create an event">
+      <form onSubmit={submit}><fieldset disabled={busy} className="space-y-5">
+        <p className="text-sm text-white/60">Name your event and choose who can see the photos. You can change these settings later.</p>
         <Field label="Event name">
           <Input required autoFocus value={f.title} maxLength={160} onChange={(e) => set("title", e.target.value)} placeholder="Ananya & Rohan · Sangeet" />
         </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Couple / host">
+        <GuestAccessChoice restricted={f.guest_selfie_only} onChange={(v) => set("guest_selfie_only", v)} />
+        <details className="rounded-2xl border border-white/10 p-4">
+          <summary className="cursor-pointer text-sm font-semibold">More options <span className="font-normal text-white/50">(optional)</span></summary>
+          <div className="mt-4 space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Couple / host (optional)">
             <Input value={f.couple_names} maxLength={160} onChange={(e) => set("couple_names", e.target.value)} placeholder="Ananya & Rohan" />
           </Field>
-          <Field label="Date">
+          <Field label="Date (optional)">
             <Input type="date" value={f.event_date} onChange={(e) => set("event_date", e.target.value)} />
           </Field>
         </div>
@@ -69,13 +86,16 @@ export function CreateEventSheet({ open, onClose }: { open: boolean; onClose: ()
             ))}
           </div>
         </div>
-        <Toggle label="Guests can download Full HD"  checked={f.allow_full_res_download} onChange={(v) => set("allow_full_res_download", v)} />
+        <Toggle label="Allow photo downloads" checked={f.allow_full_res_download} onChange={(v) => set("allow_full_res_download", v)} />
         <Toggle label="Watermark downloads"  checked={f.watermark_downloads} onChange={(v) => set("watermark_downloads", v)} />
         <Toggle label="Watermark previews too"  checked={f.watermark_enabled} onChange={(v) => set("watermark_enabled", v)} />
+          </div>
+        </details>
+        <p className="text-xs leading-relaxed text-white/55">{f.expiry === "never" ? "No gallery expiry" : `Gallery available for ${EVENT_PRESETS.find((p) => p.id === f.expiry)?.label ?? f.expiry}`} · {f.allow_full_res_download ? (f.watermark_downloads ? "Downloads include a watermark" : "Downloads allowed") : "Downloads off"}.</p>
         <Button type="submit" size="lg" className="w-full" loading={busy}>
-          Create event
+          {busy ? "Creating event…" : "Create event"}
         </Button>
-      </form>
+      </fieldset></form>
     </Sheet>
   );
 }

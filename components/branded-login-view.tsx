@@ -19,31 +19,31 @@ export function BrandedLoginView({
   const banner = branding.login_banner_url;
   return (
     <div
-      className={cn(themeClass(branding.theme_preset), "app-bg text-white", preview ? "h-full overflow-y-auto" : "min-h-dvh")}
+      className={cn(themeClass(branding.theme_preset), "text-white bg-ink-950 bg-[radial-gradient(ellipse_at_top,color-mix(in_srgb,var(--brand)_12%,transparent),transparent_65%)]", preview ? "h-full overflow-y-auto" : "min-h-dvh")}
       style={brandStyle(branding)}
     >
-      <div className={cn("mx-auto grid", preview ? "min-h-full" : "min-h-dvh", banner && !preview && "lg:grid-cols-2")}>
+      <div className={cn("mx-auto grid", preview ? "min-h-full" : "min-h-dvh", banner && "grid-rows-[auto_1fr]", banner && !preview && "lg:grid-cols-2 lg:grid-rows-1")}>
         {banner ? (
           <div className={cn("relative overflow-hidden", preview ? "h-44" : "h-56 lg:h-auto")}>
             <img src={banner} alt="" className="absolute inset-0 h-full w-full object-cover" />
             <div className="absolute inset-0 bg-gradient-to-t from-[var(--color-ink-950)] via-[color-mix(in_srgb,var(--color-ink-950)_30%,transparent)] to-transparent lg:bg-gradient-to-r" />
           </div>
         ) : null}
-        <div className={cn("mx-auto flex w-full max-w-md flex-col px-5 pb-8", banner ? "-mt-12 lg:mt-0 lg:justify-center" : "safe-top", "relative")}>
-          {top}
-          <div className={cn("flex items-center gap-3", banner ? "" : "mt-8")}>
+        <div className={cn("relative mx-auto flex w-full min-w-0 max-w-[500px] flex-col px-4 sm:px-6", preview ? "py-6" : "my-auto pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))]", banner && !preview && "-mt-12 lg:my-auto")}>
+          {top ? <div className="mb-5 flex items-center">{top}</div> : null}
+          <div className="rounded-[28px] border border-white/10 bg-ink-900/90 p-6 shadow-[0_24px_80px_-32px_rgba(0,0,0,0.55)] sm:p-9">
+          <div className="flex min-w-0 items-center gap-3">
             {branding.logo_url ? (
-              <img src={branding.logo_url} alt="" className="h-14 w-14 rounded-2xl bg-white/10 object-cover" />
+              <img src={branding.logo_url} alt="" className="h-11 w-11 shrink-0 rounded-xl bg-white/10 object-cover" />
             ) : (
-              <BrandMark className="h-14 w-14" />
+              <BrandMark className="h-11 w-11" />
             )}
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-[var(--brand)]">{branding.portal_title}</p>
-              <h1 className="text-2xl font-extrabold tracking-tight">{branding.login_heading}</h1>
-            </div>
+            <p className="min-w-0 break-words text-base font-semibold leading-snug tracking-tight">{branding.portal_title}</p>
           </div>
-          <p className="mt-3 text-sm text-white/60">{branding.login_subtext}</p>
-          <div className="mt-7">{children}</div>
+          <h1 className="mt-8 break-words font-display text-[2.5rem] leading-[1.1] tracking-tight">{branding.login_heading}</h1>
+          <p className="mt-3 text-sm leading-relaxed text-white/60">{branding.login_subtext}</p>
+          <div className="mt-8 min-w-0">{children}</div>
+          </div>
         </div>
       </div>
     </div>

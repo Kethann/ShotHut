@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ShotHut: oxblood background, ruby brand, brass gold. -->
+<resources>
+    <color name="colorPrimary">#C8102E</color>
+    <color name="colorPrimaryDark">#120305</color>
+    <color name="colorAccent">#E2BD78</color>
+    <color name="shothut_background">#120305</color>
+</resources>

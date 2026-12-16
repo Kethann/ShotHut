@@ -1,5 +1,5 @@
 import "server-only";
-import { applyPlanCatalog, type Discount, type DiscountScope, type PlanOverride } from "@/lib/billing";
+import { applyPlanCatalog, slabById, type Discount, type DiscountScope, type PlanOverride } from "@/lib/billing";
 import { q } from "@/lib/db";
 
 /**
@@ -24,6 +24,11 @@ interface PlanRow {
   white_label: boolean;
   best_for: string;
   is_active: boolean;
+  months: number;
+  mode: PlanOverride["mode"];
+  is_frozen: boolean;
+  is_deleted: boolean;
+  source_slab_id: string | null;
 }
 
 async function load(): Promise<void> {
@@ -40,6 +45,11 @@ async function load(): Promise<void> {
       whiteLabelPwa: x.white_label,
       bestFor: x.best_for,
       active: x.is_active,
+      months: x.months,
+      mode: x.mode,
+      frozen: x.is_frozen,
+      deleted: x.is_deleted,
+      sourceId: x.source_slab_id,
     }));
     applyPlanCatalog(rows);
     loadedAt = Date.now();
@@ -51,8 +61,8 @@ async function load(): Promise<void> {
 }
 
 /** Makes sure plans reflect the super admin's latest edits. Cheap: cached for 30 s. */
-export async function syncPlanCatalog(): Promise<void> {
-  if (Date.now() - loadedAt < TTL_MS) return;
+export async function syncPlanCatalog(planId?: string | null): Promise<void> {
+  if (Date.now() - loadedAt < TTL_MS && (!planId || slabById(planId))) return;
   pending ??= load().finally(() => {
     pending = null;
   });

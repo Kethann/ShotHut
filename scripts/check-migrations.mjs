@@ -119,6 +119,7 @@ if (left.n !== 0) throw new Error("device rows must go with the album");
 console.log("✓ views by device");
 
 // Camera sync: per-camera logins, the plan's camera limit, expiry, and freeing slots.
+await pg.query("update public.tenants set storage_used_bytes = 0, status = 'active' where id = $1", [t.id]);
 const mk = async (n, max, conn = "direct_ftp") =>
   one("select (public.create_camera_sync($1, $2, $3, 'Sony', 'Sony a7 IV', $4, 'Cam', $5, $6, $7, 'h', 's')).id as id", [
     t.id, ev.id, max, conn, `00000${n}`, `dev-code-${n}-${"x".repeat(30)}`, `ev_ci_00000${n}`,
@@ -181,6 +182,16 @@ await pg.query("update public.person_clusters set label = 'Meera' where id = $1"
 const m2 = (await one("select public.consolidate_person_clusters($1, 0.5) as r", [ev2.id])).r;
 if (m2.merges !== 0) throw new Error("groups the studio named differently must not merge");
 console.log("✓ face quality, auto-merge of split people");
+// "Upload as they are": 'skipped' is a valid state, the scan queue ignores it, and unknown states still fail.
+const skip = await qp(987654321);
+await pg.query("update public.event_photos set index_status = 'skipped' where id = $1", [skip]);
+const claimable = await one("select count(*)::int as n from public.event_photos where id = $1 and index_status = 'pending'", [skip]);
+if (claimable.n !== 0) throw new Error("skipped photo must not be queued for scanning");
+let badState = false;
+try { await pg.query("update public.event_photos set index_status = 'nonsense' where id = $1", [skip]); } catch { badState = true; }
+if (!badState) throw new Error("scan status must still be checked");
+await pg.query("update public.event_photos set index_status = 'pending' where id = $1 and index_status = 'skipped'", [skip]);
+console.log("✓ AI sorting can be skipped on upload and run later");
 // Erasure: one person, a whole event, and retention.
 const erased = (await one("select public.erase_person($1, $2) as r", [h1.cluster_id, t.id])).r;
 const faceLeft = await one("select count(*)::int n from public.detected_faces where person_cluster_id = $1", [h1.cluster_id]);
@@ -217,4 +228,11 @@ if (firstUpload.id !== retriedUpload.id) throw new Error("retry created a differ
 const uploadUsage = await one("select storage_used_bytes::int as used, (select count(*)::int from media_assets where project_id = $2) as assets from tenants where id = $1", [uploadTenant.id, uploadProject.id]);
 if (uploadUsage.used !== 100 || uploadUsage.assets !== 1) throw new Error("retry double-counted storage");
 console.log("✓ upload completion is idempotent, including after uploads are locked");
+const guestDefault = await one("select guest_selfie_only from public.live_events where id = $1", [ev.id]);
+if (!guestDefault.guest_selfie_only) throw new Error("new events must default to selfie-only");
+let faceGuard = false;
+try { await pg.query("update public.live_events set face_search = false where id = $1", [ev.id]); } catch { faceGuard = true; }
+if (!faceGuard) throw new Error("restricted events cannot disable face search");
+await pg.query("update public.live_events set guest_selfie_only = false, face_search = false where id = $1", [ev.id]);
+console.log("Guest defaults and face-search consistency pass");
 await pg.close();

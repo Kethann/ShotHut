@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { serverEnv } from "@/lib/env";
+import { authCookieOptions, REMEMBER_COOKIE } from "@/lib/auth-persistence";
 
 /** Cloud mode only: request-scoped client acting as the signed-in user. */
 export async function supabaseServer(): Promise<SupabaseClient> {
@@ -12,7 +13,8 @@ export async function supabaseServer(): Promise<SupabaseClient> {
       getAll: () => store.getAll(),
       setAll: (list: { name: string; value: string; options: CookieOptions }[]) => {
         try {
-          for (const { name, value, options } of list) store.set(name, value, options);
+          const remember = store.get(REMEMBER_COOKIE)?.value === "1";
+          for (const { name, value, options } of list) store.set(name, value, authCookieOptions(options, remember));
         } catch {
           // Server Component: middleware refreshes the session instead.
         }

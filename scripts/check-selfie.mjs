@@ -22,10 +22,12 @@ try {
 
   class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
   let modelsAvailable = true;
+  let grants = 0;
   const dependencies = {
     "@/lib/auth": { HttpError, jsonError: (e) => Response.json({ error: e.message }, { status: e.status ?? 500 }) },
     "@/lib/db": { one: async (sql, params) => sql.startsWith("select face_search") ? { face_search: true } : (await pg.query(sql, params)).rows[0] ?? null },
-    "@/lib/people": { eventAccess: async () => ({}) },
+    "@/lib/people": { eventAccess: async () => ({ studio: { guest_selfie_only: true }, isStudio: false }) },
+    "@/lib/guest-access": { requirePrivateGallerySetup() {}, grantGuestMatch: async (event, person) => { assert.equal(event, eventId); assert.equal(person, cluster); grants++; } },
     "@/lib/photo-index/faces": {
       facesAvailable: () => modelsAvailable,
       analyseSelfie: async () => ({ face: { embedding: [1, ...Array(511).fill(0)] } }),
@@ -53,8 +55,10 @@ try {
   assert.equal(singlePhoto.status, 200);
   assert.equal((await singlePhoto.json()).reason, "no_match", "two weak detections in one photo do not count as two photo votes");
   await pg.query("insert into detected_faces values ($1,$2,$3,$4::vector)", [cluster, "44444444-4444-4444-8444-444444444444", eventId, JSON.stringify(embedding)]);
+  assert.equal(grants, 0, "failed matches never grant access");
   const twoPhotos = await send(form());
   assert.equal(twoPhotos.status, 200);
   assert.equal((await twoPhotos.json()).person?.id, cluster, "weak matches in two distinct photos can agree");
+  assert.equal(grants, 1, "successful match grants only the matched person");
   console.log("✓ Selfie validation and distinct-photo match voting");
 } finally { await pg.close(); }

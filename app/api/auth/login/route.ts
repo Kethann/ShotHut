@@ -8,7 +8,7 @@ import { localSecret, SESSION_COOKIE, SESSION_TTL_S, signToken } from "@/lib/ses
 
 export const runtime = "nodejs";
 
-const Body = z.object({ email: z.string().email().max(200), password: z.string().min(1).max(200) });
+const Body = z.object({ email: z.string().email().max(200), password: z.string().min(1).max(200), remember: z.boolean().default(false) });
 
 /** Local mode only. Cloud mode signs in with Supabase Auth in the browser. */
 export async function POST(req: Request) {
@@ -31,6 +31,6 @@ export async function POST(req: Request) {
   const token = await signToken({ sub: user.id, email: user.email, exp }, localSecret());
   // Secure on https (incl. behind a proxy); plain http stays usable for phones testing on the LAN.
   const https = (req.headers.get("x-forwarded-proto") ?? new URL(req.url).protocol.replace(":", "")) === "https";
-  (await cookies()).set(SESSION_COOKIE, token, { httpOnly: true, sameSite: "lax", path: "/", maxAge: SESSION_TTL_S, secure: https });
+  (await cookies()).set(SESSION_COOKIE, token, { httpOnly: true, sameSite: "lax", path: "/", ...(parsed.data.remember ? { maxAge: SESSION_TTL_S } : {}), secure: https });
   return Response.json({ ok: true });
 }

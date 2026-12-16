@@ -23,6 +23,7 @@ export interface EventStudio {
   event_slug: string;
   event_title: string;
   couple_names: string | null;
+  guest_selfie_only: boolean;
   allow_full_res_download: boolean;
   watermark_downloads: boolean;
   is_public: boolean;
@@ -40,7 +41,7 @@ export interface EventStudio {
 type RawEventStudio = Omit<EventStudio, "branding" | "white_label"> & { plan_slab_id: string | null; branding_config: Partial<BrandingConfig> | null; logo_url: string | null };
 
 const EVENT_STUDIO_SQL = `
-  select e.id as event_id, e.event_slug, e.title as event_title, e.couple_names, e.allow_full_res_download, e.watermark_downloads,
+  select e.id as event_id, e.event_slug, e.title as event_title, e.couple_names, e.allow_full_res_download, e.watermark_downloads, e.guest_selfie_only,
          public.live_event_is_public(e.id) as is_public,
          t.id as tenant_id, t.name as studio_name, t.custom_domain, t.whatsapp_number, t.instagram_handle, t.website_url,
          t.branding_config, t.logo_url, t.plan_slab_id
@@ -54,7 +55,9 @@ function shape(r: RawEventStudio | null): EventStudio | null {
 
 export async function eventStudioById(eventId: string) {
   await syncPlanCatalog();
-  return shape(await one<RawEventStudio>(`${EVENT_STUDIO_SQL} where e.id = $1`, [eventId]));
+  const row = await one<RawEventStudio>(`${EVENT_STUDIO_SQL} where e.id = $1`, [eventId]);
+  await syncPlanCatalog(row?.plan_slab_id);
+  return shape(row);
 }
 
 export async function photoWithStudio(photoId: string) {

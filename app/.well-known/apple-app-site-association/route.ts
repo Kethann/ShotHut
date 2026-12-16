@@ -1,9 +1,10 @@
-/** iOS Universal Links: album & gallery links open in the app when it's installed. */
-export const dynamic = "force-static";
+/** iOS Universal Links: every QR / share link (albums, galleries, picked photos) opens in the app when installed. */
+// Read at request time: the key fingerprints / team id are usually set on the live server, not at build time.
+export const dynamic = "force-dynamic";
 
 export function GET() {
   const team = process.env.APPLE_TEAM_ID;
-  const bundle = process.env.IOS_BUNDLE_ID || "app.arliving.viewer";
+  const bundle = process.env.IOS_BUNDLE_ID || "com.shothut.app";
   const body = team
     ? {
         applinks: {
@@ -13,6 +14,9 @@ export function GET() {
               components: [
                 { "/": "/v/*", comment: "AR albums" },
                 { "/": "/gallery/*", comment: "Live event galleries" },
+                { "/": "/e/*", comment: "Short event links" },
+                { "/": "/s/*", comment: "Picked photos and studio event links" },
+                { "/": "/d/*", comment: "One photo" },
                 { "/": "/scan", comment: "Scanner" },
               ],
             },

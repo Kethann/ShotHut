@@ -8,7 +8,7 @@ import { Card, SectionTitle } from "@/components/ui/card";
 import { Field, Input, Select, Toggle } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
-import { applyPlanCatalog, formatGb, formatInr, GB, CURRENT_PLANS, type PlanOverride, renewalQuote, slabById, upgradeQuote, upgradeOptions } from "@/lib/billing";
+import { applyPlanCatalog, formatGb, formatInr, GB, CURRENT_PLANS, type PlanOverride, renewalQuote, slabById, upgradeOptions } from "@/lib/billing";
 import type { FeatureFlags, PaymentGateway, TenantStatus } from "@/lib/types";
 import { cn, formatDate } from "@/lib/utils";
 
@@ -41,6 +41,7 @@ export function TenantActions({ tenant, catalog }: { tenant: TenantPlanState; ca
   const [pending, start] = useTransition();
   const [flags, setFlags] = useState(tenant.feature_flags);
 
+  const active = new Date(tenant.subscription_end).getTime() > Date.now();
   const current = slabById(tenant.plan_slab_id);
   const ownedAddonGb = Math.floor(tenant.addon_storage_bytes / GB);
   const bigger = upgradeOptions(current, tenant.plan_storage_bytes);
@@ -53,16 +54,15 @@ export function TenantActions({ tenant, catalog }: { tenant: TenantPlanState; ca
 
   const slab = slabById(slabId) ?? CURRENT_PLANS[0]!;
   const quote = useMemo(() => {
-    if (sheet === "upgrade") return { total: upgradeQuote(current, slab, tenant.subscription_end).amountInr, newLimit: slab.baseGb * GB + tenant.addon_storage_bytes + tenant.bonus_storage_bytes };
     const r = renewalQuote(slab, keepGb);
     return { total: r.totalInr, plan: r.planInr, addon: r.addonInr, newLimit: slab.baseGb * GB + Math.min(keepGb * GB, tenant.addon_storage_bytes) + tenant.bonus_storage_bytes };
-  }, [sheet, current, slab, keepGb, tenant]);
+  }, [slab, keepGb, tenant]);
 
   function openSheet(kind: "renew" | "upgrade") {
     const s = kind === "upgrade" ? (bigger[0] ?? CURRENT_PLANS[0]!) : (current && !current.legacy ? current : CURRENT_PLANS[0]!);
     setSlabId(s.id);
     setKeepGb(ownedAddonGb);
-    setAmount(kind === "upgrade" ? upgradeQuote(current, s, tenant.subscription_end).amountInr : renewalQuote(s, ownedAddonGb).totalInr);
+    setAmount(renewalQuote(s, ownedAddonGb).totalInr);
     setRef("");
     setSheet(kind);
   }
@@ -70,7 +70,7 @@ export function TenantActions({ tenant, catalog }: { tenant: TenantPlanState; ca
     const s = slabById(id);
     if (!s) return;
     setSlabId(id);
-    setAmount(sheet === "upgrade" ? upgradeQuote(current, s, tenant.subscription_end).amountInr : renewalQuote(s, keep).totalInr);
+    setAmount(renewalQuote(s, keep).totalInr);
   }
 
   function act(fn: () => Promise<ActionResult>, ok: string) {
@@ -91,11 +91,11 @@ export function TenantActions({ tenant, catalog }: { tenant: TenantPlanState; ca
       <Card className="space-y-2">
         <SectionTitle title="Plan & access" hint={`${current?.label ?? "Custom plan"} · until ${formatDate(tenant.subscription_end)}`} />
         <Button variant="primary" className={cn(big, "w-full")} onClick={() => openSheet("renew")}>
-          <CalendarPlus className="h-5 w-5" /> Renew plan
+          <CalendarPlus className="h-5 w-5" /> {active ? "Choose next plan" : "Renew plan"}
         </Button>
-        {bigger.length ? (
+        {bigger.length && active ? (
           <Button variant="glass" className={cn(big, "w-full")} onClick={() => openSheet("upgrade")}>
-            <ArrowUpCircle className="h-5 w-5" /> Upgrade plan now
+            <ArrowUpCircle className="h-5 w-5" /> Schedule upgrade
           </Button>
         ) : null}
         <Button
@@ -179,7 +179,7 @@ export function TenantActions({ tenant, catalog }: { tenant: TenantPlanState; ca
             ))}
           </div>
 
-          {sheet === "renew" && ownedAddonGb > 0 ? (
+          {!active && ownedAddonGb > 0 ? (
             <div className="rounded-2xl bg-white/6 p-4">
               <p className="text-sm font-semibold">Extra storage to keep</p>
               <p className="mb-3 text-xs text-white/55">They bought {ownedAddonGb} GB extra this term. It renews with the plan unless you drop it.</p>
@@ -204,21 +204,20 @@ export function TenantActions({ tenant, catalog }: { tenant: TenantPlanState; ca
           ) : null}
 
           <div className="space-y-1.5 rounded-2xl bg-white/6 px-4 py-3 text-sm">
-            {sheet === "renew" && "plan" in quote ? (
+            {
               <>
                 <p className="flex justify-between"><span className="text-white/60">{slab.label}</span><span className="tabular-nums">{formatInr(quote.plan ?? 0)}</span></p>
                 {keepGb > 0 ? <p className="flex justify-between"><span className="text-white/60">Extra {keepGb} GB × {slab.months} months</span><span className="tabular-nums">{formatInr(quote.addon ?? 0)}</span></p> : null}
               </>
-            ) : (
-              <p className="flex justify-between"><span className="text-white/60">Difference for the months left</span><span className="tabular-nums">{formatInr(quote.total)}</span></p>
-            )}
+            }
             <p className="flex justify-between border-t border-white/10 pt-1.5 font-bold"><span>Suggested price</span><span className="tabular-nums">{formatInr(quote.total)}</span></p>
             <p className={cn("text-xs", belowUsed ? "text-rose-200" : "text-white/50")}>
               Storage after: {formatGb(quote.newLimit)} GB{belowUsed ? ` — below the ${formatGb(tenant.storage_used_bytes)} GB they use, so uploads stop until they free space.` : ""}
-              {sheet === "renew" ? " · Time is added after the current end date." : " · End date stays the same."}
+              {active ? " · Starts at next renewal. Current benefits stay unchanged." : " · A new billing period starts now."}
             </p>
           </div>
 
+          {!active ? <>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Amount received (₹)">
               <Input type="number" min={0} inputMode="numeric" value={amount} onChange={(e) => setAmount(Math.max(0, Number(e.target.value)))} />
@@ -234,6 +233,7 @@ export function TenantActions({ tenant, catalog }: { tenant: TenantPlanState; ca
           <Field label="Payment reference (UTR)" hint="Optional">
             <Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Optional" />
           </Field>
+          </> : <p className="text-sm text-white/60">No charge now. The studio will confirm and pay at renewal on {formatDate(tenant.subscription_end)}. Current prices are estimates until renewal.</p>}
           <Button
             size="lg"
             className="w-full"
@@ -246,15 +246,15 @@ export function TenantActions({ tenant, catalog }: { tenant: TenantPlanState; ca
                     kind: sheet === "upgrade" ? "upgrade" : "renew",
                     slab_id: slabId,
                     keep_addon_gb: keepGb,
-                    amount_inr: amount,
+                    amount_inr: active ? 0 : amount,
                     gateway,
-                    payment_ref: ref,
+                    payment_ref: active ? "" : ref,
                   }),
-                sheet === "upgrade" ? "Plan upgraded." : "Plan renewed.",
+                active ? "Plan scheduled. No payment recorded." : "Plan renewed.",
               )
             }
           >
-            {sheet === "upgrade" ? `Upgrade · ${formatInr(amount)}` : `Renew · ${formatInr(amount)}`}
+            {active ? "Schedule for next renewal" : `Renew · ${formatInr(amount)}`}
           </Button>
         </div>
       </Sheet>

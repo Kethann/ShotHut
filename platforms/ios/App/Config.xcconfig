@@ -1,0 +1,8 @@
+// ShotHut iOS settings. Edit before archiving for the App Store (or let CI pass them on the command line).
+// The live site's host name, for Universal Links (no https://).
+SHOTHUT_APP_HOST = shothut.invalid
+// Shown on the App Store as the version; raise CURRENT_PROJECT_VERSION for every upload.
+MARKETING_VERSION = 1.0.0
+CURRENT_PROJECT_VERSION = 1
+// Your Apple Developer Team ID (10 characters) for signing.
+// DEVELOPMENT_TEAM = ABCDE12345

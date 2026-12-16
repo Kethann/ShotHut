@@ -84,6 +84,7 @@ export const localDriver: StorageDriver = {
     return 1;
   },
   publicUrl(key) {
+    if (/^tenants\/[^/]+\/events\//.test(key)) return `/api/event-media/${key}`;
     return `/api/local-media/file/${key}`;
   },
 };

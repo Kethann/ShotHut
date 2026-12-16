@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/app-shell";
 import { PlansManager, type DiscountRowView, type PlanView } from "@/components/admin/plans-manager";
 import { requireSuperAdminPage } from "@/lib/auth";
-import { builtInPlan, EDITABLE_PLAN_IDS, PLAN_SLABS } from "@/lib/billing";
+import { builtInPlan, PLAN_SLABS } from "@/lib/billing";
 import { q } from "@/lib/db";
 import { planCatalog } from "@/lib/plans";
 
@@ -31,15 +31,15 @@ export default async function PlansPage() {
     ),
     q<{ id: string; name: string }>("select id, name from public.tenants order by name limit 2000"),
     q<{ plan_slab_id: string; n: number }>(
-      "select plan_slab_id, count(*)::int as n from public.tenants where plan_slab_id is not null group by plan_slab_id",
+      "select coalesce(renewal_plan_id, plan_slab_id) as plan_slab_id, count(*)::int as n from public.tenants where plan_slab_id is not null group by coalesce(renewal_plan_id, plan_slab_id)",
     ),
   ]);
   const studios = Object.fromEntries(onPlan.map((r) => [r.plan_slab_id, Number(r.n)]));
 
-  const plans: PlanView[] = EDITABLE_PLAN_IDS.map((id) => {
+  const plans: PlanView[] = catalog.filter((p) => !p.frozen && !p.deleted).map((o) => {
+    const id = o.id;
     const s = PLAN_SLABS.find((x) => x.id === id)!;
-    const o = catalog.find((x) => x.id === id);
-    const b = builtInPlan(id)!;
+    const b = builtInPlan(id);
     return {
       id,
       label: s.label,
@@ -53,8 +53,8 @@ export default async function PlansPage() {
       bestFor: s.bestFor,
       mode: s.mode,
       active: o ? o.active : true,
-      edited: Boolean(o),
-      builtIn: { label: b.label, priceInr: b.priceInr, baseGb: b.baseGb },
+      edited: !!b && (b.label !== s.label || b.priceInr !== s.priceInr || b.baseGb !== s.baseGb || b.cameras !== s.cameras || b.arAlbumsPerYear !== s.arAlbumsPerYear || b.customDomain !== s.customDomain || b.whiteLabelPwa !== s.whiteLabelPwa || b.months !== s.months || b.mode !== s.mode),
+      builtIn: b ? { label: b.label, priceInr: b.priceInr, baseGb: b.baseGb } : null,
       studios: studios[id] ?? 0,
     };
   });

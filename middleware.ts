@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { localSecret, SESSION_COOKIE, verifyToken } from "@/lib/session-token";
+import { authCookieOptions, REMEMBER_COOKIE } from "@/lib/auth-persistence";
 
 const ROOT = (process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "localhost").toLowerCase();
 const IS_LOCAL = process.env.NEXT_PUBLIC_APP_MODE !== "cloud";
@@ -42,7 +43,8 @@ export async function middleware(req: NextRequest) {
       setAll: (list: { name: string; value: string; options: CookieOptions }[]) => {
         for (const { name, value } of list) req.cookies.set(name, value);
         res = NextResponse.next({ request: req });
-        for (const { name, value, options } of list) res.cookies.set(name, value, options);
+        const remember = req.cookies.get(REMEMBER_COOKIE)?.value === "1";
+        for (const { name, value, options } of list) res.cookies.set(name, value, authCookieOptions(options, remember));
       },
     },
   });

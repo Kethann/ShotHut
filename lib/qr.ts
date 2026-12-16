@@ -1,5 +1,7 @@
 "use client";
 import QRCode from "qrcode";
+import { saveBlobInApp } from "@/lib/native/files";
+import { isMobileApp } from "@/lib/native/platform";
 
 /** High-DPI print-ready QR exports. 2048px PNG ≈ 7 cm at 750 dpi. */
 export async function qrPng(text: string, size = 2048): Promise<string> {
@@ -25,6 +27,13 @@ export async function qrPdf(text: string, title: string, subtitle: string): Prom
 }
 
 export function downloadBlob(blob: Blob | string, filename: string) {
+  // In the iPhone / Android apps there is no download bar: hand the file to the share sheet instead.
+  if (isMobileApp()) {
+    void (typeof blob === "string" ? fetch(blob).then((r) => r.blob()) : Promise.resolve(blob))
+      .then((b) => saveBlobInApp(b, filename))
+      .catch(() => window.alert("Couldn't save the file. Try again."));
+    return;
+  }
   const url = typeof blob === "string" ? blob : URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

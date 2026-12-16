@@ -1,0 +1,34 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { HttpError } from "@/lib/auth";
+import type { Query } from "@/lib/db";
+import type { PlanSlab } from "@/lib/billing";
+
+export async function planForSale(query: Query, id: string): Promise<PlanSlab> {
+  const [plan] = await query<PlanSlab>(`select slab_id as id, label, price_inr as "priceInr", base_gb as "baseGb",
+    cameras, ar_albums_per_year as "arAlbumsPerYear", custom_domain as "customDomain", white_label as "whiteLabelPwa",
+    best_for as "bestFor", months, mode, case when months = 6 then '6_months' else '12_months' end as cycle
+    from public.plan_settings where slab_id = $1 and is_active and not is_deleted and not is_frozen`, [id]);
+  if (!plan) throw new HttpError(400, "That plan is no longer available. Choose a current plan.");
+  return plan;
+}
+
+/** The catalog, checkout and provisioning share this lock before taking tenant locks. */
+export async function lockPlanCatalog(query: Query) {
+  await query("select pg_advisory_xact_lock(hashtext('shothut-plan-catalog'))");
+}
+
+/** An immutable copy used by paid subscriptions and orders already at checkout. */
+export async function freezePlan(query: Query, id: string): Promise<string> {
+  const version = `paid_${randomUUID().replace(/-/g, "")}`;
+  const rows = await query<{ slab_id: string }>(
+    `insert into public.plan_settings (slab_id, label, price_inr, base_gb, cameras, ar_albums_per_year,
+       custom_domain, white_label, best_for, is_active, months, mode, is_frozen, source_slab_id)
+     select $2, label, price_inr, base_gb, cameras, ar_albums_per_year, custom_domain, white_label, best_for,
+       false, months, mode, true, coalesce(source_slab_id, slab_id)
+       from public.plan_settings where slab_id = $1 and not is_frozen and not is_deleted
+     returning slab_id`, [id, version],
+  );
+  if (!rows.length) throw new HttpError(400, "That plan is no longer available. Choose a current plan.");
+  return version;
+}

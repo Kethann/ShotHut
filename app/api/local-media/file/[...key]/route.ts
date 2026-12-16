@@ -11,6 +11,10 @@ export async function GET(req: Request, ctx: { params: Promise<{ key: string[] }
   if (!IS_LOCAL) return new Response("Not found", { status: 404 });
   const key = (await ctx.params).key.join("/");
   if (!isValidKey(key)) return new Response("Not found", { status: 404 });
+  if (/^tenants\/[^/]+\/events\//.test(key)) {
+    const { GET } = await import("@/app/api/event-media/[...key]/route");
+    return GET(req, ctx);
+  }
   const file = keyToPath(key);
   let size: number;
   try {

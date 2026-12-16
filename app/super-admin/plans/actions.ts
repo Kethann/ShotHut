@@ -1,9 +1,11 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { HttpError, requireSuperAdmin } from "@/lib/auth";
-import { builtInPlan, EDITABLE_PLAN_IDS, formatInr, r2YearlyCostInr, GST_RATE, storageMargin } from "@/lib/billing";
-import { q } from "@/lib/db";
+import { builtInPlan, formatInr, r2YearlyCostInr, GST_RATE, storageMargin } from "@/lib/billing";
+import { q, tx } from "@/lib/db";
+import { freezePlan, lockPlanCatalog } from "@/lib/plan-versions";
 import { reloadPlanCatalog } from "@/lib/plans";
 
 export type PlanActionResult = { ok: true } | { ok: false; error: string };
@@ -23,7 +25,7 @@ async function run(fn: () => Promise<void>): Promise<PlanActionResult> {
 }
 
 const PlanInput = z.object({
-  id: z.string().refine((v) => EDITABLE_PLAN_IDS.includes(v), "Unknown plan."),
+  id: z.string().regex(/^[a-z0-9_-]{1,40}$/, "Unknown plan."),
   label: z.string().trim().min(1, "Give the plan a name.").max(60, "Keep the name under 60 characters."),
   priceInr: z.number().int("Price must be whole rupees.").min(1, "Price must be at least ₹1.").max(10_000_000),
   baseGb: z.number().int("Storage must be whole GB.").min(1, "Storage must be at least 1 GB.").max(1_000_000),
@@ -33,33 +35,66 @@ const PlanInput = z.object({
   whiteLabelPwa: z.boolean(),
   bestFor: z.string().trim().max(160, "Keep the description under 160 characters."),
   active: z.boolean(),
+  months: z.union([z.literal(6), z.literal(12)]).default(12),
+  mode: z.enum(["all_in_one", "live_only", "ar_only"]).default("all_in_one"),
 });
 export type PlanInput = z.infer<typeof PlanInput>;
 
-export async function savePlan(input: PlanInput): Promise<PlanActionResult> {
-  return run(async () => {
+async function persistPlan(input: PlanInput, creating = false) {
     const admin = await requireSuperAdmin();
     const d = PlanInput.parse(input);
-    const months = builtInPlan(d.id)!.months;
-    if (storageMargin(d.priceInr, d.baseGb, months) < 1) {
-      const floor = Math.ceil(r2YearlyCostInr(d.baseGb) * (months / 12) * (1 + GST_RATE));
+    if (d.mode === "ar_only") d.cameras = 0;
+    if (d.mode === "live_only") d.arAlbumsPerYear = 0;
+    if (storageMargin(d.priceInr, d.baseGb, d.months) < 1) {
+      const floor = Math.ceil(r2YearlyCostInr(d.baseGb) * (d.months / 12) * (1 + GST_RATE));
       throw new HttpError(400, `At ${d.baseGb} GB this plan costs more to store than it earns. Charge at least ${formatInr(floor)}, or give less storage.`);
     }
-    if (!d.active) {
-      const off = new Set((await q<{ slab_id: string }>("select slab_id from public.plan_settings where not is_active")).map((r) => r.slab_id));
-      if (!EDITABLE_PLAN_IDS.some((id) => id !== d.id && !off.has(id))) throw new HttpError(400, "Keep at least one plan on sale.");
-    }
-    await q(
+    await tx(async (query) => {
+      await lockPlanCatalog(query);
+      if (!creating) {
+        const [existing] = await query("select slab_id from public.plan_settings where slab_id = $1 and not is_frozen and not is_deleted", [d.id]);
+        if (!existing) throw new HttpError(404, "Plan not found.");
+        const version = await freezePlan(query, d.id);
+        // Repoint existing subscribers to the unchanged version. No money or storage is touched.
+        await query("update public.tenants set plan_slab_id = $2 where plan_slab_id = $1", [d.id, version]);
+      }
+      if (!d.active) {
+        const [other] = await query("select slab_id from public.plan_settings where slab_id <> $1 and is_active and not is_frozen and not is_deleted limit 1", [d.id]);
+        if (!other) throw new HttpError(400, "Keep at least one plan on sale.");
+      }
+      await query(
       `insert into public.plan_settings
-         (slab_id, label, price_inr, base_gb, cameras, ar_albums_per_year, custom_domain, white_label, best_for, is_active, updated_at, updated_by)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, now(), $11)
+         (slab_id, label, price_inr, base_gb, cameras, ar_albums_per_year, custom_domain, white_label, best_for, is_active, updated_at, updated_by, months, mode)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, now(), $11,$12,$13)
        on conflict (slab_id) do update set
          label = excluded.label, price_inr = excluded.price_inr, base_gb = excluded.base_gb, cameras = excluded.cameras,
          ar_albums_per_year = excluded.ar_albums_per_year, custom_domain = excluded.custom_domain,
          white_label = excluded.white_label, best_for = excluded.best_for, is_active = excluded.is_active,
-         updated_at = now(), updated_by = excluded.updated_by`,
-      [d.id, d.label, d.priceInr, d.baseGb, d.cameras, d.arAlbumsPerYear, d.customDomain, d.whiteLabelPwa, d.bestFor, d.active, admin.profile.id],
+         updated_at = now(), updated_by = excluded.updated_by, months = excluded.months, mode = excluded.mode`,
+      [d.id, d.label, d.priceInr, d.baseGb, d.cameras, d.arAlbumsPerYear, d.customDomain, d.whiteLabelPwa, d.bestFor, d.active, admin.profile.id, d.months, d.mode],
     );
+    });
+    await reloadPlanCatalog();
+}
+
+export async function savePlan(input: PlanInput): Promise<PlanActionResult> {
+  return run(() => persistPlan(input));
+}
+
+export async function createPlan(input: Omit<PlanInput, "id">): Promise<PlanActionResult> {
+  return run(() => persistPlan({ ...input, id: `custom_${randomUUID().replace(/-/g, "")}` }, true));
+}
+
+export async function deletePlan(id: string): Promise<PlanActionResult> {
+  return run(async () => {
+    await requireSuperAdmin();
+    await tx(async (query) => {
+      await lockPlanCatalog(query);
+      const [other] = await query("select slab_id from public.plan_settings where slab_id <> $1 and is_active and not is_frozen and not is_deleted limit 1", [id]);
+      if (!other) throw new HttpError(400, "Keep at least one plan on sale.");
+      const rows = await query("update public.plan_settings set is_active = false, is_deleted = true, updated_at = now() where slab_id = $1 and not is_frozen returning slab_id", [id]);
+      if (!rows.length) throw new HttpError(404, "Plan not found.");
+    });
     await reloadPlanCatalog();
   });
 }
@@ -67,10 +102,9 @@ export async function savePlan(input: PlanInput): Promise<PlanActionResult> {
 /** Back to the built-in values. Refused if that would take the last plan off sale (it never does: built-ins are on sale). */
 export async function resetPlan(id: string): Promise<PlanActionResult> {
   return run(async () => {
-    await requireSuperAdmin();
-    if (!EDITABLE_PLAN_IDS.includes(id)) throw new HttpError(400, "Unknown plan.");
-    await q("delete from public.plan_settings where slab_id = $1", [id]);
-    await reloadPlanCatalog();
+    const plan = builtInPlan(id);
+    if (!plan) throw new HttpError(400, "This custom plan has no built-in defaults.");
+    await persistPlan({ ...plan, months: plan.months as 6 | 12, active: !plan.legacy });
   });
 }
 

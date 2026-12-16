@@ -4,6 +4,8 @@ import { useState, useTransition } from "react";
 import { Pause, Pencil, Play, Plus, RotateCcw, Tag, Trash2 } from "lucide-react";
 import {
   createDiscount,
+  createPlan,
+  deletePlan,
   deleteDiscount,
   resetPlan,
   savePlan,
@@ -33,7 +35,7 @@ export interface PlanView {
   mode: FeatureMode;
   active: boolean;
   edited: boolean;
-  builtIn: { label: string; priceInr: number; baseGb: number };
+  builtIn: { label: string; priceInr: number; baseGb: number } | null;
   studios: number;
 }
 
@@ -60,11 +62,15 @@ function useAction() {
   const [pending, start] = useTransition();
   function act(fn: () => Promise<PlanActionResult>, done: string, after?: () => void) {
     start(async () => {
+      try {
       const r = await fn();
       if (!r.ok) return toast(r.error, "error");
       toast(done);
       after?.();
       router.refresh();
+      } catch {
+        toast("Couldn't save. Check your connection and try again.", "error");
+      }
     });
   }
   return { pending, act };
@@ -80,15 +86,17 @@ export function PlansManager({
   tenants: { id: string; name: string }[];
 }) {
   const [editing, setEditing] = useState<PlanView | null>(null);
+  const [newPlan, setNewPlan] = useState(false);
+  const [showOlder, setShowOlder] = useState(false);
   const [creating, setCreating] = useState(false);
   const { pending, act } = useAction();
 
   return (
     <div className="grid gap-6">
       <section>
-        <SectionTitle title="Plans" hint="Changes apply to new purchases and renewals. Studios keep what they paid for until then." />
-        <div className="grid gap-3 md:grid-cols-3">
-          {plans.map((p) => (
+        <SectionTitle title="Plans" hint="Changes apply to new purchases and renewals. Studios keep what they paid for until then." action={<Button onClick={() => setNewPlan(true)}><Plus className="size-4" /> Add plan</Button>} />
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {plans.filter((p) => showOlder || p.active).map((p) => (
             <Card key={p.id} className={cn("flex flex-col gap-3", !p.active && "opacity-70")}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -116,23 +124,28 @@ export function PlansManager({
                 <Button variant="glass" size="sm" className="flex-1" onClick={() => setEditing(p)}>
                   <Pencil className="size-4" /> Edit
                 </Button>
-                {p.edited ? (
+                {p.edited && p.builtIn ? (
                   <Button
                     variant="ghost"
                     size="sm"
                     disabled={pending}
                     onClick={() => {
-                      if (confirm(`Put ${p.label} back to ${p.builtIn.label}, ${formatInr(p.builtIn.priceInr)}, ${p.builtIn.baseGb} GB?`))
+                      if (confirm(`Restore the defaults for ${p.label}? Existing paid subscriptions stay unchanged.`))
                         act(() => resetPlan(p.id), "Plan reset");
                     }}
                   >
                     <RotateCcw className="size-4" /> Reset
                   </Button>
                 ) : null}
+                <Button variant="danger" size="sm" disabled={pending} aria-label={`Delete ${p.label}`} onClick={() => {
+                  if (confirm(`Remove ${p.label} from the plan list? Existing subscribers keep their paid benefits. They can choose another plan at renewal.`)) act(() => deletePlan(p.id), "Plan removed. Existing paid subscriptions are unchanged.");
+                }}><Trash2 className="size-4" /></Button>
               </div>
             </Card>
           ))}
+          <button type="button" onClick={() => setNewPlan(true)} className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-white/20 bg-white/[0.02] p-6 text-sm font-semibold transition hover:border-[var(--brand)] hover:bg-white/5"><Plus className="size-8" /> Add a new plan</button>
         </div>
+        {plans.some((p) => !p.active) ? <Button variant="ghost" size="sm" className="mt-3" onClick={() => setShowOlder((v) => !v)}>{showOlder ? "Hide off-sale plans" : "Show older / off-sale plans"}</Button> : null}
       </section>
 
       <section>
@@ -197,6 +210,7 @@ export function PlansManager({
       </section>
 
       {editing ? <PlanEditor key={editing.id} plan={editing} onClose={() => setEditing(null)} /> : null}
+      {newPlan ? <PlanEditor plan={null} onClose={() => setNewPlan(false)} /> : null}
       <DiscountCreator open={creating} tenants={tenants} onClose={() => setCreating(false)} />
     </div>
   );
@@ -213,7 +227,8 @@ function Fact({ label, value }: { label: string; value: string }) {
 
 const int = (v: string) => (v.trim() === "" ? NaN : Math.floor(Number(v)));
 
-function PlanEditor({ plan, onClose }: { plan: PlanView; onClose: () => void }) {
+function PlanEditor({ plan: existing, onClose }: { plan: PlanView | null; onClose: () => void }) {
+  const plan = existing ?? { id: "", label: "", priceInr: 24999, baseGb: 300, cameras: 2, arAlbumsPerYear: 30, customDomain: false, whiteLabelPwa: false, bestFor: "", active: true, months: 12, mode: "all_in_one" as FeatureMode, studios: 0 };
   const { pending, act } = useAction();
   const [f, setF] = useState({
     label: plan.label,
@@ -225,17 +240,19 @@ function PlanEditor({ plan, onClose }: { plan: PlanView; onClose: () => void }) 
     whiteLabelPwa: plan.whiteLabelPwa,
     bestFor: plan.bestFor,
     active: plan.active,
+    months: plan.months as 6 | 12,
+    mode: plan.mode,
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   const price = int(f.price);
   const gb = int(f.gb);
-  const margin = price > 0 && gb > 0 ? storageMargin(price, gb, plan.months) : null;
+  const margin = price > 0 && gb > 0 ? storageMargin(price, gb, f.months) : null;
 
   function save(e: React.FormEvent) {
     e.preventDefault();
     act(
       () =>
-        savePlan({
+        (existing ? savePlan : createPlan)({
           id: plan.id,
           label: f.label,
           priceInr: price,
@@ -246,20 +263,26 @@ function PlanEditor({ plan, onClose }: { plan: PlanView; onClose: () => void }) 
           whiteLabelPwa: f.whiteLabelPwa,
           bestFor: f.bestFor,
           active: f.active,
+          months: f.months,
+          mode: f.mode,
         }),
-      "Plan saved",
+      existing ? "Plan updated. Existing paid subscriptions keep their current terms." : "Plan created",
       onClose,
     );
   }
 
   return (
-    <Sheet open onClose={onClose} title={`Edit ${plan.label}`}>
-      <form onSubmit={save} className="grid gap-4">
+    <Sheet open onClose={() => { if (!pending) onClose(); }} title={existing ? `Edit ${plan.label}` : "Add plan"}>
+      <form onSubmit={save}><fieldset disabled={pending} className="grid gap-4">
         <Field label="Name">
           <Input value={f.label} maxLength={60} required onChange={(e) => set("label", e.target.value)} />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label={`Price for ${plan.months} months (₹)`}>
+          <Field label="Billing period"><Select value={f.months} onChange={(e) => set("months", Number(e.target.value) as 6 | 12)}><option value={6}>6 months</option><option value={12}>12 months</option></Select></Field>
+          <Field label="Includes"><Select value={f.mode} onChange={(e) => set("mode", e.target.value as FeatureMode)}>{Object.entries(FEATURE_MODE_LABEL).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</Select></Field>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={`Price for ${f.months} months (₹)`}>
             <Input inputMode="numeric" value={f.price} required onChange={(e) => set("price", e.target.value.replace(/\D/g, ""))} />
           </Field>
           <Field label="Storage (GB)">
@@ -283,7 +306,7 @@ function PlanEditor({ plan, onClose }: { plan: PlanView; onClose: () => void }) 
           </p>
         ) : null}
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Live cameras per event">
+          <Field label="Paired cameras per event">
             <Input inputMode="numeric" value={f.cameras} required onChange={(e) => set("cameras", e.target.value.replace(/\D/g, ""))} />
           </Field>
           <Field label="AR albums a year" hint="Leave empty for unlimited">
@@ -301,10 +324,11 @@ function PlanEditor({ plan, onClose }: { plan: PlanView; onClose: () => void }) 
           label="On sale"
           hint={plan.studios > 0 && !f.active ? `${plan.studios} studio${plan.studios === 1 ? "" : "s"} on it keep it until they change plan` : undefined}
         />
+        <p className="text-xs text-white/55">No extra charge for existing subscribers. New terms apply when they purchase or renew.</p>
         <Button type="submit" loading={pending} disabled={margin !== null && margin < 1}>
-          Save plan
+          {existing ? "Save changes" : "Create plan"}
         </Button>
-      </form>
+      </fieldset></form>
     </Sheet>
   );
 }

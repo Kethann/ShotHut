@@ -9,9 +9,7 @@ export const runtime = "nodejs";
 const Body = z.object({ username: z.string().max(80), password: z.string().max(200) });
 
 /**
- * Used only by workers/ftp-bridge.ts to check a camera's FTP login. Two kinds of login:
- *  - a camera's own sync login (Connect Camera wizard): photos are credited to that camera
- *  - the event's shared login (older set-up): photos are credited to the event only
+ * Used only by workers/ftp-bridge.ts. Each FTP login must belong to a paired camera.
  */
 export async function POST(req: Request) {
   if (!isBridge(req)) return new Response("unauthorized", { status: 401 });
@@ -32,10 +30,5 @@ export async function POST(req: Request) {
     await one("update public.paired_devices set last_seen_at = now() where id = $1 returning id", [cam.id]);
     return Response.json({ ok: true, event_id: cam.event_id, device_id: cam.id, accepting_photos: cam.is_public });
   }
-  const ev = await one<{ id: string; ftp_password_hash: string; is_public: boolean }>(
-    "select id, ftp_password_hash, public.live_event_is_public(id) as is_public from public.live_events where ftp_username = $1",
-    [username],
-  );
-  if (!ev || !(await verifyPassword(parsed.data.password, ev.ftp_password_hash))) return Response.json({ ok: false }, { status: 401 });
-  return Response.json({ ok: true, event_id: ev.id, accepting_photos: ev.is_public });
+  return Response.json({ ok: false, error: "Pair this camera from Connect camera to get its own FTP login." }, { status: 401 });
 }

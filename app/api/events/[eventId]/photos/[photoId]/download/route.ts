@@ -1,4 +1,5 @@
 import { getSession } from "@/lib/auth";
+import { guestPhotoAllowed } from "@/lib/guest-access";
 import { q } from "@/lib/db";
 import { isUuid } from "@/lib/live";
 import { downloadBytes, downloadName, photoWithStudio } from "@/lib/photo-download";
@@ -20,6 +21,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ eventId: strin
   if (!isStudio && !studio.is_public) return new Response("Not found", { status: 404 });
   if (!isStudio && !studio.allow_full_res_download) return new Response("Downloads are turned off for this gallery.", { status: 403 });
 
+  if (!isStudio && !await guestPhotoAllowed(studio, photoId)) return new Response("Not found", { status: 404 });
   const bytes = await downloadBytes(photo, studio);
   if (!bytes) return new Response("Not found", { status: 404 });
   if (!isStudio) await q("select public.record_photo_download($1, $2::uuid[], 'photo', null)", [eventId, `{${photo.id}}`]).catch(() => undefined);
@@ -30,7 +32,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ eventId: strin
       "Content-Type": CONTENT_TYPE_BY_EXT[ext] ?? "image/jpeg",
       "Content-Length": String(bytes.length),
       "Content-Disposition": `attachment; filename="${name}"; filename*=UTF-8''${encodeURIComponent(name)}`,
-      "Cache-Control": "private, max-age=3600",
+      "Cache-Control": "private, no-store",
     },
   });
 }

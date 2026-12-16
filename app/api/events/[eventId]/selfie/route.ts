@@ -1,4 +1,5 @@
 import { HttpError, jsonError } from "@/lib/auth";
+import { grantGuestMatch, requirePrivateGallerySetup } from "@/lib/guest-access";
 import { one } from "@/lib/db";
 import { eventAccess, type Person } from "@/lib/people";
 import { analyseSelfie, facesAvailable, vectorLiteral } from "@/lib/photo-index/faces";
@@ -27,7 +28,7 @@ const STRONG_MARGIN = 0.07;
 export async function POST(req: Request, ctx: { params: Promise<{ eventId: string }> }) {
   try {
     const { eventId } = await ctx.params;
-    const access = await eventAccess(eventId);
+    const access = await eventAccess(eventId, true);
     if (!access) throw new HttpError(404, "Gallery not found.");
     if (!(await rateLimit(`selfie:${clientIp(req)}`, 8, 60_000))) throw new HttpError(429, "Too many tries. Wait a minute and try again.");
     if (Number(req.headers.get("content-length")) > MAX_SELFIE_BYTES + 1024 * 1024) throw new HttpError(413, "That photo is too large.");
@@ -79,7 +80,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ eventId: strin
     const { score: _score, votes: _votes, ...person } = best;
     void _score;
     void _votes;
-    return Response.json({ person });
+    if (access.studio.guest_selfie_only && !access.isStudio) {
+      requirePrivateGallerySetup();
+      await grantGuestMatch(eventId, person.id, req);
+    }
+    return Response.json({ person }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (e) {
     return jsonError(e);
   }

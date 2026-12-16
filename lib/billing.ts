@@ -18,7 +18,7 @@ export interface PlanSlab {
   bestFor: string;
   /** Live galleries + camera sync, AR albums, or both. */
   mode: FeatureMode;
-  /** Cameras live at once on one event (FTP cameras and phone bridges together). */
+  /** Paired cameras per event (FTP cameras and phone bridges together). */
   cameras: number;
   /** AR albums per plan year; null = unlimited. */
   arAlbumsPerYear: number | null;
@@ -87,6 +87,11 @@ export interface PlanOverride {
   whiteLabelPwa: boolean;
   bestFor: string;
   active: boolean;
+  months?: number;
+  mode?: FeatureMode;
+  frozen?: boolean;
+  deleted?: boolean;
+  sourceId?: string | null;
 }
 
 const BUILT_IN: readonly PlanSlab[] = PLAN_SLABS.map((s) => ({ ...s }));
@@ -107,14 +112,14 @@ export const EDITABLE_PLAN_IDS: readonly string[] = BUILT_IN.filter((s) => !s.le
  * server rendered them with, so browser and checkout always agree on prices.
  */
 export function applyPlanCatalog(rows: readonly PlanOverride[]): void {
-  for (const s of PLAN_SLABS) {
-    const base = BUILT_IN.find((b) => b.id === s.id)!;
-    if (!base.legacy) delete s.legacy;
-    Object.assign(s, base);
-  }
+  PLAN_SLABS.splice(0, PLAN_SLABS.length, ...BUILT_IN.map((s) => ({ ...s })));
   for (const r of rows) {
-    if (!EDITABLE_PLAN_IDS.includes(r.id)) continue;
-    const s = PLAN_SLABS.find((x) => x.id === r.id)!;
+    let s = PLAN_SLABS.find((x) => x.id === r.id);
+    if (!s) {
+      if (![6, 12].includes(r.months ?? 0) || !r.mode) continue;
+      s = { id: r.id, months: r.months!, cycle: r.months === 6 ? "6_months" : "12_months", mode: r.mode } as PlanSlab;
+      PLAN_SLABS.push(s);
+    }
     Object.assign(s, {
       label: r.label,
       priceInr: r.priceInr,
@@ -124,9 +129,12 @@ export function applyPlanCatalog(rows: readonly PlanOverride[]): void {
       customDomain: r.customDomain,
       whiteLabelPwa: r.whiteLabelPwa,
       bestFor: r.bestFor,
+      ...(r.months ? { months: r.months, cycle: r.months === 6 ? "6_months" : "12_months" } : {}),
+      ...(r.mode ? { mode: r.mode } : {}),
     });
     // A plan taken off sale keeps working for the studios on it, like the older plans.
-    if (!r.active) s.legacy = true;
+    if (!r.active || r.frozen || r.deleted) s.legacy = true;
+    else delete s.legacy;
   }
   CURRENT_PLANS.splice(0, CURRENT_PLANS.length, ...PLAN_SLABS.filter((s) => !s.legacy));
 }
@@ -197,7 +205,7 @@ export function entitlements(planSlabId: string | null | undefined): Entitlement
   };
 }
 
-/** Cameras that can be live on one event at the same time (the event's shared FTP login isn't counted). */
+/** Cameras that can be paired to each event at the same time. */
 export function cameraLimit(planSlabId: string | null | undefined): number {
   return entitlements(planSlabId).cameras;
 }

@@ -1,7 +1,7 @@
 "use client";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { useState } from "react";
-import { Camera, Eye, Images, Plus, Radio } from "lucide-react";
+import { Camera, Eye, Images, Loader2, Plus, Radio } from "lucide-react";
 import { CreateEventSheet } from "@/components/events/create-event-sheet";
 import { PageHeader } from "@/components/app-shell";
 import { StatusRibbon } from "@/components/events/event-status";
@@ -33,6 +33,11 @@ export function liveState(e: { status: LiveEventStatus; expires_at: string | nul
   if (expiryBucket(e.expires_at) === "expired" || e.status === "expired") return { label: "Ended", tone: "bad" };
   if (e.status === "paused") return { label: "Paused", tone: "warn" };
   return { label: "Live", tone: "good" };
+}
+
+function OpeningEvent() {
+  const { pending } = useLinkStatus();
+  return pending ? <span role="status" className="absolute inset-0 z-10 grid place-items-center bg-black/45 text-sm font-semibold"><span className="flex items-center gap-2 rounded-xl bg-black/70 px-3 py-2"><Loader2 className="h-4 w-4 animate-spin" /> Opening event…</span></span> : null;
 }
 
 export function EventsList({ events, blockReason }: { events: EventCard[]; blockReason: string | null }) {
@@ -67,6 +72,7 @@ export function EventsList({ events, blockReason }: { events: EventCard[]; block
                 <Link key={e.id} href={`/studio/events/${e.id}`} className="group">
                   <Card className="h-full overflow-hidden p-0 transition group-hover:bg-white/10">
                     <div className="relative aspect-[16/9] bg-white/5">
+                      <OpeningEvent />
                       {e.cover_url ? (
                         <img src={e.cover_url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
                       ) : (

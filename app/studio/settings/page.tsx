@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { PageHeader } from "@/components/app-shell";
 import { BannerSettings } from "@/components/studio/banner-settings";
 import { SavedCameras } from "@/components/studio/saved-cameras";
@@ -53,6 +54,13 @@ export default async function SettingsPage() {
           website_url: tenant.website_url ?? "",
         }}
       />
+      {/* Google Play requires a way to delete the account from inside the app. */}
+      <p className="mt-8 text-center text-sm text-white/45">
+        Want to close your account?{" "}
+        <Link href="/delete-account" className="text-white/75 underline underline-offset-2 hover:text-white">
+          Delete account and data
+        </Link>
+      </p>
     </>
   );
 }

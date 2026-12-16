@@ -1,5 +1,6 @@
 import "server-only";
-import { syncPlanCatalog } from "@/lib/plans";
+import { slabById } from "@/lib/billing";
+import { syncPlanCatalog, reloadPlanCatalog } from "@/lib/plans";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -41,7 +42,9 @@ export async function getSession(): Promise<Session | null> {
 
 export async function loadTenant(id: string | null): Promise<Tenant | null> {
   if (!id) return null;
-  return one<Tenant>("select * from public.tenants where id = $1", [id]);
+  const tenant = await one<Tenant>("select * from public.tenants where id = $1", [id]);
+  if (tenant?.plan_slab_id && !slabById(tenant.plan_slab_id)) await reloadPlanCatalog();
+  return tenant;
 }
 
 /** Pages: redirect when not allowed. */

@@ -36,13 +36,14 @@ export interface IndexProgress {
  * Who may browse an event's People / Timeline: guests while the gallery is public,
  * and the owning studio always (so they can curate before sharing).
  */
-export async function eventAccess(eventId: string) {
+export async function eventAccess(eventId: string, allowSelfie = false) {
   if (!isUuid(eventId)) return null;
   const studio = await eventStudioById(eventId);
   if (!studio) return null;
   const session = await getSession();
   const isStudio = !!session && session.profile.tenant_id === studio.tenant_id;
   if (!isStudio && !studio.is_public) return null;
+  if (!isStudio && studio.guest_selfie_only && !allowSelfie) return null;
   return { studio, isStudio };
 }
 
@@ -58,7 +59,7 @@ export async function eventPeople(eventId: string, includeHidden: boolean): Prom
 
 export async function indexProgress(eventId: string): Promise<IndexProgress> {
   const r = await one<IndexProgress>(
-    "select count(*)::int as total, count(*) filter (where index_status in ('done', 'failed'))::int as done from public.event_photos where event_id = $1",
+    "select count(*)::int as total, count(*) filter (where index_status in ('done', 'failed', 'skipped'))::int as done from public.event_photos where event_id = $1",
     [eventId],
   );
   return r ?? { total: 0, done: 0 };

@@ -2,10 +2,13 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { HttpError, requireSuperAdmin } from "@/lib/auth";
-import { formatGb, GB, CURRENT_PLANS, slabById, canUpgrade } from "@/lib/billing";
+import { formatGb, GB, CURRENT_PLANS } from "@/lib/billing";
 import { DEFAULT_BRANDING, normaliseBranding, THEME_PRESETS } from "@/lib/branding";
 import { IS_LOCAL } from "@/lib/config";
 import { one, pgRaised, q, tx } from "@/lib/db";
+import { freezePlan, lockPlanCatalog, planForSale } from "@/lib/plan-versions";
+import { schedulePlan } from "@/lib/plan-scheduling";
+import { reloadPlanCatalog } from "@/lib/plans";
 import { hashPassword } from "@/lib/password";
 import { assertCustomDomainAllowed } from "@/lib/plan-gates";
 import { storage } from "@/lib/storage";
@@ -92,6 +95,10 @@ export async function provisionTenant(input: ProvisionInput): Promise<ActionResu
 
     try {
       const id = await tx(async (t) => {
+        await lockPlanCatalog(t);
+        const slab = await planForSale(t, d.slab_id);
+        if (d.custom_domain && !slab.customDomain) throw new HttpError(400, "This plan does not include a custom domain.");
+        const versionId = await freezePlan(t, slab.id);
         let userId = cloudUserId;
         if (!userId) {
           const [u] = await t<{ id: string }>("insert into auth.users (email, encrypted_password) values ($1, $2) returning id", [d.owner_email, await hashPassword(d.password)]);
@@ -119,10 +126,11 @@ export async function provisionTenant(input: ProvisionInput): Promise<ActionResu
         await t(
           `select public.apply_billing_change($1::uuid, 'initial_plan_activation', $2::bigint, $3::numeric,
              $4::public.payment_gateway, $5::text, $6::text, $7::uuid, $8::public.billing_cycle, $9::text, null)`,
-          [tenant!.id, slab.baseGb * GB, d.amount_inr, d.gateway, d.payment_ref || null, `${slab.label} activation`, admin.userId, slab.cycle, slab.id],
+          [tenant!.id, slab.baseGb * GB, d.amount_inr, d.gateway, d.payment_ref || null, `${slab.label} activation`, admin.userId, slab.cycle, versionId],
         );
         return tenant!.id;
       });
+      await reloadPlanCatalog();
       revalidatePath("/super-admin");
       return { id };
     } catch (e) {
@@ -185,38 +193,36 @@ const PlanChange = z.object({
 });
 export type PlanChangeInput = z.input<typeof PlanChange>;
 
-/** Renew (adds a full cycle, keeps chosen extra storage) or upgrade now (same end date, bigger plan). */
+/** Active subscriptions schedule the next plan; expired subscriptions can record a renewal. */
 export async function adminChangePlan(input: PlanChangeInput): Promise<ActionResult> {
   return run(async () => {
     const admin = await requireSuperAdmin();
     const d = PlanChange.parse(input);
-    const t = await tenantOrThrow(d.tenant_id);
-    const slab = slabById(d.slab_id);
-    if (!slab || slab.legacy) throw new HttpError(400, "Pick one of the current plans.");
-    if (d.kind === "upgrade" && !canUpgrade(slabById(t.plan_slab_id), slab, t.plan_storage_bytes))
-      throw new HttpError(400, "That plan doesn't include everything they have now. Use Renew to switch plans.");
-    const owned = Math.floor(t.addon_storage_bytes / GB);
-    const keep = d.keep_addon_gb >= owned ? t.addon_storage_bytes : d.keep_addon_gb * GB;
-    const r = await one<{ r: { duplicate: boolean } }>(
-      `select public.apply_billing_change($1::uuid, $2::public.ledger_event, $3::bigint, $4::numeric,
-         $5::public.payment_gateway, $6::text, $7::text, $8::uuid, $9::public.billing_cycle, $10::text, $11::bigint) as r`,
-      [
-        t.id,
-        d.kind === "renew" ? "plan_renewal" : "plan_upgrade",
-        slab.baseGb * GB,
-        d.amount_inr,
-        d.gateway,
-        d.payment_ref || null,
-        d.kind === "renew" ? `${slab.label} renewal${keep ? ` + ${formatGb(keep)} GB extra` : ""}` : `Upgraded to ${slab.label}`,
-        admin.userId,
-        slab.cycle,
-        slab.id,
-        d.kind === "renew" ? keep : null,
-      ],
-    );
-    if (r?.r.duplicate) throw new HttpError(409, "This payment reference was already recorded.");
-    revalidatePath(`/super-admin/tenants/${d.tenant_id}`);
+    const tenant = await tenantOrThrow(d.tenant_id);
+    if (new Date(tenant.subscription_end).getTime() > Date.now()) {
+      await schedulePlan(tenant.id, d.slab_id);
+    } else {
+      await tx(async (query) => {
+        await lockPlanCatalog(query);
+        const slab = await planForSale(query, d.slab_id);
+        const [fresh] = await query<Tenant>("select * from public.tenants where id = $1 for update", [tenant.id]);
+        if (!fresh || new Date(fresh.subscription_end).getTime() > Date.now()) throw new HttpError(409, "This plan has already been renewed. Refresh to schedule another change.");
+        const owned = Math.floor(fresh.addon_storage_bytes / GB);
+        const keep = d.keep_addon_gb >= owned ? fresh.addon_storage_bytes : d.keep_addon_gb * GB;
+        const version = await freezePlan(query, slab.id);
+        const [row] = await query<{ r: { duplicate: boolean } }>(
+          `select public.apply_billing_change($1::uuid, 'plan_renewal', $2::bigint, $3::numeric,
+            $4::public.payment_gateway, $5::text, $6::text, $7::uuid, $8::public.billing_cycle, $9::text, $10::bigint) as r`,
+          [tenant.id, slab.baseGb * GB, d.amount_inr, d.gateway, d.payment_ref || null,
+            `${slab.label} renewal`, admin.userId, slab.cycle, version, keep],
+        );
+        if (row?.r.duplicate) throw new HttpError(409, "This payment reference was already recorded.");
+      });
+      await reloadPlanCatalog();
+    }
+    revalidatePath(`/super-admin/tenants/${tenant.id}`);
     revalidatePath("/super-admin");
+    revalidatePath("/studio/wallet");
     return undefined;
   });
 }

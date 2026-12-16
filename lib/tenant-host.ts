@@ -57,6 +57,7 @@ async function lookup(cacheKey: string, column: "slug" | "custom_domain", value:
     ),
     syncPlanCatalog(),
   ]);
+  await syncPlanCatalog(row?.plan_slab_id);
   // A studio's own domain works only while its plan includes custom domains (its subdomain always works).
   const v = column === "custom_domain" && row && !entitlements(row.plan_slab_id).customDomain ? null : toBrand(row);
   cache.set(cacheKey, { at: Date.now(), value: v });

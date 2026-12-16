@@ -1,0 +1,21 @@
+{
+  "$comment": "One place for the app's identity on every store. Ids are permanent once an app is published: confirm them before the first upload. Environment variables override these (see platforms/README.md).",
+  "name": "ShotHut",
+  "description": "Live wedding galleries, guest selfie search and AR albums from your photo studio.",
+  "publisher": "ShotHut",
+  "appUrl": "",
+  "devUrl": "http://localhost:3123",
+  "ids": {
+    "android": "com.shothut.app",
+    "ios": "com.shothut.app",
+    "macos": "com.shothut.desktop",
+    "windowsIdentityName": "ShotHut.ShotHut",
+    "windowsPublisher": "CN=ShotHut"
+  },
+  "urlScheme": "shothut",
+  "colors": {
+    "background": "#120305",
+    "brand": "#c8102e",
+    "gold": "#e2bd78"
+  }
+}

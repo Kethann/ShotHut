@@ -28,6 +28,8 @@ export default async function WalletPage() {
           bonus: tenant.bonus_storage_bytes,
           slabId: tenant.plan_slab_id,
           subscriptionEnd: tenant.subscription_end,
+          renewalPlanId: tenant.renewal_plan_id,
+          scheduledPlanId: tenant.scheduled_plan_id,
         }}
         canPay={profile.role === "creator_admin" && tenant.status !== "suspended"}
         paymentsMode={PAYMENTS_MODE}

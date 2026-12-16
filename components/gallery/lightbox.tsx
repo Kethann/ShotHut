@@ -18,6 +18,7 @@ export function Lightbox({
   allowDownload,
   shareText,
   photoUrl,
+  allowShare = true,
 }: {
   photos: ViewerPhoto[];
   index: number;
@@ -26,6 +27,7 @@ export function Lightbox({
   eventId: string;
   allowDownload: boolean;
   shareText: string;
+  allowShare?: boolean;
   photoUrl: (id: string) => string;
 }) {
   const base = photos[index]!;
@@ -209,7 +211,7 @@ export function Lightbox({
         </div>
       ) : null}
 
-      <div className="grid grid-cols-[1fr_auto_auto] gap-2 p-3 safe-bottom sm:mx-auto sm:w-full sm:max-w-md">
+      <div className={cn("grid gap-2 p-3 safe-bottom sm:mx-auto sm:w-full sm:max-w-md", allowShare ? "grid-cols-[1fr_auto_auto]" : "grid-cols-1")}>
         {allowDownload && p.full_res_url ? (
           <a href={`/api/events/${eventId}/photos/${p.id}/download`} className="bg-brand-gradient text-on-brand flex h-14 items-center justify-center gap-2 rounded-2xl font-semibold">
             <Download className="h-5 w-5" /> Full HD
@@ -219,7 +221,7 @@ export function Lightbox({
             <Download className="h-5 w-5" /> Save
           </a>
         )}
-        <button
+        {allowShare && <><button
           onClick={() => setShowQr((v) => !v)}
           className={cn("flex h-14 items-center justify-center gap-2 rounded-2xl px-4 font-semibold", showQr ? "bg-white text-ink-950" : "glass")}
           aria-pressed={showQr}
@@ -228,7 +230,7 @@ export function Lightbox({
         </button>
         <a href={wa} target="_blank" rel="noopener" className="flex h-14 w-14 items-center justify-center gap-2 rounded-2xl bg-[#25D366] font-semibold text-white transition active:scale-95" aria-label="Share on WhatsApp">
           <MessageCircle className="h-5 w-5" />
-        </a>
+        </a></>}
       </div>
     </div>
   );
