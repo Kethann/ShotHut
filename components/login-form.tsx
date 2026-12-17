@@ -119,7 +119,7 @@ export function LoginForm({
 
       {testAccounts.length ? (
         <details className="group mt-7 border-t border-white/10 pt-5">
-          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md py-1 text-xs font-medium text-white/50 hover:text-white/80 [&::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md text-xs font-medium text-white/50 hover:text-white/80 [&::-webkit-details-marker]:hidden">
             <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" aria-hidden />
             <FlaskConical className="h-3.5 w-3.5" aria-hidden /> Local test accounts
           </summary>

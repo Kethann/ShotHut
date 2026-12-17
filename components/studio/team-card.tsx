@@ -10,6 +10,7 @@ import { Field, Input } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
+import { copyText } from "@/lib/clipboard";
 
 export interface TeamMember {
   id: string;
@@ -42,8 +43,7 @@ export function TeamCard({ members, meId, isOwner, loginUrl }: { members: TeamMe
   const [f, setF] = useState({ full_name: "", email: "", phone: "", role: "creator_editor" as TeamMember["role"], password: "" });
 
   const copy = (text: string) => {
-    void navigator.clipboard?.writeText(text).catch(() => undefined);
-    toast("Copied");
+    void copyText(text).then((ok) => (ok ? toast("Copied") : toast("Couldn't copy. Select the text and copy it manually.", "error")));
   };
 
   return (

@@ -46,7 +46,7 @@ export function StudioBanner({
       {/* Phones: top right (the name needs the width at the bottom). Larger screens: lower right. */}
       <Link
         href="/studio/wallet"
-        className="absolute right-3 top-3 max-w-[55%] rounded-xl bg-black/50 px-3 py-1.5 text-right ring-1 ring-edge backdrop-blur-md transition hover:bg-black/65 sm:bottom-4 sm:right-4 sm:top-auto sm:max-w-[40%] sm:rounded-2xl sm:px-4 sm:py-2.5"
+        className="hit absolute right-3 top-3 max-w-[55%] rounded-xl bg-black/50 px-3 py-1.5 text-right ring-1 ring-edge backdrop-blur-md transition hover:bg-black/65 sm:bottom-4 sm:right-4 sm:top-auto sm:max-w-[40%] sm:rounded-2xl sm:px-4 sm:py-2.5"
       >
         <span className="block truncate text-xs font-semibold text-white sm:text-sm">{planLabel}</span>
         <span className="hidden text-[11px] text-[var(--gold)] sm:block">View plan and upgrade</span>

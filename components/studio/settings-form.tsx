@@ -8,6 +8,7 @@ import { Card, SectionTitle } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { fillTemplate } from "@/lib/branding";
+import { copyText } from "@/lib/clipboard";
 
 export function SettingsForm({
   canEdit,
@@ -51,8 +52,20 @@ export function SettingsForm({
       <Card className="space-y-3">
         <SectionTitle title="Your team login link"  />
         <div className="flex gap-2">
-          <Input readOnly value={fullLogin} className="font-mono text-base pointer-fine:text-xs" aria-label="Login link" />
-          <Button type="button" variant="glass" onClick={async () => { await navigator.clipboard?.writeText(fullLogin).catch(() => undefined); toast("Link copied"); }}>
+          <Input readOnly value={fullLogin} className="font-mono text-base pointer-fine:text-xs" aria-label="Login link" onFocus={(e) => e.currentTarget.select()} />
+          <Button
+            type="button"
+            variant="glass"
+            aria-label="Copy login link"
+            onClick={async (e) => {
+              const input = e.currentTarget.parentElement?.querySelector("input");
+              if (await copyText(fullLogin)) return toast("Link copied");
+              // No clipboard access: select the link so it can be copied by hand.
+              input?.focus();
+              input?.select();
+              toast("Select and copy the link above", "error");
+            }}
+          >
             <Copy className="h-4 w-4" />
           </Button>
         </div>

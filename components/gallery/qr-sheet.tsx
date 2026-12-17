@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { downloadBlob, qrPng } from "@/lib/qr";
+import { copyText } from "@/lib/clipboard";
 
 /** A scannable QR for a gallery, a single photo or a selection — with save / copy / WhatsApp. */
 export function QrSheet({
@@ -49,8 +50,8 @@ export function QrSheet({
             disabled={!url}
             onClick={async () => {
               if (!url) return;
-              await navigator.clipboard?.writeText(url).catch(() => undefined);
-              toast("Link copied");
+              if (await copyText(url)) toast("Link copied");
+              else toast("Couldn't copy. Use WhatsApp or the QR instead.", "error");
             }}
           >
             <Copy className="h-4 w-4" /> Link

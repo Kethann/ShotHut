@@ -21,6 +21,11 @@ export async function generateMetadata(): Promise<Metadata> {
     applicationName: name,
     // A studio's own domain installs as the studio's app.
     manifest: `/api/manifest/${brand?.slug ?? "app"}`,
+    // Tab and home-screen icons come from the same generated icon as the manifest.
+    icons: {
+      icon: [{ url: `/api/manifest/${brand?.slug ?? "app"}/icon?size=192`, type: "image/png", sizes: "192x192" }],
+      apple: [{ url: `/api/manifest/${brand?.slug ?? "app"}/icon?size=192`, sizes: "192x192" }],
+    },
     appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: name },
     formatDetection: { telephone: false },
   };

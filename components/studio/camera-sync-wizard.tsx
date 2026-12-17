@@ -11,6 +11,7 @@ import {
   BRAND_APP, BRANDS, CAMERAS, cameraById, familyOf, fillStep, FAMILIES, modeOf, searchCameras, type CameraBrand, type CameraModel, type StepValues,
 } from "@/lib/camera/catalog";
 import { cn } from "@/lib/utils";
+import { copyText } from "@/lib/clipboard";
 
 /** Mirrors CameraSync in lib/camera/sync.ts (that module is server-only). */
 export interface CameraSyncView {
@@ -209,12 +210,8 @@ export function CameraSyncWizard({
   }, [bridgeLink]);
 
   async function copy(text: string, what: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast(`${what} copied`);
-    } catch {
-      toast("Couldn't copy. Select the text and copy it manually.", "error");
-    }
+    if (await copyText(text)) toast(`${what} copied`);
+    else toast("Couldn't copy. Select the text and copy it manually.", "error");
   }
 
   async function connect(camera: CameraModel, phoneBridge = false, cameraLabel = label) {

@@ -52,7 +52,7 @@ export default function LicensesPage() {
           {extras.map((e) => (
             <li key={e.name} className="surface rounded-2xl px-5 py-4">
               <p className="flex flex-wrap items-baseline justify-between gap-x-3">
-                <a href={e.url} target="_blank" rel="noopener" className="font-semibold !no-underline hover:!underline">
+                <a href={e.url} target="_blank" rel="noopener" className="hit relative font-semibold !no-underline hover:!underline">
                   {e.name}
                 </a>
                 <span className="text-xs font-semibold text-white/55">{e.license}</span>
@@ -72,7 +72,7 @@ export default function LicensesPage() {
             {list.map((p, i) => (
               <span key={`${p.name}@${p.version}`}>
                 {p.url ? (
-                  <a href={p.url} target="_blank" rel="noopener" className="!text-white/70 !no-underline hover:!text-white hover:!underline">
+                  <a href={p.url} target="_blank" rel="noopener" className="hit relative !text-white/70 !no-underline hover:!text-white hover:!underline">
                     {p.name}
                   </a>
                 ) : (

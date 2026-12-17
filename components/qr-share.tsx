@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { downloadBlob, qrPdf, qrPng, qrSvg } from "@/lib/qr";
+import { copyText } from "@/lib/clipboard";
 import { normaliseWhatsapp } from "@/lib/utils";
 
 /** Print-ready QR (PNG / SVG / PDF) + copy link + 1-click WhatsApp share. */
@@ -53,8 +54,8 @@ export function QrShareSheet({
           <Button
             variant="glass"
             onClick={async () => {
-              await navigator.clipboard?.writeText(url).catch(() => undefined);
-              toast("Link copied");
+              if (await copyText(url)) toast("Link copied");
+              else toast("Couldn't copy. Use WhatsApp or the QR instead.", "error");
             }}
           >
             <Copy className="h-4 w-4" /> Copy link

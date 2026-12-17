@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Compass, Copy, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { copyText } from "@/lib/clipboard";
 
 /** WhatsApp / Instagram / Facebook in-app browsers often block the camera. */
 export function detectInAppBrowser(): { blocked: boolean; android: boolean; name: string | null } {
@@ -24,7 +25,7 @@ export function detectInAppBrowser(): { blocked: boolean; android: boolean; name
 }
 
 export function InAppBrowserNotice({ onClose }: { onClose: () => void }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"yes" | "no" | null>(null);
   const { android, name } = detectInAppBrowser();
   const url = typeof window !== "undefined" ? window.location.href : "";
   const chromeIntent = url ? `intent://${url.replace(/^https?:\/\//, "")}#Intent;scheme=https;package=com.android.chrome;end` : "";
@@ -50,12 +51,15 @@ export function InAppBrowserNotice({ onClose }: { onClose: () => void }) {
           variant="glass"
           className="w-full"
           onClick={async () => {
-            await navigator.clipboard?.writeText(url).catch(() => undefined);
-            setCopied(true);
+            setCopied(await copyText(url) ? "yes" : "no");
           }}
         >
-          <Copy className="h-4 w-4" /> {copied ? "Link copied" : "Copy link"}
+          <Copy className="h-4 w-4" /> {copied === "yes" ? "Link copied" : "Copy link"}
         </Button>
+        {copied === "no" ? (
+          // Copy was blocked: show the link so it can be long-pressed and copied by hand.
+          <p className="select-all break-all rounded-2xl bg-white/8 px-4 py-3 text-left font-mono text-xs text-white/80">{url}</p>
+        ) : null}
         <button onClick={onClose} className="hit relative text-sm text-white/50 underline-offset-4 hover:underline">Continue anyway</button>
       </div>
     </div>

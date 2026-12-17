@@ -61,7 +61,7 @@ export default async function Home() {
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink href="/pricing" size="lg">Explore plans <ArrowRight className="h-4 w-4" aria-hidden /></ButtonLink>
-              <ButtonLink href="/scan" size="lg" variant="glass"><ScanLine className="h-4 w-4" aria-hidden /> Scan a QR</ButtonLink>
+              <ButtonLink href="/scan" size="lg" variant="glass"><ScanLine className="h-4 w-4" aria-hidden /> Scan</ButtonLink>
             </div>
             {sample && <Link href={`/v/${sample}`} className="mt-5 inline-flex items-center gap-2 py-2 text-sm text-white/70 underline-offset-4 hover:text-white hover:underline">Try a sample album <ArrowRight className="h-3.5 w-3.5" aria-hidden /></Link>}
           </div>

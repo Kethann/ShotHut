@@ -126,6 +126,13 @@ button,
 img {
   -webkit-user-drag: none;
 }
+/* Expandable rows: a finger-sized tap area without moving the text (utilities on a summary still win). */
+@layer base {
+  summary {
+    padding-block: 0.625rem;
+    margin-block: -0.625rem;
+  }
+}
 
 /* Photo grids fill the space they get: at least 3 columns, tiles grow a little on bigger screens. */
 .photo-grid {
