@@ -2,7 +2,7 @@
 
 @theme {
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: var(--font-instrument), "Iowan Old Style", Georgia, serif;
+  --font-display: var(--font-cormorant), "Iowan Old Style", Georgia, serif;
   /* Platform default = Plum & Gold: ivory "print paper" text on plum silk. */
   --color-white: #f6eee6;
   --color-ink-950: #160b1d;
@@ -203,7 +203,8 @@ html.sheet-open body {
    own colour: the folds are blended into the cloth colour (overlay), so they take its hue.
    Without JavaScript, and until it loads, the cloth is drawn here and drifts with the scroll on the compositor.
    components/silk-motion.tsx then takes the folds, sheen and gold over as their own layers (.silk-live), so they
-   can also carry the momentum of the scroll. With reduced motion it all stays still. */
+   can also sway and carry the momentum of the scroll. The cloth only ever moves with the scroll the person makes;
+   with reduced motion nothing moves on its own. */
 .app-bg,
 .banner-drape {
   --silk-glow: color-mix(in oklab, var(--brand) 70%, #000);
@@ -223,6 +224,37 @@ html.sheet-open body {
   --silk-cloth: linear-gradient(162deg, var(--silk-deep) 4%, var(--silk-mid) 48%, var(--silk-deep) 96%);
   background-color: var(--silk-deep);
 }
+/* ---------- Section moods ----------
+   On the home page each part has its own light: plum for the welcome, midnight for how it works, wine for the
+   studio, near-black at the close. A section names its mood (data-mood); components/silk-motion.tsx lays a layer of
+   that colour over the cloth and fades it in as the page scrolls to the section, so colours blend over most of a
+   screen of scrolling. Only opacity changes: nothing repaints. The folds, sheen and gold sit above and blend into it. */
+.silk-mood {
+  inset: 0;
+  height: 100lvh;
+  opacity: 0;
+  will-change: opacity;
+  background:
+    radial-gradient(ellipse 70% 55% at 100% 0%, color-mix(in srgb, var(--m-glow) 55%, transparent), transparent 70%),
+    radial-gradient(ellipse 60% 45% at 0% 100%, color-mix(in srgb, var(--m-glow) 45%, transparent), transparent 72%),
+    linear-gradient(162deg, var(--m-deep) 4%, var(--m-mid) 48%, var(--m-deep) 96%);
+}
+.silk-mood[data-m="plum"] { --m-glow: var(--silk-glow); --m-mid: var(--silk-mid); --m-deep: var(--silk-deep); }
+.silk-mood[data-m="night"] {
+  --m-glow: color-mix(in oklab, #4f43c9 66%, #000);
+  --m-mid: color-mix(in oklab, #251f74 80%, #000);
+  --m-deep: color-mix(in oklab, #1d1857 24%, #03020b);
+}
+.silk-mood[data-m="wine"] {
+  --m-glow: color-mix(in oklab, #b23a68 64%, #000);
+  --m-mid: color-mix(in oklab, #5f1634 80%, #000);
+  --m-deep: color-mix(in oklab, #5f1634 22%, #070108);
+}
+.silk-mood[data-m="close"] {
+  --m-glow: color-mix(in oklab, #4b1766 48%, #000);
+  --m-mid: color-mix(in oklab, #2a0e38 78%, #000);
+  --m-deep: #07030b;
+}
 /* Tall screens get a drape rendered for their shape, not a landscape one squeezed. */
 @media (max-aspect-ratio: 4/5) {
   .app-bg {
@@ -239,8 +271,9 @@ html.sheet-open body {
 .silk-layer {
   content: "";
   position: fixed;
-  inset: 0 0 auto 0;
-  height: calc(100lvh + 14lvh);
+  /* wider than the screen and taller by the distance it drifts, so its edges never show as it moves */
+  inset: 0 -48px auto -48px;
+  height: calc(100lvh + 24lvh);
   z-index: -1;
   pointer-events: none;
   will-change: transform;
@@ -282,15 +315,12 @@ html.sheet-open body {
 }
 @keyframes silk-drift {
   from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(0, -14lvh, 0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .app-bg::before,
-  .app-bg::after { animation: none !important; }
+  to { transform: translate3d(0, -24lvh, 0); }
 }
 
 /* Live: the cloth's moving parts are their own layers (components/silk-motion.tsx). Painted in DOM order. */
 .app-bg.silk-live::before {
+  inset: 0;
   height: 100lvh;
   animation: none;
   background: var(--silk-glows), var(--silk-cloth);
@@ -303,6 +333,7 @@ html.sheet-open body {
   mix-blend-mode: overlay;
 }
 .silk-shade {
+  inset: 0;
   height: 100lvh;
   background: var(--silk-shade-left), var(--silk-shade-top);
   will-change: auto;
@@ -310,7 +341,22 @@ html.sheet-open body {
 .silk-sheen {
   background: var(--silk-sheen) center / cover no-repeat;
 }
+/* Lens lights (bokeh, made by scripts/bokeh.py): added as light over the cloth, at two depths. The shade pool above
+   them keeps the middle of the screen calm, so they glow mostly at the sides. */
+.silk-bokeh {
+  background: var(--silk-bokeh) center top / cover no-repeat;
+  mix-blend-mode: screen;
+}
+.silk-bokeh-far { --silk-bokeh: url("/backgrounds/bokeh-far.webp"); height: calc(100lvh + 40lvh); opacity: 0.7; }
+.silk-bokeh-near { --silk-bokeh: url("/backgrounds/bokeh-near.webp"); height: calc(100lvh + 70lvh); opacity: 0.6; }
+@media (max-aspect-ratio: 4/5) {
+  .silk-bokeh-far { --silk-bokeh: url("/backgrounds/bokeh-far-tall.webp"); }
+  .silk-bokeh-near { --silk-bokeh: url("/backgrounds/bokeh-near-tall.webp"); }
+}
+/* The work screens keep their lights fainter, behind the lists and forms. */
+.theme-shothut .silk-bokeh { opacity: 0.35; }
 .silk-veil {
+  inset: 0;
   height: 100lvh;
   background: var(--silk-grain) 0 0 / 160px 160px repeat, var(--silk-scrim);
   will-change: auto;
@@ -382,8 +428,10 @@ body.app-bg:has(.app-bg)::after {
 
 @utility font-display {
   font-family: var(--font-display);
-  font-weight: 400;
-  letter-spacing: -0.012em;
+  font-weight: 500;
+  letter-spacing: -0.006em;
+  /* Cormorant's small letters are short for its size: scale them to a comfortable reading height everywhere. */
+  font-size-adjust: 0.44;
 }
 
 @utility glass {
@@ -482,6 +530,43 @@ body.app-bg:has(.app-bg)::after {
   outline-offset: 2px;
 }
 
+/* ---------- Text on the silk ----------
+   Text that sits straight on the cloth gets a soft dark halo, so a passing highlight never washes it out. Text on
+   cards, buttons and light surfaces (anything with its own background) is left as it is. */
+.app-bg :is(h1, h2, h3, h4, p, li, dt, dd, label, figcaption):not(.theme-clean_light *, .surface *, .glass *, .glass-strong *, .plaque *, [class*="bg-"] *, [class*="bg-"]) {
+  text-shadow: 0 1px 2px rgb(8 2 12 / 0.45), 0 0 18px rgb(8 2 12 / 0.55);
+}
+.app-bg :is(a, span):not(.theme-clean_light *, .surface *, .glass *, .glass-strong *, .plaque *, [class*="bg-"] *, [class*="bg-"], [class*="ring-"], [class*="border"], [role="button"]) {
+  text-shadow: 0 1px 2px rgb(8 2 12 / 0.45), 0 0 14px rgb(8 2 12 / 0.5);
+}
+/* A pool of shade behind a block of copy on the cloth: wide, soft, with no edge. */
+.ink-pool {
+  position: relative;
+  isolation: isolate;
+}
+.ink-pool::before {
+  content: "";
+  position: absolute;
+  inset: -14% -18% -16% -22%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgb(10 3 16 / 0.62), rgb(10 3 16 / 0.34) 55%, transparent);
+}
+
+/* ---------- Footer ----------
+   The cloth fades into deep plum, so the links sit on calm ground; a faint gold line marks where it begins. */
+.site-footer {
+  position: relative;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--color-ink-950) 92%, transparent) 56px, var(--color-ink-950) 96px);
+}
+.site-footer::before {
+  content: "";
+  position: absolute;
+  inset: 0 8% auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--gold) 40%, transparent), transparent);
+}
+
 /* ---------- Home: the top bar ----------
    Clear over the hero, then a soft glass bar once the page moves, so the way around is always at hand. */
 .home-bar {
@@ -511,6 +596,43 @@ body.app-bg:has(.app-bg)::after {
   html { scroll-behavior: smooth; }
 }
 
+/* ---------- Home: the moments timeline ----------
+   A gold thread through the life of an event's photos: down the side on phones, across the top on wider screens. */
+.moments { position: relative; }
+.moments::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 8px;
+  bottom: 8px;
+  width: 1px;
+  background: linear-gradient(180deg, var(--gold), color-mix(in srgb, var(--gold) 35%, transparent) 70%, transparent);
+}
+.moment-dot {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--color-ink-950);
+  border: 1.5px solid var(--gold);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--gold) 12%, transparent), 0 0 16px color-mix(in srgb, var(--gold) 45%, transparent);
+}
+.moment:first-child .moment-dot { background: var(--gold); }
+@media (min-width: 768px) {
+  .moments::before {
+    left: 0;
+    right: 8%;
+    top: 5px;
+    bottom: auto;
+    width: auto;
+    height: 1px;
+    background: linear-gradient(90deg, var(--gold), color-mix(in srgb, var(--gold) 35%, transparent) 75%, transparent);
+  }
+  .moment-dot { top: 0; }
+}
+
 /* ---------- Home: the hero contact sheet ---------- */
 /* Frames are painted, not photographed: warm stage light on velvet, each a different moment of the evening. */
 .sheet-photo {
@@ -526,9 +648,15 @@ body.app-bg:has(.app-bg)::after {
 .sheet-photo.f5 { background: radial-gradient(9% 7% at 30% 30%, #fff 0%, transparent 100%), radial-gradient(8% 6% at 62% 58%, #ffdca0 0%, transparent 100%), radial-gradient(7% 6% at 78% 24%, #ffc777 0%, transparent 100%), radial-gradient(60% 50% at 50% 80%, #6b2a8f 0%, transparent 75%), linear-gradient(180deg, #150619, #2c0e3c); }
 .sheet-photo.f6 { background: radial-gradient(55% 45% at 60% 40%, #f4cf9a 0%, #a0607a 40%, transparent 72%), linear-gradient(140deg, #1a0722, #4c1a66); }
 
-/* One short story, told once: the evening's photos arrive, a guest's selfie sweeps the sheet, the photos they are in
-   light up in gold while the rest step back, and only then does the result appear. */
-.sheet-frame { animation: sheet-arrive 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(250ms + var(--i, 0) * 200ms); }
+/* The live demo (components/home/live-demo.tsx): one loop of the guest's story, step by step (data-step 0-4):
+   photos arrive, a selfie arrives, a gold line looks through the sheet, the guest's photos light up while the rest
+   step back, then they are sorted to the top. */
+.demo-frame { animation: sheet-arrive 560ms cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(60ms + var(--i, 0) * 170ms); }
+.demo-frame .sheet-photo { transition: opacity 500ms ease, filter 500ms ease, box-shadow 500ms ease; }
+.demo:is([data-step="3"], [data-step="4"]) .demo-frame:not([data-you]) .sheet-photo { opacity: 0.4; filter: saturate(0.55); }
+.demo:is([data-step="3"], [data-step="4"]) .demo-frame[data-you] .sheet-photo {
+  box-shadow: 0 0 0 2px var(--gold), 0 10px 26px -8px color-mix(in srgb, var(--gold) 55%, transparent);
+}
 .sheet-scan {
   position: absolute;
   inset: 0 -6px auto;
@@ -539,25 +667,135 @@ body.app-bg:has(.app-bg)::after {
   box-shadow: 0 0 18px 3px color-mix(in srgb, var(--gold) 45%, transparent);
   opacity: 0;
   pointer-events: none;
-  animation: sheet-scan 1300ms cubic-bezier(0.45, 0, 0.3, 1) 1700ms both;
 }
-.sheet-frame .sheet-photo { transition: none; animation: sheet-rest 600ms ease-out 3000ms both; }
-.sheet-frame[data-you] .sheet-photo { animation: sheet-you 600ms ease-out calc(2700ms + var(--i, 0) * 70ms) both; }
-.sheet-status > * { grid-area: 1 / 1; text-align: right; }
-.sheet-looking { animation: sheet-looking 1700ms ease-in-out 1500ms both; }
-.sheet-found { animation: sheet-in 400ms ease-out 3200ms both; }
-.sheet-toast { animation: sheet-arrive 600ms cubic-bezier(0.2, 0.8, 0.2, 1) 3400ms both; }
-.live-pip { animation: live-pip 1.6s ease-in-out infinite; }
+.demo[data-step="2"] .sheet-scan { animation: sheet-scan 1600ms cubic-bezier(0.45, 0, 0.3, 1) 100ms both; }
+.demo-seg {
+  height: 3px;
+  flex: 1;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.1);
+  transition: background-color 400ms ease;
+}
+.demo-seg[data-on] { background: color-mix(in srgb, var(--gold) 80%, transparent); }
+/* The guest's selfie: a small portrait that pops into the panel when it is uploaded. */
+.demo-selfie {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 50%;
+  background: radial-gradient(38% 34% at 50% 38%, #f3cfa6 0 98%, transparent), radial-gradient(70% 46% at 50% 100%, #8b4a86 0 98%, transparent), linear-gradient(160deg, #3d1652, #1b0a24);
+  box-shadow: 0 0 0 1.5px var(--gold);
+  opacity: 0;
+  transform: scale(0.5);
+  transition: opacity 350ms ease, transform 450ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.demo-selfie[data-on] { opacity: 1; transform: none; }
+.demo-caption { color: rgb(255 255 255 / 0.78); animation: sheet-in 400ms ease-out both; }
+.demo-caption[data-gold] { color: var(--gold); }
+.demo-toast {
+  opacity: 0;
+  transform: translateY(10px) scale(0.97);
+  transition: opacity 450ms ease, transform 550ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.demo-toast[data-on] { opacity: 1; transform: none; }
+/* The plaque (live demo): poured resin in wine-rose, names in gold foil script, a panel of darker resin. */
+.plaque { position: relative; isolation: isolate; }
+.plaque::before {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  z-index: -1;
+  border-radius: 30px;
+  background: radial-gradient(75% 60% at 22% 12%, rgb(255 255 255 / 0.22), transparent), linear-gradient(170deg, #c8657e, #9d3b59 50%, #6c203c);
+  box-shadow: 0 0 0 3px #f4ece6, 0 24px 40px -18px rgb(18 3 10 / 0.6);
+  transition: opacity 300ms ease;
+}
+.plaque[data-drawn]::before { opacity: 0; }
+.resin-stop { transition: stop-color 1.4s ease; }
+.plaque-flowers { filter: drop-shadow(0 2px 2px rgb(40 4 16 / 0.45)); }
+/* Pearls that catch the light: a soft glint that comes and goes, each on its own beat (set inline). */
+.pearl-glint {
+  opacity: 0;
+  mix-blend-mode: screen;
+  animation: pearl-glint 4s ease-in-out infinite;
+}
+@keyframes pearl-glint { 0%, 62%, 100% { opacity: 0; } 74% { opacity: 1; } 84% { opacity: 0.35; } }
+.plaque-names {
+  font-family: var(--font-script), "Snell Roundhand", cursive;
+  font-size: 2.15rem;
+  line-height: 1.2;
+  padding-bottom: 0.08em;
+  background: linear-gradient(100deg, #f6dc9a 0%, #d6a24a 32%, #fff0c2 52%, #c88f3a 74%, #f1d08a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1px 0 rgb(80 14 34 / 0.55));
+}
+.plaque-panel {
+  background: rgb(66 10 30 / 0.42);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 32%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+.plaque .sheet-photo { border-color: color-mix(in srgb, #f1d08a 55%, transparent); box-shadow: 0 6px 14px -8px rgb(40 4 16 / 0.7); }
+.plaque .demo-caption:not([data-gold]) { color: #fbe9d8; }
+.plaque .demo-caption[data-gold] { color: #ffe3a3; }
+.plaque .demo-seg { background: rgb(255 240 230 / 0.16); }
+.plaque .demo-seg[data-on] { background: #f1d08a; }
+/* Live: a cream badge with a red light that blinks and sends out a soft ring, like a camera that is recording. */
+.live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 3px 9px 3px 7px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #8a1733;
+  background: #fff6ea;
+  box-shadow: 0 2px 10px -2px rgb(60 5 20 / 0.45);
+}
+.live-dot {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff2f44;
+  animation: live-blink 1.2s steps(1, end) infinite;
+}
+.live-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  animation: live-ring 1.6s ease-out infinite;
+}
+@keyframes live-ring { from { box-shadow: 0 0 0 0 rgb(255 47 68 / 0.6); } to { box-shadow: 0 0 0 7px rgb(255 47 68 / 0); } }
 @keyframes sheet-arrive { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
 @keyframes sheet-scan { 0% { top: 0; opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
-@keyframes sheet-you { to { box-shadow: 0 0 0 2px var(--gold), 0 10px 26px -8px color-mix(in srgb, var(--gold) 55%, transparent); } }
-@keyframes sheet-rest { to { opacity: 0.42; filter: saturate(0.6); } }
-@keyframes sheet-looking { 0% { opacity: 0; } 15% { opacity: 1; } 50% { opacity: 0.55; } 85% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes sheet-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes live-pip { 50% { opacity: 0.35; } }
+@keyframes live-blink { 50% { opacity: 0.15; } }
+/* Reduced motion: the steps still change, by fading; nothing sweeps, slides or springs. */
 @media (prefers-reduced-motion: reduce) {
-  .sheet-frame, .sheet-toast, .live-pip, .sheet-found { animation: none; }
-  .sheet-scan, .sheet-looking { display: none; }
-  .sheet-frame .sheet-photo { animation: none; opacity: 0.42; filter: saturate(0.6); }
-  .sheet-frame[data-you] .sheet-photo { animation: none; opacity: 1; filter: none; box-shadow: 0 0 0 2px var(--gold); }
+  .demo-frame { animation-name: sheet-in; }
+  .sheet-scan { display: none; }
+  .demo-selfie { transform: none; }
+  .demo-toast { transform: none; }
+  .live-dot { animation-duration: 2s; }
+  .live-dot::after { animation: none; }
+  .pearl-glint { animation-duration: 9s !important; }
+}
+
+/* The welcome title: upright then italic, a lockup from a wedding invitation. Each line keeps to one line on
+   anything wider than a phone. */
+.hero-title {
+  max-width: 36rem;
+  font-size: clamp(2.65rem, 5.1vw, 4.4rem);
+  font-size-adjust: none;
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.012em;
+}
+.hero-title > :last-child { font-weight: 500; letter-spacing: -0.006em; }
+@media (min-width: 640px) {
+  .hero-title > * { white-space: nowrap; }
 }

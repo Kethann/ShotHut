@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Instrument_Serif, Plus_Jakarta_Sans } from "next/font/google";
+import { Cormorant_Garamond, Great_Vibes, Plus_Jakarta_Sans } from "next/font/google";
 import { headers } from "next/headers";
 import { ToastProvider } from "@/components/ui/toast";
 import { NativeBridge } from "@/components/native-bridge";
@@ -8,10 +8,14 @@ import { brandStyle, themeClass } from "@/lib/branding";
 import { resolveHostBrand } from "@/lib/tenant-host";
 import { cn } from "@/lib/utils";
 import { SilkBackdrop } from "@/components/silk-motion";
+import { SmoothScroll } from "@/components/smooth-scroll";
 import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", display: "swap" });
-const display = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-instrument", display: "swap" });
+// Display: Cormorant Garamond, the high-contrast serif of wedding stationery and studio albums. Body: Plus Jakarta Sans.
+const display = Cormorant_Garamond({ subsets: ["latin"], weight: ["500", "600"], style: ["normal", "italic"], variable: "--font-cormorant", display: "swap" });
+// Script: only for names written like an invitation (the home page's demo card). Loaded on demand, not preloaded.
+const script = Great_Vibes({ subsets: ["latin"], weight: "400", variable: "--font-script", display: "swap", preload: false });
 
 export async function generateMetadata(): Promise<Metadata> {
   const brand = await resolveHostBrand((await headers()).get("host")).catch(() => null);
@@ -47,7 +51,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       lang="en"
       // In-page links glide (globals.css); this tells Next to jump, not glide, when it changes page.
       data-scroll-behavior="smooth"
-      className={cn(jakarta.variable, display.variable, brand && themeClass(brand.branding.theme_preset))}
+      className={cn(jakarta.variable, display.variable, script.variable, brand && themeClass(brand.branding.theme_preset))}
       style={brand ? brandStyle(brand.branding) : undefined}
     >
       <body className="app-bg font-sans">
@@ -56,6 +60,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <ServiceWorkerRegistrar />
           {children}
           <SilkBackdrop />
+          <SmoothScroll />
         </ToastProvider>
       </body>
     </html>
