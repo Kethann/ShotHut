@@ -7,7 +7,7 @@ import { ServiceWorkerRegistrar } from "@/components/pwa";
 import { brandStyle, themeClass } from "@/lib/branding";
 import { resolveHostBrand } from "@/lib/tenant-host";
 import { cn } from "@/lib/utils";
-import { SilkLight } from "@/components/silk-light";
+import { SilkBackdrop } from "@/components/silk-motion";
 import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", display: "swap" });
@@ -45,6 +45,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html
       lang="en"
+      // In-page links glide (globals.css); this tells Next to jump, not glide, when it changes page.
+      data-scroll-behavior="smooth"
       className={cn(jakarta.variable, display.variable, brand && themeClass(brand.branding.theme_preset))}
       style={brand ? brandStyle(brand.branding) : undefined}
     >
@@ -53,7 +55,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <NativeBridge />
           <ServiceWorkerRegistrar />
           {children}
-          <SilkLight />
+          <SilkBackdrop />
         </ToastProvider>
       </body>
     </html>

@@ -198,61 +198,80 @@ html.sheet-open body {
 }
 
 /* ---------- Silk backdrop ----------
-   Plum silk with gold glitter ribbons. Three layers: the cloth colour (the element itself, built from --brand so a
-   studio's guest pages get the same drape in their own colour), the folds (::before) and the gold (::after).
-   Folds and gold are pinned to the screen and drift up at different speeds as the page scrolls, so the cloth seems
-   to have depth. The drift is a scroll-driven animation: it runs on the compositor, nothing repaints while you
-   scroll, and browsers without it simply show the still silk. */
+   Draped plum satin, rendered from a lit model of real folds (public/backgrounds, made by scripts/satin.py), with a
+   warm gold sheen caught on a few crests. Built from --brand, so a studio's guest pages wear the same drape in their
+   own colour: the folds are blended into the cloth colour (overlay), so they take its hue.
+   Without JavaScript, and until it loads, the cloth is drawn here and drifts with the scroll on the compositor.
+   components/silk-motion.tsx then takes the folds, sheen and gold over as their own layers (.silk-live), so they
+   can also carry the momentum of the scroll. With reduced motion it all stays still. */
 .app-bg,
 .banner-drape {
   --silk-glow: color-mix(in oklab, var(--brand) 70%, #000);
   --silk-mid: color-mix(in oklab, var(--brand-2) 82%, #000);
   --silk-deep: color-mix(in oklab, var(--brand-2) 24%, #05010a);
   --silk-gold: var(--gold, #e2bd78);
+  --silk-drape: url("/backgrounds/silk-drape.webp");
+  --silk-sheen: url("/backgrounds/silk-sheen.webp");
+  --silk-goldmap: url("/backgrounds/silk-gold.webp");
+  --silk-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .04 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --silk-scrim: radial-gradient(ellipse 62% 72% at 50% 46%, rgb(8 2 12 / 0.42), rgb(8 2 12 / 0.18) 60%, transparent 82%);
+  --silk-shade-left: linear-gradient(90deg, rgb(0 0 0 / 0.4), transparent 26%);
+  --silk-shade-top: linear-gradient(180deg, color-mix(in srgb, var(--silk-deep) 70%, transparent), transparent 30%);
+  --silk-glows:
+    radial-gradient(ellipse 70% 55% at 100% 0%, color-mix(in srgb, var(--silk-glow) 55%, transparent), transparent 70%),
+    radial-gradient(ellipse 60% 45% at 0% 100%, color-mix(in srgb, var(--silk-glow) 45%, transparent), transparent 72%);
+  --silk-cloth: linear-gradient(162deg, var(--silk-deep) 4%, var(--silk-mid) 48%, var(--silk-deep) 96%);
   background-color: var(--silk-deep);
+}
+/* Tall screens get a drape rendered for their shape, not a landscape one squeezed. */
+@media (max-aspect-ratio: 4/5) {
+  .app-bg {
+    --silk-drape: url("/backgrounds/silk-drape-tall.webp");
+    --silk-sheen: url("/backgrounds/silk-sheen-tall.webp");
+    --silk-goldmap: url("/backgrounds/silk-gold-tall.webp");
+  }
 }
 .app-bg {
   isolation: isolate;
 }
 .app-bg::before,
-.app-bg::after {
+.app-bg::after,
+.silk-layer {
   content: "";
   position: fixed;
   inset: 0 0 auto 0;
-  height: calc(100lvh + var(--silk-travel));
+  height: calc(100lvh + 14lvh);
   z-index: -1;
   pointer-events: none;
   will-change: transform;
 }
 .app-bg::before {
-  --silk-travel: 10lvh;
-  /* Top to bottom: fine grain (the cloth's texture), a pool of shade behind the content so text and photos always
-     lead, white light catching the fold edges, edge shading, the folds' light and shadow (blended into the cloth
-     colour, so they take the brand's hue), soft glows, and the cloth itself. */
+  /* Top to bottom: grain (the weave), a pool of shade behind the content so text and photos always lead, the satin
+     sheen, edge shading, the folds' light and shadow, soft glows, and the cloth itself. */
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .04 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 160px 160px repeat,
-    radial-gradient(ellipse 62% 72% at 50% 46%, rgb(8 2 12 / 0.42), rgb(8 2 12 / 0.18) 60%, transparent 82%),
-    url("/backgrounds/silk-shine.svg") center / 100% 100% no-repeat,
-    linear-gradient(90deg, rgb(0 0 0 / 0.45), transparent 26%),
-    linear-gradient(180deg, color-mix(in srgb, var(--silk-deep) 70%, transparent), transparent 30%),
-    url("/backgrounds/silk-folds.svg") center / 100% 100% no-repeat,
-    radial-gradient(ellipse 70% 55% at 100% 0%, color-mix(in srgb, var(--silk-glow) 55%, transparent), transparent 70%),
-    radial-gradient(ellipse 60% 45% at 0% 100%, color-mix(in srgb, var(--silk-glow) 45%, transparent), transparent 72%),
-    linear-gradient(162deg, var(--silk-deep) 4%, var(--silk-mid) 48%, var(--silk-deep) 96%);
+    var(--silk-grain) 0 0 / 160px 160px repeat,
+    var(--silk-scrim),
+    var(--silk-sheen) center / cover no-repeat,
+    var(--silk-shade-left),
+    var(--silk-shade-top),
+    var(--silk-drape) center / cover no-repeat,
+    var(--silk-glows),
+    var(--silk-cloth);
   background-blend-mode: normal, normal, normal, normal, normal, overlay, normal, normal, normal;
 }
-.app-bg::after {
-  --silk-travel: 22lvh;
+.app-bg::after,
+.silk-gold {
   background: linear-gradient(150deg, #fff4d6 0%, var(--silk-gold) 32%, color-mix(in oklab, var(--silk-gold) 70%, #6b4a12) 64%, #fff0c4 100%);
-  -webkit-mask: url("/backgrounds/silk-gold.svg") center / 100% 100% no-repeat;
-  mask: url("/backgrounds/silk-gold.svg") center / 100% 100% no-repeat;
+  -webkit-mask: var(--silk-goldmap) center / cover no-repeat;
+  mask: var(--silk-goldmap) center / cover no-repeat;
   /* gold is an accent at the edges of vision, never competing with the page */
-  opacity: 0.6;
+  opacity: 0.7;
 }
 /* In the work screens (studio app, super admin) the gold steps further back behind the cards and lists. */
 .theme-shothut .app-bg::after,
-.theme-shothut.app-bg::after {
-  opacity: 0.4;
+.theme-shothut.app-bg::after,
+.theme-shothut .silk-gold {
+  opacity: 0.45;
 }
 @supports (animation-timeline: scroll()) {
   .app-bg::before,
@@ -263,14 +282,40 @@ html.sheet-open body {
 }
 @keyframes silk-drift {
   from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(0, calc(-1 * var(--silk-travel)), 0); }
+  to { transform: translate3d(0, -14lvh, 0); }
 }
 @media (prefers-reduced-motion: reduce) {
   .app-bg::before,
   .app-bg::after { animation: none !important; }
 }
-/* The light that drifts after the pointer (components/silk-light.tsx): blended into the cloth, so it brightens the
-   satin in its own colour, between the cloth and the page. Moved by transform only. */
+
+/* Live: the cloth's moving parts are their own layers (components/silk-motion.tsx). Painted in DOM order. */
+.app-bg.silk-live::before {
+  height: 100lvh;
+  animation: none;
+  background: var(--silk-glows), var(--silk-cloth);
+}
+.app-bg.silk-live::after {
+  display: none;
+}
+.silk-folds {
+  background: var(--silk-drape) center / cover no-repeat;
+  mix-blend-mode: overlay;
+}
+.silk-shade {
+  height: 100lvh;
+  background: var(--silk-shade-left), var(--silk-shade-top);
+  will-change: auto;
+}
+.silk-sheen {
+  background: var(--silk-sheen) center / cover no-repeat;
+}
+.silk-veil {
+  height: 100lvh;
+  background: var(--silk-grain) 0 0 / 160px 160px repeat, var(--silk-scrim);
+  will-change: auto;
+}
+/* The light that drifts after the pointer: blended into the cloth, so it brightens the satin in its own colour. */
 .silk-light {
   position: fixed;
   left: 0;
@@ -296,11 +341,12 @@ body.app-bg:has(.app-bg)::after {
 /* The studio banner wears the same silk, fitted to the banner and still. */
 .banner-drape {
   background-image:
-    url("/backgrounds/silk-shine.svg"),
-    url("/backgrounds/silk-folds.svg"),
+    var(--silk-sheen),
+    var(--silk-drape),
     radial-gradient(ellipse 70% 90% at 100% 0%, color-mix(in srgb, var(--silk-glow) 60%, transparent), transparent 70%),
-    linear-gradient(162deg, var(--silk-deep) 4%, var(--silk-mid) 52%, var(--silk-deep) 96%);
-  background-size: 100% 100%;
+    var(--silk-cloth);
+  background-size: cover;
+  background-position: center;
   background-repeat: no-repeat;
   background-blend-mode: normal, overlay, normal, normal;
 }
@@ -436,6 +482,35 @@ body.app-bg:has(.app-bg)::after {
   outline-offset: 2px;
 }
 
+/* ---------- Home: the top bar ----------
+   Clear over the hero, then a soft glass bar once the page moves, so the way around is always at hand. */
+.home-bar {
+  border-bottom: 1px solid transparent;
+  transition: background-color 300ms var(--ease-out-soft), border-color 300ms var(--ease-out-soft);
+}
+@supports (animation-timeline: scroll()) {
+  .home-bar {
+    animation: home-bar linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0 96px;
+  }
+}
+@supports not (animation-timeline: scroll()) {
+  .home-bar { background: color-mix(in srgb, var(--color-ink-950) 72%, transparent); backdrop-filter: blur(16px) saturate(1.2); }
+}
+@keyframes home-bar {
+  from { background-color: transparent; border-bottom-color: transparent; backdrop-filter: blur(0); }
+  to {
+    background-color: color-mix(in srgb, var(--color-ink-950) 68%, transparent);
+    border-bottom-color: color-mix(in srgb, var(--gold) 16%, transparent);
+    backdrop-filter: blur(16px) saturate(1.2);
+  }
+}
+/* In-page jumps glide instead of snapping. */
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+
 /* ---------- Home: the hero contact sheet ---------- */
 /* Frames are painted, not photographed: warm stage light on velvet, each a different moment of the evening. */
 .sheet-photo {
@@ -451,11 +526,38 @@ body.app-bg:has(.app-bg)::after {
 .sheet-photo.f5 { background: radial-gradient(9% 7% at 30% 30%, #fff 0%, transparent 100%), radial-gradient(8% 6% at 62% 58%, #ffdca0 0%, transparent 100%), radial-gradient(7% 6% at 78% 24%, #ffc777 0%, transparent 100%), radial-gradient(60% 50% at 50% 80%, #6b2a8f 0%, transparent 75%), linear-gradient(180deg, #150619, #2c0e3c); }
 .sheet-photo.f6 { background: radial-gradient(55% 45% at 60% 40%, #f4cf9a 0%, #a0607a 40%, transparent 72%), linear-gradient(140deg, #1a0722, #4c1a66); }
 
-.sheet-frame { animation: sheet-arrive 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(250ms + var(--i, 0) * 260ms); }
-.sheet-toast { animation: sheet-arrive 600ms cubic-bezier(0.2, 0.8, 0.2, 1) 2000ms both; }
+/* One short story, told once: the evening's photos arrive, a guest's selfie sweeps the sheet, the photos they are in
+   light up in gold while the rest step back, and only then does the result appear. */
+.sheet-frame { animation: sheet-arrive 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(250ms + var(--i, 0) * 200ms); }
+.sheet-scan {
+  position: absolute;
+  inset: 0 -6px auto;
+  z-index: 1;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--gold) 20%, #fff4d6 50%, var(--gold) 80%, transparent);
+  box-shadow: 0 0 18px 3px color-mix(in srgb, var(--gold) 45%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  animation: sheet-scan 1300ms cubic-bezier(0.45, 0, 0.3, 1) 1700ms both;
+}
+.sheet-frame .sheet-photo { transition: none; animation: sheet-rest 600ms ease-out 3000ms both; }
+.sheet-frame[data-you] .sheet-photo { animation: sheet-you 600ms ease-out calc(2700ms + var(--i, 0) * 70ms) both; }
+.sheet-status > * { grid-area: 1 / 1; text-align: right; }
+.sheet-looking { animation: sheet-looking 1700ms ease-in-out 1500ms both; }
+.sheet-found { animation: sheet-in 400ms ease-out 3200ms both; }
+.sheet-toast { animation: sheet-arrive 600ms cubic-bezier(0.2, 0.8, 0.2, 1) 3400ms both; }
 .live-pip { animation: live-pip 1.6s ease-in-out infinite; }
 @keyframes sheet-arrive { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes sheet-scan { 0% { top: 0; opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+@keyframes sheet-you { to { box-shadow: 0 0 0 2px var(--gold), 0 10px 26px -8px color-mix(in srgb, var(--gold) 55%, transparent); } }
+@keyframes sheet-rest { to { opacity: 0.42; filter: saturate(0.6); } }
+@keyframes sheet-looking { 0% { opacity: 0; } 15% { opacity: 1; } 50% { opacity: 0.55; } 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes sheet-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes live-pip { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) {
-  .sheet-frame, .sheet-toast, .live-pip { animation: none; }
+  .sheet-frame, .sheet-toast, .live-pip, .sheet-found { animation: none; }
+  .sheet-scan, .sheet-looking { display: none; }
+  .sheet-frame .sheet-photo { animation: none; opacity: 0.42; filter: saturate(0.6); }
+  .sheet-frame[data-you] .sheet-photo { animation: none; opacity: 1; filter: none; box-shadow: 0 0 0 2px var(--gold); }
 }

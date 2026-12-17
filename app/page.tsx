@@ -22,11 +22,13 @@ async function sampleProjectId(): Promise<string | null> {
   return row?.id ?? null;
 }
 
+// The photos a guest's selfie finds in the preview: the badge only appears once they are found, and counts them.
 const FRAMES = [
-  { t: "7:42 pm", tone: "f1" }, { t: "7:44 pm", tone: "f2" },
-  { t: "7:51 pm", tone: "f3" }, { t: "8:03 pm", tone: "f4" },
-  { t: "8:17 pm", tone: "f5" }, { t: "8:20 pm", tone: "f6" },
+  { t: "7:42 pm", tone: "f1", you: true }, { t: "7:44 pm", tone: "f2", you: false },
+  { t: "7:51 pm", tone: "f3", you: false }, { t: "8:03 pm", tone: "f4", you: true },
+  { t: "8:17 pm", tone: "f5", you: false }, { t: "8:20 pm", tone: "f6", you: true },
 ] as const;
+const FOUND = FRAMES.filter((f) => f.you).length;
 
 const FEATURES = [
   { icon: Images, title: "Share the moment", text: "One QR opens your live event gallery. No guest account needed." },
@@ -38,15 +40,19 @@ export default async function Home() {
   const sample = await sampleProjectId();
   return (
     <div className="relative min-h-dvh overflow-x-clip safe-top">
-      <header className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-5 sm:px-8">
-        <Link href="/" className="flex items-center gap-2.5" aria-label="ShotHut home">
-          <BrandMark className="h-9 w-9" />
-          <span className="font-display text-2xl leading-none">ShotHut</span>
-        </Link>
-        <nav aria-label="Main navigation" className="flex items-center gap-2 text-sm sm:gap-5">
-          <Link href="/pricing" className="hidden py-3 text-white/70 hover:text-white sm:block">Pricing</Link>
-          <Link href="/login" className="rounded-full bg-white/[0.07] px-4 py-3 font-semibold ring-1 ring-inset ring-edge hover:bg-white/[0.12]">Studio login</Link>
-        </nav>
+      <header className="home-bar sticky top-0 z-30">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3.5 sm:px-8">
+          <Link href="/" className="flex items-center gap-2.5" aria-label="ShotHut home">
+            <BrandMark className="h-9 w-9" />
+            <span className="font-display text-2xl leading-none">ShotHut</span>
+          </Link>
+          <nav aria-label="Main navigation" className="flex items-center gap-1 text-sm sm:gap-2">
+            <a href="#features" className="hidden rounded-full px-3.5 py-2.5 text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white md:block">How it works</a>
+            <Link href="/pricing" className="hidden rounded-full px-3.5 py-2.5 text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white sm:block">Pricing</Link>
+            <Link href="/scan" className="rounded-full px-3.5 py-2.5 text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white">Scan</Link>
+            <Link href="/login" className="ml-1 rounded-full bg-white/[0.07] px-4 py-2.5 font-semibold ring-1 ring-inset ring-edge transition-colors hover:bg-white/[0.12]">Studio login</Link>
+          </nav>
+        </div>
       </header>
 
       <main>
@@ -66,12 +72,12 @@ export default async function Home() {
             {sample && <Link href={`/v/${sample}`} className="mt-5 inline-flex items-center gap-2 py-2 text-sm text-white/70 underline-offset-4 hover:text-white hover:underline">Try a sample album <ArrowRight className="h-3.5 w-3.5" aria-hidden /></Link>}
           </div>
           <div className="relative pb-6 sm:px-4">
-            <div aria-hidden className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(224,17,43,0.14),transparent_70%)]" />
+            <div aria-hidden className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(154,72,200,0.16),transparent_70%)]" />
             <ContactSheet />
           </div>
         </section>
 
-        <section aria-label="What you can do with ShotHut" className="border-y border-edge bg-black/15">
+        <section id="features" aria-label="What you can do with ShotHut" className="scroll-mt-20 border-y border-edge bg-black/15">
           <div className="mx-auto grid max-w-6xl gap-8 px-5 py-10 sm:px-8 md:grid-cols-3 md:gap-10 md:py-12">
             {FEATURES.map(({ icon: Icon, title, text }) => (
               <article key={title} className="flex gap-4">
@@ -112,21 +118,25 @@ function ContactSheet() {
             <span className="live-pip h-1.5 w-1.5 rounded-full bg-white" /> Live
           </span>
         </div>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="relative grid grid-cols-3 gap-2">
+          <span className="sheet-scan" />
           {FRAMES.map((f, i) => (
-            <figure key={f.t} className="sheet-frame" style={{ ["--i" as string]: i }}>
+            <figure key={f.t} className="sheet-frame" data-you={f.you || undefined} style={{ ["--i" as string]: i }}>
               <div className={`sheet-photo ${f.tone}`} />
               <figcaption className="mt-1 text-[10px] tabular-nums text-white/45">{f.t}</figcaption>
             </figure>
           ))}
         </div>
         <div className="mt-3 flex items-center justify-between rounded-2xl bg-white/[0.05] px-3.5 py-2.5 text-xs ring-1 ring-inset ring-edge">
-          <span className="text-white/60">Gallery preview</span>
-          <span className="font-semibold tabular-nums text-[var(--gold)]">Your studio. Your gallery.</span>
+          <span className="text-white/60">Guest selfie</span>
+          <span className="sheet-status grid font-semibold tabular-nums text-[var(--gold)]">
+            <span className="sheet-looking">Looking for you&hellip;</span>
+            <span className="sheet-found">{FOUND} found</span>
+          </span>
         </div>
       </div>
       <div className="sheet-toast absolute -bottom-6 -left-3 flex items-center gap-2.5 rounded-2xl bg-[#fff8ec] px-3.5 py-2.5 text-[#2a0a0c] shadow-[0_18px_40px_-12px_rgb(0_0_0/0.6)] sm:-left-8">
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-[var(--brand)] text-xs font-bold text-white">12</span>
+        <span className="grid h-8 w-8 place-items-center rounded-full bg-[var(--brand)] text-xs font-bold text-white">{FOUND}</span>
         <span className="text-[13px] leading-tight">
           <b className="block font-semibold">Photos of you</b>
           found from one selfie
