@@ -11,13 +11,18 @@ import { StorageMeter } from "@/components/ui/storage-meter";
 import { useToast } from "@/components/ui/toast";
 import {
   addonQuote, addonRatePerGbYear, applyPlanCatalog, bestDiscount, CURRENT_PLANS, discountText, EVENT_LABEL, formatBytes, formatGb, formatInr, GB, RECHARGE_PACKS,
-  renewalQuote, renewalShortfall, slabById, upgradeOptions, type Discount, type PlanOverride,
+  customQuote, planSummary, renewalQuote, renewalShortfall, slabById, upgradeOptions, type CustomSpec, type Discount, type PlanOverride, type TermSettings,
 } from "@/lib/billing";
 import { cn, daysUntil, formatDate } from "@/lib/utils";
 import { isMobileApp } from "@/lib/native/platform";
 import type { LedgerRow } from "@/lib/types";
+import { CustomPlanBuilder, DEFAULT_CUSTOM, YearPicker } from "@/components/billing/term-controls";
 
-type Purchase = { kind: "addon"; gb: number } | { kind: "renewal"; slabId: string; keepAddonGb: number; acceptShrink?: boolean } | { kind: "upgrade"; slabId: string };
+type Purchase =
+  | { kind: "addon"; gb: number }
+  | { kind: "renewal"; slabId: string; keepAddonGb: number; acceptShrink?: boolean; years?: number }
+  | { kind: "custom"; spec: CustomSpec; years: number; acceptShrink?: boolean }
+  | { kind: "upgrade"; slabId: string };
 
 interface OrderResponse {
   mode: "mock" | "razorpay";
@@ -71,6 +76,7 @@ export function WalletView({
   ledger,
   catalog,
   discounts,
+  terms,
 }: {
   p: WalletPlan;
   canPay: boolean;
@@ -81,6 +87,8 @@ export function WalletView({
   catalog: PlanOverride[];
   /** Discounts running for this studio; checkout applies the same best one. */
   discounts: Discount[];
+  /** Multi-year discount, longest term and custom plan rates. */
+  terms: TermSettings;
 }) {
   applyPlanCatalog(catalog);
   /** What the studio pays for an amount, after the best discount (same rule as checkout). */
@@ -112,17 +120,22 @@ export function WalletView({
   // Renewal sheet state: defaults to "same plan, keep all extra storage".
   const [renewSlab, setRenewSlab] = useState((nextPlan?.id ?? CURRENT_PLANS[0]!.id));
   const [keepGb, setKeepGb] = useState(addonGb);
-  const renewQ = renewalQuote(slabById(renewSlab) ?? CURRENT_PLANS[0]!, keepGb);
+  const [years, setYears] = useState(1);
+  const [spec, setSpec] = useState<CustomSpec>(() => ({ ...DEFAULT_CUSTOM, gb: Math.max(DEFAULT_CUSTOM.gb, Math.ceil(p.used / GB / 100) * 100) }));
+  const [customYears, setCustomYears] = useState(terms.customMinYears);
+  const isCustom = renewSlab === "custom";
+  const customQ = customQuote(spec, customYears, terms);
+  const renewQ = renewalQuote(slabById(renewSlab) ?? CURRENT_PLANS[0]!, isCustom ? 0 : keepGb, ended ? years : 1, terms);
   const defaultQ = renewalQuote(nextPlan ?? CURRENT_PLANS[0]!, addonGb);
   const defaultOffer = offer(defaultQ.totalInr, "plans");
-  const renewOffer = offer(renewQ.totalInr, "plans");
+  const renewOffer = offer(isCustom ? customQ.totalInr : renewQ.totalInr, "plans");
   const renewPlan = slabById(renewSlab) ?? CURRENT_PLANS[0]!;
-  const keptBytes = keepGb >= addonGb ? p.addon : keepGb * GB;
-  const afterRenew = renewPlan.baseGb * GB + keptBytes + p.bonus;
-  const shortfall = renewalShortfall(p.used, renewPlan, keptBytes, p.bonus);
+  const keptBytes = isCustom ? 0 : keepGb >= addonGb ? p.addon : keepGb * GB;
+  const afterRenew = (isCustom ? spec.gb : renewPlan.baseGb) * GB + keptBytes + p.bonus;
+  const shortfall = isCustom ? Math.max(0, p.used - afterRenew) : renewalShortfall(p.used, renewPlan, keptBytes, p.bonus);
   // Tied to the exact choice, so a tick given for a small shortfall never carries over to a bigger one.
   const [shrinkOk, setShrinkOk] = useState<string | null>(null);
-  const shrinkKey = renewSlab + ":" + keepGb;
+  const shrinkKey = isCustom ? `custom:${spec.gb}` : renewSlab + ":" + keepGb;
   const shrinkAccepted = shortfall === 0 || shrinkOk === shrinkKey;
 
   async function schedule(id: string | null) {
@@ -212,7 +225,7 @@ export function WalletView({
           <div className="flex flex-col justify-between gap-4 border-t border-white/8 bg-white/[0.03] p-5 md:border-l md:border-t-0 md:p-6">
             <div>
               <p className="flex items-center gap-2 text-sm font-semibold text-white/60"><CalendarClock className="h-4 w-4" /> {current?.label ?? "Your plan"}</p>
-              <p className={cn("mt-2 text-3xl font-extrabold", ended ? "text-rose-300" : days <= 15 ? "text-amber-200" : "")}>
+              <p className={cn("mt-2 text-3xl font-extrabold", ended ? "text-bad" : days <= 15 ? "text-warn-soft" : "")}>
                 {ended ? "Plan ended" : `${days} days left`}
               </p>
               <p className="text-xs text-white/55">{ended ? "Ended" : "Renewal due"} {formatDate(p.subscriptionEnd)}</p>
@@ -228,9 +241,9 @@ export function WalletView({
               ) : null}
               <p className="mt-1.5 flex justify-between border-t border-white/10 pt-1.5 font-bold"><span>Total</span><span className="tabular-nums">{formatInr(defaultOffer.pay)}</span></p>
             </div> : null}
-            <p className="text-xs text-white/50">{ended ? "Renew to start the selected plan." : `Your paid plan stays unchanged until ${formatDate(p.subscriptionEnd)}. Renew then to start the selected plan.`} No automatic charge. Prices and offers are confirmed at renewal.</p>
+            <p className="text-xs text-white/50">{ended ? "Renew to start the selected plan." : `Starts when you renew on ${formatDate(p.subscriptionEnd)}.`} No automatic charges.</p>
             {p.scheduledPlanId && !ended ? <Button variant="ghost" disabled={!canPay || busy !== null} onClick={() => void schedule(null)}>Cancel scheduled change</Button> : null}
-            {!nextPlan ? <p role="status" className="text-xs text-amber-200">The previous renewal plan is no longer on sale. Choose an available plan below.</p> : null}
+            {!nextPlan ? <p role="status" className="text-xs text-warn-soft">Your old plan is no longer sold. Choose a new one.</p> : null}
             <Button disabled={!canPay} onClick={() => { setRenewSlab((nextPlan?.id ?? CURRENT_PLANS[0]!.id)); setKeepGb(addonGb); setRenewOpen(true); }}>
               {ended ? "Renew now" : "Choose next plan"}
             </Button>
@@ -318,7 +331,7 @@ export function WalletView({
               return (
                 <Card key={s.id} className="flex flex-col gap-2">
                   <p className="font-bold">{s.label}</p>
-                  <p className="text-sm text-white/55">{s.baseGb} GB · {s.bestFor}</p>
+                  <p className="text-sm text-white/55">{planSummary(s)}</p>
                   <p className="text-xs text-white/45">Renews at {formatInr(s.priceInr)} / {s.months} months</p>
                   <Button variant="glass" className="mt-auto" disabled={!canPay || busy !== null} loading={busy === `u${s.id}`} onClick={() => { setRenewSlab(s.id); setKeepGb(addonGb); setRenewOpen(true); }}>
                     <ArrowUpCircle className="h-4 w-4" /> Choose for renewal
@@ -368,13 +381,30 @@ export function WalletView({
               >
                 <span>
                   <span className="block font-semibold">{s.label}{s.id === current?.id ? <span className="ml-2 text-xs font-medium text-white/50">current</span> : null}</span>
-                  <span className="block text-xs text-white/55">{s.baseGb} GB · {s.months} months · {s.bestFor}</span>
+                  <span className="block text-xs text-white/55">{planSummary(s)}</span>
                 </span>
                 <span className="shrink-0 font-bold tabular-nums">{formatInr(s.priceInr)}</span>
               </button>
             ))}
+            {ended ? (
+              <button
+                onClick={() => setRenewSlab("custom")}
+                aria-pressed={isCustom}
+                className={cn("flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition", isCustom ? "border-[var(--brand)] bg-white/10" : "border-white/10 bg-white/4 hover:bg-white/8")}
+              >
+                <span>
+                  <span className="block font-semibold">Custom plan</span>
+                  <span className="block text-xs text-white/55">Choose storage, cameras, AR albums and logins · {terms.customMinYears}+ years</span>
+                </span>
+              </button>
+            ) : null}
           </fieldset>
-          {ended && addonGb > 0 ? (
+          {isCustom ? (
+            <CustomPlanBuilder spec={spec} onSpec={setSpec} years={customYears} onYears={setCustomYears} terms={terms} />
+          ) : ended ? (
+            <YearPicker value={years} onChange={setYears} terms={terms} />
+          ) : null}
+          {ended && addonGb > 0 && !isCustom ? (
             <div className="rounded-2xl bg-white/6 p-4">
               <p className="text-sm font-semibold">Keep extra storage</p>
               <p className="mb-3 text-xs text-white/55">Extra storage: {addonGb} GB</p>
@@ -385,27 +415,36 @@ export function WalletView({
             </div>
           ) : null}
           <div className="space-y-1.5 rounded-2xl bg-white/6 px-4 py-3 text-sm">
-            <p className="flex justify-between"><span className="text-white/60">Plan</span><span className="tabular-nums">{formatInr(renewQ.planInr)}</span></p>
-            {keepGb > 0 ? <p className="flex justify-between"><span className="text-white/60">Extra {keepGb} GB</span><span className="tabular-nums">{formatInr(renewQ.addonInr)}</span></p> : null}
+            {isCustom ? (
+              <>
+                <p className="flex justify-between"><span className="text-white/60">Custom plan, {customYears} years</span><span className="tabular-nums">{formatInr(customQ.listInr)}</span></p>
+                {customQ.offInr > 0 ? <p className="flex justify-between text-ok"><span>Multi-year discount</span><span className="tabular-nums">−{formatInr(customQ.offInr)}</span></p> : null}
+              </>
+            ) : (
+              <>
+                <p className="flex justify-between"><span className="text-white/60">Plan{renewQ.years > 1 ? `, ${renewQ.years} years` : ""}</span><span className="tabular-nums">{formatInr(renewQ.planInr)}</span></p>
+                {keepGb > 0 ? <p className="flex justify-between"><span className="text-white/60">Extra {keepGb} GB</span><span className="tabular-nums">{formatInr(renewQ.addonInr)}</span></p> : null}
+                {renewQ.offInr > 0 ? <p className="flex justify-between text-ok"><span>Multi-year discount</span><span className="tabular-nums">−{formatInr(renewQ.offInr)}</span></p> : null}
+              </>
+            )}
             {renewOffer.off ? <p className="flex justify-between text-[var(--gold)]"><span>{renewOffer.label}</span><span className="tabular-nums">−{formatInr(renewOffer.off)}</span></p> : null}
             <p className="flex flex-wrap justify-between gap-2 border-t border-white/10 pt-1.5 font-bold"><span>{ended ? "Total to pay" : "Estimated renewal total"}</span><span className="tabular-nums">{formatInr(renewOffer.pay)}</span></p>
             <p className="text-xs text-white/50">Storage after renewal: {formatGb(afterRenew)} GB · you use {formatGb(p.used)} GB</p>
           </div>
           {ended && shortfall > 0 ? (
-            <div role="alert" className="space-y-3 rounded-2xl bg-rose-500/12 p-4 text-sm text-rose-100 ring-1 ring-rose-400/40">
+            <div role="alert" className="space-y-3 rounded-2xl bg-bad/12 p-4 text-sm text-bad-soft ring-1 ring-bad/40">
               <p className="flex items-start gap-2 font-semibold">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 {formatGb(shortfall)} GB of your photos won&apos;t fit and will have to be deleted.
               </p>
-              <p className="text-xs text-rose-100/80">
-                This choice gives {formatGb(afterRenew)} GB, but you already store {formatGb(p.used)} GB. Until you delete {formatGb(shortfall)} GB, no new
-                photos can be uploaded, including live event uploads. Deleted photos can&apos;t be recovered. To avoid this, keep more extra storage or
-                pick a bigger plan.
+              <p className="text-xs text-bad-soft/80">
+                You&apos;d have {formatGb(afterRenew)} GB but already use {formatGb(p.used)} GB. Uploads stop until you delete the rest. Keep more
+                storage or pick a bigger plan to avoid this.
               </p>
               <label className="flex cursor-pointer items-start gap-2.5 text-xs font-medium">
                 <input
                   type="checkbox"
-                  className="mt-0.5 h-4 w-4 accent-rose-400"
+                  className="mt-0.5 h-4 w-4 accent-bad"
                   checked={shrinkOk === shrinkKey}
                   onChange={(e) => setShrinkOk(e.target.checked ? shrinkKey : null)}
                 />
@@ -413,13 +452,19 @@ export function WalletView({
               </label>
             </div>
           ) : null}
-          {!ended ? <p className="text-sm text-white/60">Starts after renewal on {formatDate(p.subscriptionEnd)}. Current benefits and extra storage stay unchanged. Confirm storage and the final price when you renew.</p> : null}
+          {!ended ? <p className="text-sm text-white/60">Starts when you renew on {formatDate(p.subscriptionEnd)}. Nothing changes until then.</p> : null}
           <Button
             size="lg"
             className="w-full"
             disabled={!canPay || (ended && !shrinkAccepted)}
             loading={busy === "renew"}
-            onClick={() => void (ended ? buy({ kind: "renewal", slabId: renewSlab, keepAddonGb: keepGb, acceptShrink: shortfall > 0 }, "renew") : schedule(renewSlab))}
+            onClick={() =>
+              void (!ended
+                ? schedule(renewSlab)
+                : isCustom
+                  ? buy({ kind: "custom", spec, years: customYears, acceptShrink: shortfall > 0 }, "renew")
+                  : buy({ kind: "renewal", slabId: renewSlab, keepAddonGb: keepGb, acceptShrink: shortfall > 0, years }, "renew"))
+            }
           >
             {ended ? `Pay ${formatInr(renewOffer.pay)}` : "Confirm next plan"}
           </Button>

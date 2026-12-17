@@ -1,0 +1,74 @@
+# Web app. Rolling updates add a new pod before removing an old one, and only once the new pod can reach the
+# database, so a broken release never replaces a working one.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels: { app: web }
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: web }
+  template:
+    metadata:
+      labels: { app: web }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000 }
+      terminationGracePeriodSeconds: 40
+      containers:
+        - name: web
+          image: shothut-app
+          ports: [{ containerPort: 3000, name: http }]
+          envFrom: [{ secretRef: { name: shothut-env } }]
+          env:
+            - { name: PHOTO_INDEXER, value: "off" }
+            # Only Cloudflare (the tunnel) can reach the app, so its verified visitor address is trusted.
+            - { name: TRUST_CLOUDFLARE, value: "1" }
+          readinessProbe:
+            httpGet: { path: /api/health, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /api/health?live=1, port: http }
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            failureThreshold: 4
+          lifecycle:
+            # Let the load balancer stop sending requests before the process exits.
+            preStop: { exec: { command: ["node", "-e", "setTimeout(() => {}, 8000)"] } }
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { memory: 1Gi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  selector: { app: web }
+  ports: [{ port: 3000, targetPort: http, name: http }]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: web
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: web }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: web
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: web }
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }

@@ -1,0 +1,34 @@
+# Cloudflare Tunnel mode: Cloudflare serves HTTPS for the domain and every studio subdomain, and cloudflared
+# brings requests here over plain HTTP on the private Docker network. Caddy only balances across the web replicas.
+# Nothing here is published to the internet (see docker-compose.tunnel.yml).
+{
+	auto_https off
+}
+
+:80 {
+	# One JSON line per request (status, timing, client) in the container logs: docker compose logs caddy
+	log {
+		output stdout
+		format json
+	}
+	encode zstd gzip
+	request_body {
+		max_size 100MB
+	}
+	reverse_proxy {
+		dynamic a web 3000 {
+			refresh 10s
+		}
+		lb_policy least_conn
+		lb_try_duration 10s
+		fail_duration 30s
+		max_fails 2
+		unhealthy_status 5xx
+		# Live photo stream (server-sent events) must not be buffered.
+		flush_interval -1
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+}

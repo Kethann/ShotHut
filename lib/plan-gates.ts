@@ -41,9 +41,9 @@ export async function requireArAlbumSlot(tenant: Pick<Tenant, "id" | "plan_slab_
   }
 }
 
-/** A studio's own domain is part of the bigger plans; the shared subdomain always works. */
+/** Own domains aren't offered on any plan: every studio uses its ShotHut address. */
 export function assertCustomDomainAllowed(planSlabId: string | null, domain: string | null): void {
   if (domain && !entitlements(planSlabId).customDomain) {
-    throw new HttpError(403, `Custom domains come with ${upgradeTo((s) => s.customDomain)}. This studio's plan uses its subdomain.`);
+    throw new HttpError(403, "Own domains aren't available. Studios use their ShotHut address.");
   }
 }

@@ -22,11 +22,13 @@ const initialEvent = {
     guest_selfie_only: true,
 };
 
-export function CreateEventSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function CreateEventSheet({ open, onClose, selfieReady = true }: { open: boolean; onClose: () => void; selfieReady?: boolean }) {
   const router = useRouter();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const [f, setF] = useState(initialEvent);
+  // Selfie-only is the default only where selfies can actually be matched; otherwise guests would see nothing.
+  const start = { ...initialEvent, guest_selfie_only: selfieReady };
+  const [f, setF] = useState(start);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
 
   async function submit(e: React.FormEvent) {
@@ -36,7 +38,7 @@ export function CreateEventSheet({ open, onClose }: { open: boolean; onClose: ()
     try {
       const r = await createLiveEvent(f);
       if (!r.ok) return toast(r.error, "error");
-      setF(initialEvent);
+      setF(start);
       toast("Event created. Add photos or connect a camera to get started.");
       onClose();
       router.push(`/studio/events/${r.data.id}`);
@@ -50,11 +52,11 @@ export function CreateEventSheet({ open, onClose }: { open: boolean; onClose: ()
   return (
     <Sheet open={open} onClose={() => { if (!busy) onClose(); }} title="Create an event">
       <form onSubmit={submit}><fieldset disabled={busy} className="space-y-5">
-        <p className="text-sm text-white/60">Name your event and choose who can see the photos. You can change these settings later.</p>
+        <p className="text-sm text-white/60">You can change these later.</p>
         <Field label="Event name">
           <Input required autoFocus value={f.title} maxLength={160} onChange={(e) => set("title", e.target.value)} placeholder="Ananya & Rohan · Sangeet" />
         </Field>
-        <GuestAccessChoice restricted={f.guest_selfie_only} onChange={(v) => set("guest_selfie_only", v)} />
+        <GuestAccessChoice restricted={f.guest_selfie_only} selfieReady={selfieReady} onChange={(v) => set("guest_selfie_only", v)} />
         <details className="rounded-2xl border border-white/10 p-4">
           <summary className="cursor-pointer text-sm font-semibold">More options <span className="font-normal text-white/50">(optional)</span></summary>
           <div className="mt-4 space-y-4">

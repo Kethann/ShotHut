@@ -1,0 +1,42 @@
+# Daily jobs (UTC), the same ones vercel.json and docker-compose schedule.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: expire
+spec:
+  schedule: "30 0 * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: call
+              image: curlimages/curl:8.11.1
+              env:
+                - name: CRON_SECRET
+                  valueFrom: { secretKeyRef: { name: shothut-env, key: CRON_SECRET } }
+              command: ["sh", "-c", 'curl -fsS -H "Authorization: Bearer $CRON_SECRET" http://web:3000/api/cron/expire']
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: check-expirations
+spec:
+  schedule: "30 3 * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: call
+              image: curlimages/curl:8.11.1
+              env:
+                - name: CRON_SECRET
+                  valueFrom: { secretKeyRef: { name: shothut-env, key: CRON_SECRET } }
+              command: ["sh", "-c", 'curl -fsS -H "Authorization: Bearer $CRON_SECRET" http://web:3000/api/cron/check-expirations']

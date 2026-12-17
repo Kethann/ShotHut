@@ -3,10 +3,10 @@ import { revalidatePath } from "next/cache";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { HttpError, requireSuperAdmin } from "@/lib/auth";
-import { builtInPlan, formatInr, r2YearlyCostInr, GST_RATE, storageMargin } from "@/lib/billing";
+import { builtInPlan, formatInr, r2YearlyCostInr, GST_RATE, storageMargin, type TermSettings } from "@/lib/billing";
 import { q, tx } from "@/lib/db";
 import { freezePlan, lockPlanCatalog } from "@/lib/plan-versions";
-import { reloadPlanCatalog } from "@/lib/plans";
+import { reloadPlanCatalog, termSettings } from "@/lib/plans";
 
 export type PlanActionResult = { ok: true } | { ok: false; error: string };
 
@@ -31,14 +31,16 @@ const PlanInput = z.object({
   baseGb: z.number().int("Storage must be whole GB.").min(1, "Storage must be at least 1 GB.").max(1_000_000),
   cameras: z.number().int().min(0).max(100, "At most 100 cameras."),
   arAlbumsPerYear: z.number().int().min(0).max(100_000).nullable(),
-  customDomain: z.boolean(),
-  whiteLabelPwa: z.boolean(),
+  // Own domains and own apps aren't offered: always saved as off, whatever is sent.
+  customDomain: z.boolean().optional().transform(() => false),
+  whiteLabelPwa: z.boolean().optional().transform(() => false),
+  teamLogins: z.number().int("Team logins must be a whole number.").min(1, "Allow at least 1 login (the owner).").max(500, "At most 500 logins.").default(25),
   bestFor: z.string().trim().max(160, "Keep the description under 160 characters."),
   active: z.boolean(),
   months: z.union([z.literal(6), z.literal(12)]).default(12),
   mode: z.enum(["all_in_one", "live_only", "ar_only"]).default("all_in_one"),
 });
-export type PlanInput = z.infer<typeof PlanInput>;
+export type PlanInput = z.input<typeof PlanInput>;
 
 async function persistPlan(input: PlanInput, creating = false) {
     const admin = await requireSuperAdmin();
@@ -64,14 +66,15 @@ async function persistPlan(input: PlanInput, creating = false) {
       }
       await query(
       `insert into public.plan_settings
-         (slab_id, label, price_inr, base_gb, cameras, ar_albums_per_year, custom_domain, white_label, best_for, is_active, updated_at, updated_by, months, mode)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, now(), $11,$12,$13)
+         (slab_id, label, price_inr, base_gb, cameras, ar_albums_per_year, custom_domain, white_label, best_for, is_active, updated_at, updated_by, months, mode, team_logins)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, now(), $11,$12,$13,$14)
        on conflict (slab_id) do update set
          label = excluded.label, price_inr = excluded.price_inr, base_gb = excluded.base_gb, cameras = excluded.cameras,
          ar_albums_per_year = excluded.ar_albums_per_year, custom_domain = excluded.custom_domain,
          white_label = excluded.white_label, best_for = excluded.best_for, is_active = excluded.is_active,
-         updated_at = now(), updated_by = excluded.updated_by, months = excluded.months, mode = excluded.mode`,
-      [d.id, d.label, d.priceInr, d.baseGb, d.cameras, d.arAlbumsPerYear, d.customDomain, d.whiteLabelPwa, d.bestFor, d.active, admin.profile.id, d.months, d.mode],
+         updated_at = now(), updated_by = excluded.updated_by, months = excluded.months, mode = excluded.mode,
+         team_logins = excluded.team_logins`,
+      [d.id, d.label, d.priceInr, d.baseGb, d.cameras, d.arAlbumsPerYear, d.customDomain, d.whiteLabelPwa, d.bestFor, d.active, admin.profile.id, d.months, d.mode, d.teamLogins],
     );
     });
     await reloadPlanCatalog();
@@ -164,5 +167,41 @@ export async function deleteDiscount(id: string): Promise<PlanActionResult> {
     await requireSuperAdmin();
     z.string().uuid().parse(id);
     await q("delete from public.discounts where id = $1", [id]);
+  });
+}
+
+const rupees = (label: string) => z.number().int(`${label}: whole rupees.`).min(0, `${label} can't be negative.`).max(10_000_000);
+const TermInput = z
+  .object({
+    maxYears: z.number().int().min(2, "Offer at least 2 years.").max(10, "At most 10 years."),
+    multiYearPercent: z.number().min(0).max(50, "Multi-year discount: at most 50%."),
+    customMinYears: z.number().int().min(2, "Custom plans start at 2 years or more.").max(10),
+    customBaseInr: rupees("Base price"),
+    customPer100GbInr: rupees("Storage price").min(1, "Storage must have a price."),
+    customPerCameraInr: rupees("Camera price"),
+    customPer10ArInr: rupees("AR album price"),
+    customUnlimitedArInr: rupees("Unlimited AR price"),
+    customPerLoginInr: rupees("Login price"),
+  })
+  .refine((d) => d.customMinYears <= d.maxYears, { message: "The custom plan minimum can't be longer than the longest term." });
+
+/** Multi-year discount, longest term and custom plan rates. Applies to new purchases only. */
+export async function saveTermSettings(input: TermSettings): Promise<PlanActionResult> {
+  return run(async () => {
+    const admin = await requireSuperAdmin();
+    const d = TermInput.parse(input);
+    await q(
+      `insert into public.billing_settings (id, max_years, multi_year_percent, custom_min_years, custom_base_inr, custom_per_100gb_inr,
+         custom_per_camera_inr, custom_per_10_ar_inr, custom_unlimited_ar_inr, custom_per_login_inr, updated_at, updated_by)
+       values (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, now(), $10)
+       on conflict (id) do update set max_years = excluded.max_years, multi_year_percent = excluded.multi_year_percent,
+         custom_min_years = excluded.custom_min_years, custom_base_inr = excluded.custom_base_inr,
+         custom_per_100gb_inr = excluded.custom_per_100gb_inr, custom_per_camera_inr = excluded.custom_per_camera_inr,
+         custom_per_10_ar_inr = excluded.custom_per_10_ar_inr, custom_unlimited_ar_inr = excluded.custom_unlimited_ar_inr,
+         custom_per_login_inr = excluded.custom_per_login_inr, updated_at = now(), updated_by = excluded.updated_by`,
+      [d.maxYears, d.multiYearPercent, d.customMinYears, d.customBaseInr, d.customPer100GbInr, d.customPerCameraInr,
+        d.customPer10ArInr, d.customUnlimitedArInr, d.customPerLoginInr, admin.profile.id],
+    );
+    await termSettings(true);
   });
 }

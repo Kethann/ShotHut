@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/app-shell";
 import { PlansManager, type DiscountRowView, type PlanView } from "@/components/admin/plans-manager";
+import { TermsCard } from "@/components/admin/terms-card";
 import { requireSuperAdminPage } from "@/lib/auth";
 import { builtInPlan, PLAN_SLABS } from "@/lib/billing";
 import { q } from "@/lib/db";
-import { planCatalog } from "@/lib/plans";
+import { planCatalog, termSettings } from "@/lib/plans";
 
 export const metadata: Metadata = { title: "Plans & discounts" };
 export const dynamic = "force-dynamic";
 
 export default async function PlansPage() {
   await requireSuperAdminPage();
-  const [catalog, discounts, tenants, onPlan] = await Promise.all([
+  const [catalog, discounts, tenants, onPlan, terms] = await Promise.all([
     planCatalog(),
     q<{
       id: string;
@@ -33,6 +34,7 @@ export default async function PlansPage() {
     q<{ plan_slab_id: string; n: number }>(
       "select coalesce(renewal_plan_id, plan_slab_id) as plan_slab_id, count(*)::int as n from public.tenants where plan_slab_id is not null group by coalesce(renewal_plan_id, plan_slab_id)",
     ),
+    termSettings(true),
   ]);
   const studios = Object.fromEntries(onPlan.map((r) => [r.plan_slab_id, Number(r.n)]));
 
@@ -50,10 +52,11 @@ export default async function PlansPage() {
       arAlbumsPerYear: s.arAlbumsPerYear,
       customDomain: s.customDomain,
       whiteLabelPwa: s.whiteLabelPwa,
+      teamLogins: s.teamLogins,
       bestFor: s.bestFor,
       mode: s.mode,
       active: o ? o.active : true,
-      edited: !!b && (b.label !== s.label || b.priceInr !== s.priceInr || b.baseGb !== s.baseGb || b.cameras !== s.cameras || b.arAlbumsPerYear !== s.arAlbumsPerYear || b.customDomain !== s.customDomain || b.whiteLabelPwa !== s.whiteLabelPwa || b.months !== s.months || b.mode !== s.mode),
+      edited: !!b && (b.label !== s.label || b.priceInr !== s.priceInr || b.baseGb !== s.baseGb || b.cameras !== s.cameras || b.arAlbumsPerYear !== s.arAlbumsPerYear || b.teamLogins !== s.teamLogins || b.months !== s.months || b.mode !== s.mode),
       builtIn: b ? { label: b.label, priceInr: b.priceInr, baseGb: b.baseGb } : null,
       studios: studios[id] ?? 0,
     };
@@ -78,6 +81,9 @@ export default async function PlansPage() {
     <>
       <PageHeader title="Plans & discounts" />
       <PlansManager plans={plans} discounts={rows} tenants={tenants} />
+      <div className="mt-6">
+        <TermsCard initial={terms} />
+      </div>
     </>
   );
 }

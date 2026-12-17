@@ -22,10 +22,12 @@ export interface PlanSlab {
   cameras: number;
   /** AR albums per plan year; null = unlimited. */
   arAlbumsPerYear: number | null;
-  /** The studio's own domain (albums.studioname.in). Otherwise the shared subdomain. */
+  /** The studio's own domain (albums.studioname.in). Not offered on any plan today (see entitlements). */
   customDomain: boolean;
-  /** Installable app under the studio's own name and icon. */
+  /** Installable app under the studio's own name and icon. Not offered on any plan today (see entitlements). */
   whiteLabelPwa: boolean;
+  /** Logins the studio can have, owner included. */
+  teamLogins: number;
   /** Kept only so existing studios on it keep working; never offered. */
   legacy?: boolean;
 }
@@ -38,9 +40,10 @@ export interface PlanSlab {
  *   Kwikpic ₹3,490–₹37,990 + GST by photo count · Samaro ₹7,200 (50 GB) – ₹87,210 (8 TB) + taxes ·
  *   AR-only tools ~₹25k+/yr for ~20 AR photos. We price above single-purpose apps because every plan
  *   bundles live + AR, which nobody else does.
- * Three plans, each with every feature (live + selfie AI, AR albums, AI Sort); they differ only in size,
- * so studios compare on capacity, not on missing features. Priced as premium for that bundle:
- * plans start at ₹24,999 a year (Essential), then ₹44,999 (Professional) and ₹89,999 (Signature).
+ * Three plans, each with every feature (live + selfie AI, AR albums, AI Sort). They step up on storage,
+ * cameras on one event, AR albums a year and team logins: ₹24,999 (Essential), ₹44,999 (Professional),
+ * ₹89,999 (Signature). Every studio uses the shared ShotHut address and app; no plan has its own domain
+ * or own-branded app.
  * GST: not charged today (no GSTIN set). Prices are what the studio pays. When NEXT_PUBLIC_COMPANY_GSTIN is
  * set, the pricing page says "Prices include GST", so the same prices then include it.
  * Storage safety: every plan and extra-storage price, even after taking 18% GST out, covers at least STORAGE_MARGIN × its
@@ -50,24 +53,24 @@ export interface PlanSlab {
 export const PLAN_SLABS: PlanSlab[] = [
   {
     id: "essential_12m", label: "Essential", cycle: "12_months", months: 12, baseGb: 300, priceInr: 24999,
-    bestFor: "Solo photographers starting with live galleries and AR albums", mode: "all_in_one", cameras: 2, arAlbumsPerYear: 30, customDomain: false, whiteLabelPwa: false,
+    bestFor: "Solo photographers starting with live galleries and AR albums", mode: "all_in_one", cameras: 2, arAlbumsPerYear: 30, customDomain: false, whiteLabelPwa: false, teamLogins: 3,
   },
   {
     id: "professional_12m", label: "Professional", cycle: "12_months", months: 12, baseGb: 750, priceInr: 44999,
-    bestFor: "Busy wedding studios on their own domain", mode: "all_in_one", cameras: 4, arAlbumsPerYear: 100, customDomain: true, whiteLabelPwa: false,
+    bestFor: "Busy wedding studios with a small team", mode: "all_in_one", cameras: 4, arAlbumsPerYear: 100, customDomain: false, whiteLabelPwa: false, teamLogins: 8,
   },
   {
     id: "signature_12m", label: "Signature", cycle: "12_months", months: 12, baseGb: 2000, priceInr: 89999,
-    bestFor: "Labs, agencies and multi-team studios, fully white-label", mode: "all_in_one", cameras: 10, arAlbumsPerYear: null, customDomain: true, whiteLabelPwa: true,
+    bestFor: "Album labs, agencies and multi-team studios", mode: "all_in_one", cameras: 10, arAlbumsPerYear: null, customDomain: false, whiteLabelPwa: false, teamLogins: 20,
   },
   // Earlier plans: existing studios keep their features until they renew onto a current plan.
-  { id: "basic_live_12m", label: "Basic · Live (old plan)", cycle: "12_months", months: 12, baseGb: 200, priceInr: 16990, bestFor: "", mode: "live_only", cameras: 1, arAlbumsPerYear: 0, customDomain: false, whiteLabelPwa: false, legacy: true },
-  { id: "basic_ar_12m", label: "Basic · AR (old plan)", cycle: "12_months", months: 12, baseGb: 100, priceInr: 16990, bestFor: "", mode: "ar_only", cameras: 0, arAlbumsPerYear: 15, customDomain: false, whiteLabelPwa: false, legacy: true },
-  { id: "studio_pro_12m", label: "Studio Pro (old plan)", cycle: "12_months", months: 12, baseGb: 500, priceInr: 29990, bestFor: "", mode: "all_in_one", cameras: 3, arAlbumsPerYear: null, customDomain: true, whiteLabelPwa: false, legacy: true },
-  { id: "luxury_12m", label: "Luxury Agency (old plan)", cycle: "12_months", months: 12, baseGb: 1000, priceInr: 49990, bestFor: "", mode: "all_in_one", cameras: 6, arAlbumsPerYear: null, customDomain: true, whiteLabelPwa: true, legacy: true },
-  { id: "starter_6m", label: "Studio · 6 months (old plan)", cycle: "6_months", months: 6, baseGb: 50, priceInr: 12000, bestFor: "", mode: "all_in_one", cameras: 2, arAlbumsPerYear: null, customDomain: true, whiteLabelPwa: false, legacy: true },
-  { id: "studio_12m", label: "Studio · 1 year (old plan)", cycle: "12_months", months: 12, baseGb: 100, priceInr: 20000, bestFor: "", mode: "all_in_one", cameras: 2, arAlbumsPerYear: null, customDomain: true, whiteLabelPwa: false, legacy: true },
-  { id: "lab_12m", label: "Lab / Press · 1 year (old plan)", cycle: "12_months", months: 12, baseGb: 500, priceInr: 45000, bestFor: "", mode: "all_in_one", cameras: 6, arAlbumsPerYear: null, customDomain: true, whiteLabelPwa: false, legacy: true },
+  { id: "basic_live_12m", label: "Basic · Live (old plan)", cycle: "12_months", months: 12, baseGb: 200, priceInr: 16990, bestFor: "", mode: "live_only", cameras: 1, arAlbumsPerYear: 0, customDomain: false, whiteLabelPwa: false, teamLogins: 25, legacy: true },
+  { id: "basic_ar_12m", label: "Basic · AR (old plan)", cycle: "12_months", months: 12, baseGb: 100, priceInr: 16990, bestFor: "", mode: "ar_only", cameras: 0, arAlbumsPerYear: 15, customDomain: false, whiteLabelPwa: false, teamLogins: 25, legacy: true },
+  { id: "studio_pro_12m", label: "Studio Pro (old plan)", cycle: "12_months", months: 12, baseGb: 500, priceInr: 29990, bestFor: "", mode: "all_in_one", cameras: 3, arAlbumsPerYear: null, customDomain: false, whiteLabelPwa: false, teamLogins: 25, legacy: true },
+  { id: "luxury_12m", label: "Luxury Agency (old plan)", cycle: "12_months", months: 12, baseGb: 1000, priceInr: 49990, bestFor: "", mode: "all_in_one", cameras: 6, arAlbumsPerYear: null, customDomain: false, whiteLabelPwa: false, teamLogins: 25, legacy: true },
+  { id: "starter_6m", label: "Studio · 6 months (old plan)", cycle: "6_months", months: 6, baseGb: 50, priceInr: 12000, bestFor: "", mode: "all_in_one", cameras: 2, arAlbumsPerYear: null, customDomain: false, whiteLabelPwa: false, teamLogins: 25, legacy: true },
+  { id: "studio_12m", label: "Studio · 1 year (old plan)", cycle: "12_months", months: 12, baseGb: 100, priceInr: 20000, bestFor: "", mode: "all_in_one", cameras: 2, arAlbumsPerYear: null, customDomain: false, whiteLabelPwa: false, teamLogins: 25, legacy: true },
+  { id: "lab_12m", label: "Lab / Press · 1 year (old plan)", cycle: "12_months", months: 12, baseGb: 500, priceInr: 45000, bestFor: "", mode: "all_in_one", cameras: 6, arAlbumsPerYear: null, customDomain: false, whiteLabelPwa: false, teamLogins: 25, legacy: true },
 ];
 
 /** Plans a studio can buy or switch to. Kept in step with the super admin's edits by applyPlanCatalog. */
@@ -85,6 +88,8 @@ export interface PlanOverride {
   arAlbumsPerYear: number | null;
   customDomain: boolean;
   whiteLabelPwa: boolean;
+  /** Older saved edits have none: the plan keeps its built-in number. */
+  teamLogins?: number;
   bestFor: string;
   active: boolean;
   months?: number;
@@ -117,7 +122,7 @@ export function applyPlanCatalog(rows: readonly PlanOverride[]): void {
     let s = PLAN_SLABS.find((x) => x.id === r.id);
     if (!s) {
       if (![6, 12].includes(r.months ?? 0) || !r.mode) continue;
-      s = { id: r.id, months: r.months!, cycle: r.months === 6 ? "6_months" : "12_months", mode: r.mode } as PlanSlab;
+      s = { id: r.id, months: r.months!, cycle: r.months === 6 ? "6_months" : "12_months", mode: r.mode, teamLogins: 25 } as PlanSlab;
       PLAN_SLABS.push(s);
     }
     Object.assign(s, {
@@ -128,6 +133,7 @@ export function applyPlanCatalog(rows: readonly PlanOverride[]): void {
       arAlbumsPerYear: r.arAlbumsPerYear,
       customDomain: r.customDomain,
       whiteLabelPwa: r.whiteLabelPwa,
+      ...(r.teamLogins ? { teamLogins: r.teamLogins } : {}),
       bestFor: r.bestFor,
       ...(r.months ? { months: r.months, cycle: r.months === 6 ? "6_months" : "12_months" } : {}),
       ...(r.mode ? { mode: r.mode } : {}),
@@ -180,7 +186,7 @@ export function discountText(d: Pick<Discount, "percentOff" | "amountOffInr">): 
   return d.percentOff !== null ? `${+d.percentOff}% off` : `${formatInr(d.amountOffInr ?? 0)} off`;
 }
 
-export type Entitlements = Pick<PlanSlab, "mode" | "cameras" | "arAlbumsPerYear" | "customDomain" | "whiteLabelPwa"> & {
+export type Entitlements = Pick<PlanSlab, "mode" | "cameras" | "arAlbumsPerYear" | "customDomain" | "whiteLabelPwa" | "teamLogins"> & {
   /** Live event galleries (and camera sync, selfie search) are part of the plan. */
   liveEvents: boolean;
   /** AR albums are part of the plan. */
@@ -188,7 +194,7 @@ export type Entitlements = Pick<PlanSlab, "mode" | "cameras" | "arAlbumsPerYear"
 };
 
 /** Studios without a known plan (never activated): everything off until the super admin activates one. */
-const NO_PLAN: Entitlements = { mode: "all_in_one", cameras: 0, arAlbumsPerYear: 0, customDomain: false, whiteLabelPwa: false, liveEvents: false, arAlbums: false };
+const NO_PLAN: Entitlements = { mode: "all_in_one", cameras: 0, arAlbumsPerYear: 0, customDomain: false, whiteLabelPwa: false, teamLogins: 1, liveEvents: false, arAlbums: false };
 
 /** What a studio's plan unlocks. */
 export function entitlements(planSlabId: string | null | undefined): Entitlements {
@@ -198,8 +204,11 @@ export function entitlements(planSlabId: string | null | undefined): Entitlement
     mode: s.mode,
     cameras: s.cameras,
     arAlbumsPerYear: s.arAlbumsPerYear,
-    customDomain: s.customDomain,
-    whiteLabelPwa: s.whiteLabelPwa,
+    // Own domains and own-branded apps are not offered on any plan, including older and already-paid ones:
+    // every studio works on the shared ShotHut address and app.
+    customDomain: false,
+    whiteLabelPwa: false,
+    teamLogins: s.teamLogins ?? 25,
     liveEvents: s.mode !== "ar_only",
     arAlbums: s.mode !== "live_only" && s.arAlbumsPerYear !== 0,
   };
@@ -215,6 +224,28 @@ export const FEATURE_MODE_LABEL: Record<FeatureMode, string> = {
   ar_only: "AR albums",
   all_in_one: "All-in-one",
 };
+
+/** "100 GB", "2 TB". */
+export function formatPlanStorage(gb: number): string {
+  return gb >= 1000 && gb % 100 === 0 ? `${gb / 1000} TB` : `${gb} GB`;
+}
+
+/** "Unlimited AR albums", "30 AR albums a year". */
+export function arAlbumsText(n: number | null): string {
+  return n === null ? "Unlimited AR albums" : `${n} AR album${n === 1 ? "" : "s"} a year`;
+}
+
+/**
+ * What sets a plan apart, shortest first: "300 GB · 2 cameras · 30 AR albums · 3 logins". Used wherever plans are
+ * listed side by side (wallet, add partner), so a studio compares the same facts everywhere.
+ */
+export function planSummary(s: Pick<PlanSlab, "baseGb" | "cameras" | "arAlbumsPerYear" | "teamLogins" | "mode">): string {
+  const parts = [formatPlanStorage(s.baseGb)];
+  if (s.mode !== "ar_only") parts.push(`${s.cameras} camera${s.cameras === 1 ? "" : "s"}`);
+  if (s.mode !== "live_only") parts.push(s.arAlbumsPerYear === null ? "unlimited AR" : `${s.arAlbumsPerYear} AR albums`);
+  parts.push(`${s.teamLogins} login${s.teamLogins === 1 ? "" : "s"}`);
+  return parts.join(" · ");
+}
 
 export interface RechargePack {
   credits: number;
@@ -252,13 +283,13 @@ export function addonYearlyInr(gb: number): number {
 const MONTH_MS = 30.4375 * 24 * 3600 * 1000;
 
 /**
- * Whole months left on the plan (1–24), 0 when it has ended. Rounded up, but a part-month of about a
+ * Whole months left on the plan (1–132: up to a 10-year term plus an early renewal), 0 when it has ended. Rounded up, but a part-month of about a
  * week or less isn't counted, so a fresh 1-year plan (365/366 days) is 12 months, not 13.
  */
 export function monthsLeft(subscriptionEnd: string | Date, now = Date.now()): number {
   const ms = new Date(subscriptionEnd).getTime() - now;
   if (ms <= 0) return 0;
-  return Math.min(24, Math.max(1, Math.ceil(ms / MONTH_MS - 0.25)));
+  return Math.min(132, Math.max(1, Math.ceil(ms / MONTH_MS - 0.25)));
 }
 
 export function slabById(id: string | null | undefined): PlanSlab | null {
@@ -299,10 +330,110 @@ export function addonQuote(gb: number, subscriptionEnd: string | Date, now = Dat
 }
 
 /** What the next renewal costs: the plan plus whatever extra storage the studio keeps. */
-export function renewalQuote(slab: PlanSlab, keepAddonGb: number) {
+export function renewalQuote(slab: PlanSlab, keepAddonGb: number, years = 1, terms: TermSettings = DEFAULT_TERMS) {
   const gb = Math.max(0, keepAddonGb);
-  const addonInr = Math.round(addonYearlyInr(gb) * (slab.months / 12));
-  return { planInr: slab.priceInr, addonInr, addonGb: gb, totalInr: slab.priceInr + addonInr, totalGb: slab.baseGb + gb };
+  const planInr = slab.priceInr * years;
+  const addonInr = Math.round(addonYearlyInr(gb) * (slab.months / 12)) * years;
+  const term = termQuote(planInr + addonInr, years, terms);
+  return { planInr, addonInr, addonGb: gb, years, listInr: term.listInr, offInr: term.offInr, totalInr: term.totalInr, totalGb: slab.baseGb + gb };
+}
+
+// ---------- Multi-year terms and custom plans ----------
+
+/** The super admin's term settings (table billing_settings). */
+export interface TermSettings {
+  /** Longest term on offer, in years. */
+  maxYears: number;
+  /** Off the whole price when a plan is bought for 2 years or more. */
+  multiYearPercent: number;
+  /** Custom plans are sold for at least this many years. */
+  customMinYears: number;
+  /** Yearly rates a custom plan is priced from. */
+  customBaseInr: number;
+  customPer100GbInr: number;
+  customPerCameraInr: number;
+  customPer10ArInr: number;
+  customUnlimitedArInr: number;
+  customPerLoginInr: number;
+}
+
+export const DEFAULT_TERMS: TermSettings = {
+  maxYears: 5,
+  multiYearPercent: 20,
+  customMinYears: 2,
+  customBaseInr: 5999,
+  customPer100GbInr: 4499,
+  customPerCameraInr: 1500,
+  customPer10ArInr: 1000,
+  customUnlimitedArInr: 15000,
+  customPerLoginInr: 300,
+};
+
+/** Years a plan can be bought for: 1 up to the longest term. */
+export function termChoices(terms: TermSettings, min = 1): number[] {
+  return Array.from({ length: Math.max(0, terms.maxYears - min + 1) }, (_, i) => min + i);
+}
+
+/** A price for several years: the multi-year discount comes off the whole amount from 2 years. */
+export function termQuote(totalForYearsInr: number, years: number, terms: TermSettings = DEFAULT_TERMS) {
+  const offInr = years >= 2 ? Math.round((totalForYearsInr * terms.multiYearPercent) / 100) : 0;
+  return { years, listInr: totalForYearsInr, offInr, totalInr: totalForYearsInr - offInr };
+}
+
+/** What a studio builds for itself. AR albums: 0 = none, null = unlimited. */
+export interface CustomSpec {
+  gb: number;
+  cameras: number;
+  arAlbumsPerYear: number | null;
+  teamLogins: number;
+}
+
+export const CUSTOM_LIMITS = {
+  gbStep: 100,
+  minGb: 100,
+  maxGb: 10_000,
+  minCameras: 1,
+  maxCameras: 20,
+  arStep: 10,
+  maxAr: 500,
+  minLogins: 1,
+  maxLogins: 50,
+} as const;
+
+/** Problems with a custom plan, in the words shown to the studio; null when it's fine. */
+export function customSpecError(spec: CustomSpec): string | null {
+  const L = CUSTOM_LIMITS;
+  if (!Number.isInteger(spec.gb) || spec.gb < L.minGb || spec.gb > L.maxGb || spec.gb % L.gbStep) return `Storage: ${L.minGb}–${L.maxGb} GB, in steps of ${L.gbStep}.`;
+  if (!Number.isInteger(spec.cameras) || spec.cameras < L.minCameras || spec.cameras > L.maxCameras) return `Cameras: ${L.minCameras}–${L.maxCameras}.`;
+  if (spec.arAlbumsPerYear !== null && (!Number.isInteger(spec.arAlbumsPerYear) || spec.arAlbumsPerYear < 0 || spec.arAlbumsPerYear > L.maxAr || spec.arAlbumsPerYear % L.arStep))
+    return `AR albums: none, unlimited, or up to ${L.maxAr} in steps of ${L.arStep}.`;
+  if (!Number.isInteger(spec.teamLogins) || spec.teamLogins < L.minLogins || spec.teamLogins > L.maxLogins) return `Team logins: ${L.minLogins}–${L.maxLogins}.`;
+  return null;
+}
+
+/** One year of a custom plan, before any multi-year discount. */
+export function customYearlyInr(spec: CustomSpec, terms: TermSettings = DEFAULT_TERMS): number {
+  const ar = spec.arAlbumsPerYear === null ? terms.customUnlimitedArInr : (spec.arAlbumsPerYear / CUSTOM_LIMITS.arStep) * terms.customPer10ArInr;
+  return Math.round(
+    terms.customBaseInr + (spec.gb / 100) * terms.customPer100GbInr + spec.cameras * terms.customPerCameraInr + ar + spec.teamLogins * terms.customPerLoginInr,
+  );
+}
+
+/**
+ * A custom plan for `years`. Never below STORAGE_MARGIN × the full-storage cost for the whole term (GST counted),
+ * whatever the rates and discount, so a custom plan can't lose money on storage.
+ */
+export function customQuote(spec: CustomSpec, years: number, terms: TermSettings = DEFAULT_TERMS) {
+  const term = termQuote(customYearlyInr(spec, terms) * years, years, terms);
+  const floor = Math.ceil(STORAGE_MARGIN * r2YearlyCostInr(spec.gb) * years * (1 + GST_RATE));
+  const totalInr = Math.max(term.totalInr, floor);
+  const listInr = Math.max(term.listInr, totalInr);
+  return { ...term, listInr, offInr: listInr - totalInr, totalInr, yearlyInr: Math.round(totalInr / years) };
+}
+
+/** "Custom · 500 GB · 3 cameras · 20 AR albums · 5 logins". */
+export function customLabel(spec: CustomSpec): string {
+  return `Custom · ${planSummary({ baseGb: spec.gb, cameras: spec.cameras, arAlbumsPerYear: spec.arAlbumsPerYear, teamLogins: spec.teamLogins, mode: spec.arAlbumsPerYear === 0 ? "live_only" : "all_in_one" })}`;
 }
 
 /**

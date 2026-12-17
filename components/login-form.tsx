@@ -7,6 +7,7 @@ import { BrandedLoginView } from "@/components/branded-login-view";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { DEFAULT_BRANDING } from "@/lib/branding";
+import { COMPANY } from "@/lib/company";
 import type { BrandingConfig } from "@/lib/types";
 
 interface TestAccount { email: string; password: string; label: string }
@@ -16,9 +17,9 @@ const PLATFORM_BRANDING: BrandingConfig = {
   portal_title: "ShotHut",
   login_heading: "Welcome back",
   login_subtext: "Sign in to manage your live galleries and AR albums.",
-  primary_color: "#E0112B",
+  primary_color: "#9A48C8",
   accent_color: "#F2D89B",
-  theme_preset: "ruby_gold",
+  theme_preset: "plum_gold",
 };
 
 export function LoginForm({
@@ -86,6 +87,7 @@ export function LoginForm({
   return (
     <BrandedLoginView
       branding={branding ?? PLATFORM_BRANDING}
+      platform={!branding}
       top={
         <Link href="/" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm text-white/60 transition-colors hover:text-white">
           <ArrowLeft className="h-4 w-4" aria-hidden /> Back to home
@@ -113,9 +115,24 @@ export function LoginForm({
           <input type="checkbox" name="remember" checked={remember} onChange={(e) => setRemember(e.target.checked)} disabled={busy} className="m-0 h-4 w-4 accent-[var(--brand)]" />
           <span>Remember me on this device</span>
         </label>
-        {error ? <p className="rounded-2xl bg-rose-500/15 px-4 py-3 text-sm text-rose-300" role="alert">{error}</p> : null}
+        {error ? <p className="rounded-2xl bg-bad/15 px-4 py-3 text-sm text-bad" role="alert">{error}</p> : null}
         <Button type="submit" size="lg" className="w-full rounded-xl" loading={busy}>Sign in <ArrowRight className="h-4 w-4" aria-hidden /></Button>
       </form>
+
+      <details className="group mt-5 text-sm">
+        <summary className="mx-auto flex w-fit cursor-pointer list-none items-center gap-1.5 font-semibold text-white/60 hover:text-white [&::-webkit-details-marker]:hidden">
+          Forgot your password?
+          <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" aria-hidden />
+        </summary>
+        <div className="mt-4 space-y-2 rounded-2xl bg-white/[0.05] p-4 text-white/70">
+          <p><b className="text-white">Studio team members:</b> ask your studio owner to set a new password for you in Settings, under Team.</p>
+          <p>
+            <b className="text-white">Studio owners:</b> contact {COMPANY.brand} support
+            {COMPANY.email.endsWith("example.com") ? "" : <> at <a className="font-semibold text-white underline underline-offset-4" href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a></>} and we&apos;ll set a new one for you.
+          </p>
+          <p className="text-xs text-white/50">After signing in, you can change it any time under Change password.</p>
+        </div>
+      </details>
 
       {testAccounts.length ? (
         <details className="group mt-7 border-t border-white/10 pt-5">

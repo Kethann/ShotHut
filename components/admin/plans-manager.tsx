@@ -18,7 +18,7 @@ import { Card, SectionTitle } from "@/components/ui/card";
 import { Field, Input, Select, Toggle } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
-import { discountText, FEATURE_MODE_LABEL, formatInr, STORAGE_MARGIN, storageMargin, type FeatureMode } from "@/lib/billing";
+import { discountText, FEATURE_MODE_LABEL, formatInr, STORAGE_MARGIN, storageMargin, type FeatureMode, formatPlanStorage } from "@/lib/billing";
 import { cn, formatDate } from "@/lib/utils";
 
 export interface PlanView {
@@ -31,6 +31,7 @@ export interface PlanView {
   arAlbumsPerYear: number | null;
   customDomain: boolean;
   whiteLabelPwa: boolean;
+  teamLogins: number;
   bestFor: string;
   mode: FeatureMode;
   active: boolean;
@@ -94,7 +95,7 @@ export function PlansManager({
   return (
     <div className="grid gap-6">
       <section>
-        <SectionTitle title="Plans" hint="Changes apply to new purchases and renewals. Studios keep what they paid for until then." action={<Button onClick={() => setNewPlan(true)}><Plus className="size-4" /> Add plan</Button>} />
+        <SectionTitle title="Plans" hint="Changes apply to new purchases and renewals." action={<Button onClick={() => setNewPlan(true)}><Plus className="size-4" /> Add plan</Button>} />
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {plans.filter((p) => showOlder || p.active).map((p) => (
             <Card key={p.id} className={cn("flex flex-col gap-3", !p.active && "opacity-70")}>
@@ -112,10 +113,11 @@ export function PlansManager({
                 {formatInr(p.priceInr)}
                 <span className="ml-1 text-sm font-medium text-white/45">/ {p.months === 12 ? "year" : `${p.months} months`}</span>
               </p>
-              <dl className="grid grid-cols-3 gap-2 text-sm">
-                <Fact label="Storage" value={`${p.baseGb.toLocaleString("en-IN")} GB`} />
+              <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+                <Fact label="Storage" value={formatPlanStorage(p.baseGb)} />
                 <Fact label="Cameras" value={String(p.cameras)} />
                 <Fact label="AR albums" value={p.arAlbumsPerYear === null ? "Unlimited" : String(p.arAlbumsPerYear)} />
+                <Fact label="Logins" value={String(p.teamLogins)} />
               </dl>
               <p className="text-xs text-white/50">
                 {p.studios === 0 ? "No studios on this plan" : `${p.studios} studio${p.studios === 1 ? "" : "s"} on this plan`}
@@ -138,7 +140,7 @@ export function PlansManager({
                   </Button>
                 ) : null}
                 <Button variant="danger" size="sm" disabled={pending} aria-label={`Delete ${p.label}`} onClick={() => {
-                  if (confirm(`Remove ${p.label} from the plan list? Existing subscribers keep their paid benefits. They can choose another plan at renewal.`)) act(() => deletePlan(p.id), "Plan removed. Existing paid subscriptions are unchanged.");
+                  if (confirm(`Remove ${p.label} from sale? Studios already on it keep what they paid for.`)) act(() => deletePlan(p.id), "Plan removed. Existing paid subscriptions are unchanged.");
                 }}><Trash2 className="size-4" /></Button>
               </div>
             </Card>
@@ -151,7 +153,7 @@ export function PlansManager({
       <section>
         <SectionTitle
           title="Discounts"
-          hint="Applied automatically at checkout. When several fit, the studio gets the biggest saving."
+          hint="Applied at checkout. The biggest saving wins."
           action={
             <Button size="sm" onClick={() => setCreating(true)}>
               <Plus className="size-4" /> New discount
@@ -228,7 +230,7 @@ function Fact({ label, value }: { label: string; value: string }) {
 const int = (v: string) => (v.trim() === "" ? NaN : Math.floor(Number(v)));
 
 function PlanEditor({ plan: existing, onClose }: { plan: PlanView | null; onClose: () => void }) {
-  const plan = existing ?? { id: "", label: "", priceInr: 24999, baseGb: 300, cameras: 2, arAlbumsPerYear: 30, customDomain: false, whiteLabelPwa: false, bestFor: "", active: true, months: 12, mode: "all_in_one" as FeatureMode, studios: 0 };
+  const plan = existing ?? { id: "", label: "", priceInr: 24999, baseGb: 300, cameras: 2, arAlbumsPerYear: 30, customDomain: false, whiteLabelPwa: false, teamLogins: 3, bestFor: "", active: true, months: 12, mode: "all_in_one" as FeatureMode, studios: 0 };
   const { pending, act } = useAction();
   const [f, setF] = useState({
     label: plan.label,
@@ -236,8 +238,7 @@ function PlanEditor({ plan: existing, onClose }: { plan: PlanView | null; onClos
     gb: String(plan.baseGb),
     cameras: String(plan.cameras),
     ar: plan.arAlbumsPerYear === null ? "" : String(plan.arAlbumsPerYear),
-    customDomain: plan.customDomain,
-    whiteLabelPwa: plan.whiteLabelPwa,
+    logins: String(plan.teamLogins),
     bestFor: plan.bestFor,
     active: plan.active,
     months: plan.months as 6 | 12,
@@ -259,8 +260,7 @@ function PlanEditor({ plan: existing, onClose }: { plan: PlanView | null; onClos
           baseGb: gb,
           cameras: int(f.cameras),
           arAlbumsPerYear: f.ar.trim() === "" ? null : int(f.ar),
-          customDomain: f.customDomain,
-          whiteLabelPwa: f.whiteLabelPwa,
+          teamLogins: int(f.logins),
           bestFor: f.bestFor,
           active: f.active,
           months: f.months,
@@ -312,12 +312,13 @@ function PlanEditor({ plan: existing, onClose }: { plan: PlanView | null; onClos
           <Field label="AR albums a year" hint="Leave empty for unlimited">
             <Input inputMode="numeric" value={f.ar} placeholder="Unlimited" onChange={(e) => set("ar", e.target.value.replace(/\D/g, ""))} />
           </Field>
+          <Field label="Team logins" hint="Owner included">
+            <Input inputMode="numeric" value={f.logins} required onChange={(e) => set("logins", e.target.value.replace(/\D/g, ""))} />
+          </Field>
         </div>
         <Field label="Who it's for">
           <Input value={f.bestFor} maxLength={160} onChange={(e) => set("bestFor", e.target.value)} />
         </Field>
-        <Toggle checked={f.customDomain} onChange={(v) => set("customDomain", v)} label="Own domain" />
-        <Toggle checked={f.whiteLabelPwa} onChange={(v) => set("whiteLabelPwa", v)} label="White-label app" />
         <Toggle
           checked={f.active}
           onChange={(v) => set("active", v)}

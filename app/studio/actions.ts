@@ -7,6 +7,7 @@ import { asUser, one, pgRaised, q } from "@/lib/db";
 import { applyPreset, MAX_EXPIRY_YEARS, type ExpiryChoice, type ExpiryPreset } from "@/lib/expiry";
 import { requireArAlbumSlot } from "@/lib/plan-gates";
 import { storage, tenantProjectPrefix } from "@/lib/storage";
+import { assertPublicHttpsUrl } from "@/lib/public-endpoint";
 import { seal } from "@/lib/secret-box";
 import { formatDate, normaliseWhatsapp } from "@/lib/utils";
 import type { MediaAsset, Project, SceneConfig } from "@/lib/types";
@@ -305,6 +306,13 @@ export async function updateStudioSettings(input: SettingsInput): Promise<Action
     const { tenant, profile } = await requireCreator();
     if (profile.role !== "creator_admin") throw new HttpError(403, "Only the studio owner can change settings.");
     const s = Settings.parse(input);
+    if (s.whatsapp_webhook_url) {
+      try {
+        await assertPublicHttpsUrl(s.whatsapp_webhook_url);
+      } catch (e) {
+        throw new HttpError(400, `Webhook URL: ${e instanceof Error ? e.message : "not allowed."}`);
+      }
+    }
     await q(
       `update public.tenants set whatsapp_number = $2, instagram_handle = $3, whatsapp_reminder_template = $4,
          whatsapp_webhook_url = $5,

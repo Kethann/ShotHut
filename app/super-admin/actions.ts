@@ -2,14 +2,15 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { HttpError, requireSuperAdmin } from "@/lib/auth";
-import { formatGb, GB, CURRENT_PLANS } from "@/lib/billing";
+import { customLabel, customSpecError, formatGb, GB, CURRENT_PLANS } from "@/lib/billing";
 import { DEFAULT_BRANDING, normaliseBranding, THEME_PRESETS } from "@/lib/branding";
 import { IS_LOCAL } from "@/lib/config";
 import { one, pgRaised, q, tx } from "@/lib/db";
-import { freezePlan, lockPlanCatalog, planForSale } from "@/lib/plan-versions";
+import { createCustomPlan, freezePlan, lockPlanCatalog, planForSale } from "@/lib/plan-versions";
 import { schedulePlan } from "@/lib/plan-scheduling";
-import { reloadPlanCatalog } from "@/lib/plans";
+import { reloadPlanCatalog, termSettings } from "@/lib/plans";
 import { hashPassword } from "@/lib/password";
+import { setUserPassword } from "@/lib/account";
 import { assertCustomDomainAllowed } from "@/lib/plan-gates";
 import { storage } from "@/lib/storage";
 import { invalidateBrandCache } from "@/lib/tenant-host";
@@ -65,12 +66,16 @@ const Provision = z.object({
   owner_phone: z.string().trim().max(30).optional().default(""),
   password: z.string().min(8, "Password must be at least 8 characters").max(72),
   slab_id: z.string(),
+  /** Years the plan is bought for; custom plans need at least the custom minimum. */
+  years: z.number().int().min(1).max(10).default(1),
+  /** Set when slab_id is "custom". */
+  custom: z.object({ gb: z.number().int(), cameras: z.number().int(), arAlbumsPerYear: z.number().int().nullable(), teamLogins: z.number().int() }).nullable().optional(),
   amount_inr: z.number().min(0),
   gateway: z.enum(["razorpay", "upi_manual", "bank_transfer"]),
   payment_ref: z.string().trim().max(100).optional().default(""),
   custom_domain: domain,
   primary_color: hex,
-  theme_preset: z.enum(["ruby_gold", "luxury_dark", "clean_light", "royal_editorial", "modern_print"]),
+  theme_preset: z.enum(["plum_gold", "ruby_gold", "luxury_dark", "clean_light", "royal_editorial", "modern_print"]),
   whatsapp: z.string().trim().max(30).optional().default(""),
   flags: flagsSchema,
 });
@@ -80,9 +85,20 @@ export async function provisionTenant(input: ProvisionInput): Promise<ActionResu
   return run(async () => {
     const admin = await requireSuperAdmin();
     const d = Provision.parse(input);
-    const slab = CURRENT_PLANS.find((s) => s.id === d.slab_id);
-    if (!slab) throw new HttpError(400, "Pick a plan.");
-    assertCustomDomainAllowed(slab.id, d.custom_domain);
+    const terms = await termSettings();
+    const custom = d.slab_id === "custom" ? (d.custom ?? null) : null;
+    if (d.slab_id === "custom") {
+      if (!custom) throw new HttpError(400, "Choose what the custom plan includes.");
+      const bad = customSpecError(custom);
+      if (bad) throw new HttpError(400, bad);
+      if (d.years < terms.customMinYears || d.years > terms.maxYears) throw new HttpError(400, `Custom plans run for ${terms.customMinYears} to ${terms.maxYears} years.`);
+    } else {
+      const slab = CURRENT_PLANS.find((s) => s.id === d.slab_id);
+      if (!slab) throw new HttpError(400, "Pick a plan.");
+      if (d.years > terms.maxYears) throw new HttpError(400, `Choose 1 to ${terms.maxYears} years.`);
+      assertCustomDomainAllowed(slab.id, d.custom_domain);
+    }
+    if (d.custom_domain) throw new HttpError(400, "Own domains aren't available. Studios use their ShotHut address.");
 
     // 1) Login (cloud: Supabase Auth; local: auth.users inside the same transaction below)
     let cloudUserId: string | null = null;
@@ -96,9 +112,11 @@ export async function provisionTenant(input: ProvisionInput): Promise<ActionResu
     try {
       const id = await tx(async (t) => {
         await lockPlanCatalog(t);
-        const slab = await planForSale(t, d.slab_id);
-        if (d.custom_domain && !slab.customDomain) throw new HttpError(400, "This plan does not include a custom domain.");
-        const versionId = await freezePlan(t, slab.id);
+        // A custom plan is priced by the admin's amount; its yearly price is stored for renewals and reports.
+        const slab = custom
+          ? { label: customLabel(custom), baseGb: custom.gb, cycle: "12_months" as const }
+          : await planForSale(t, d.slab_id);
+        const versionId = custom ? await createCustomPlan(t, custom, d.amount_inr / d.years) : await freezePlan(t, d.slab_id);
         let userId = cloudUserId;
         if (!userId) {
           const [u] = await t<{ id: string }>("insert into auth.users (email, encrypted_password) values ($1, $2) returning id", [d.owner_email, await hashPassword(d.password)]);
@@ -125,8 +143,9 @@ export async function provisionTenant(input: ProvisionInput): Promise<ActionResu
         );
         await t(
           `select public.apply_billing_change($1::uuid, 'initial_plan_activation', $2::bigint, $3::numeric,
-             $4::public.payment_gateway, $5::text, $6::text, $7::uuid, $8::public.billing_cycle, $9::text, null)`,
-          [tenant!.id, slab.baseGb * GB, d.amount_inr, d.gateway, d.payment_ref || null, `${slab.label} activation`, admin.userId, slab.cycle, versionId],
+             $4::public.payment_gateway, $5::text, $6::text, $7::uuid, $8::public.billing_cycle, $9::text, null, $10::int)`,
+          [tenant!.id, slab.baseGb * GB, d.amount_inr, d.gateway, d.payment_ref || null,
+            `${slab.label} activation · ${d.years} year${d.years === 1 ? "" : "s"}`, admin.userId, slab.cycle, versionId, d.years],
         );
         return tenant!.id;
       });
@@ -190,6 +209,7 @@ const PlanChange = z.object({
   amount_inr: z.number().min(0),
   gateway: z.enum(["razorpay", "upi_manual", "bank_transfer"]),
   payment_ref: z.string().trim().max(100).optional().default(""),
+  years: z.number().int().min(1).max(10).optional().default(1),
 });
 export type PlanChangeInput = z.input<typeof PlanChange>;
 
@@ -205,6 +225,8 @@ export async function adminChangePlan(input: PlanChangeInput): Promise<ActionRes
       await tx(async (query) => {
         await lockPlanCatalog(query);
         const slab = await planForSale(query, d.slab_id);
+        const terms = await termSettings();
+        if (d.years > terms.maxYears) throw new HttpError(400, `Choose 1 to ${terms.maxYears} years.`);
         const [fresh] = await query<Tenant>("select * from public.tenants where id = $1 for update", [tenant.id]);
         if (!fresh || new Date(fresh.subscription_end).getTime() > Date.now()) throw new HttpError(409, "This plan has already been renewed. Refresh to schedule another change.");
         const owned = Math.floor(fresh.addon_storage_bytes / GB);
@@ -212,9 +234,9 @@ export async function adminChangePlan(input: PlanChangeInput): Promise<ActionRes
         const version = await freezePlan(query, slab.id);
         const [row] = await query<{ r: { duplicate: boolean } }>(
           `select public.apply_billing_change($1::uuid, 'plan_renewal', $2::bigint, $3::numeric,
-            $4::public.payment_gateway, $5::text, $6::text, $7::uuid, $8::public.billing_cycle, $9::text, $10::bigint) as r`,
+            $4::public.payment_gateway, $5::text, $6::text, $7::uuid, $8::public.billing_cycle, $9::text, $10::bigint, $11::int) as r`,
           [tenant.id, slab.baseGb * GB, d.amount_inr, d.gateway, d.payment_ref || null,
-            `${slab.label} renewal`, admin.userId, slab.cycle, version, keep],
+            `${slab.label} renewal · ${d.years} year${d.years === 1 ? "" : "s"}`, admin.userId, slab.cycle, version, keep, d.years],
         );
         if (row?.r.duplicate) throw new HttpError(409, "This payment reference was already recorded.");
       });
@@ -234,6 +256,18 @@ export async function setUploadsLocked(tenantId: string, locked: boolean): Promi
     await q("update public.tenants set uploads_locked = $2 where id = $1", [t.id, locked]);
     revalidatePath(`/super-admin/tenants/${t.id}`);
     revalidatePath("/super-admin");
+    return undefined;
+  });
+}
+
+/** Sets a new temporary password for anyone in a studio's team, e.g. an owner who forgot theirs. */
+export async function adminResetMemberPassword(tenantId: string, profileId: string, newPassword: string): Promise<ActionResult> {
+  return run(async () => {
+    await requireSuperAdmin();
+    const t = await tenantOrThrow(tenantId);
+    const m = await one<{ id: string }>("select id from public.profiles where id = $1 and tenant_id = $2", [z.string().uuid().parse(profileId), t.id]);
+    if (!m) throw new HttpError(404, "Team member not found.");
+    await setUserPassword(m.id, newPassword);
     return undefined;
   });
 }
@@ -283,7 +317,7 @@ const Customize = z.object({
     logo_url: z.string().trim().max(500).nullable(),
     primary_color: hex,
     accent_color: hex,
-    theme_preset: z.enum(["ruby_gold", "luxury_dark", "clean_light", "royal_editorial", "modern_print"]),
+    theme_preset: z.enum(["plum_gold", "ruby_gold", "luxury_dark", "clean_light", "royal_editorial", "modern_print"]),
     support_whatsapp: z.string().trim().max(30).nullable(),
   }),
   custom_domain: domain,

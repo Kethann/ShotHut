@@ -98,7 +98,7 @@ export function CameraList({ eventId, devices }: { eventId: string; devices: Dev
             <li key={d.id} className="flex items-center gap-3 rounded-2xl bg-white/5 px-3 py-2.5">
               <div className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/8">
                 <Camera className="h-5 w-5" />
-                <span className={cn("absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full ring-2 ring-ink-950", online ? "bg-emerald-400" : "bg-white/30")} />
+                <span className={cn("absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full ring-2 ring-ink-950", online ? "bg-ok" : "bg-white/30")} />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">{d.camera_label || "Camera"}</p>

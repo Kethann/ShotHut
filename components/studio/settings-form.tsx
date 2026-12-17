@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Copy, Link2, MessageCircle, Webhook } from "lucide-react";
+import { Copy, Link2, MessageCircle, Webhook, ChevronDown } from "lucide-react";
 import { updateStudioSettings } from "@/app/studio/actions";
 import { Button } from "@/components/ui/button";
 import { Card, SectionTitle } from "@/components/ui/card";
@@ -87,19 +87,31 @@ export function SettingsForm({
         <Field label="Message" hint="Placeholders: {{client_name}} {{album_title}} {{studio_name}} {{expiry_date}}">
           <Textarea disabled={!canEdit} rows={4} value={v.whatsapp_reminder_template} onChange={(e) => setV({ ...v, whatsapp_reminder_template: e.target.value })} />
         </Field>
-        <div className="rounded-2xl bg-emerald-500/10 p-4 text-sm">
-          <p className="mb-1 flex items-center gap-1.5 text-xs font-bold text-emerald-300"><MessageCircle className="h-3.5 w-3.5" /> Preview</p>
+        <div className="rounded-2xl bg-ok/10 p-4 text-sm">
+          <p className="mb-1 flex items-center gap-1.5 text-xs font-bold text-ok"><MessageCircle className="h-3.5 w-3.5" /> Preview</p>
           <p className="whitespace-pre-wrap text-white/85">{preview}</p>
         </div>
       </Card>
 
       <Card className="space-y-4">
-        <SectionTitle title="Automatic reminders (optional)" hint="Sent 15 and 3 days before expiry" />
-        <Field label="Webhook URL (https)"><Input disabled={!canEdit} type="url" value={v.whatsapp_webhook_url} onChange={(e) => setV({ ...v, whatsapp_webhook_url: e.target.value })} placeholder="https://api.your-provider.com/send" /></Field>
-        <Field label="API token" hint={initial.hasToken ? "A token is saved. Type a new one to replace it." : "Sent as Authorization: Bearer <token>"}>
-          <Input disabled={!canEdit} type="password" autoComplete="off" value={v.whatsapp_api_token} onChange={(e) => setV({ ...v, whatsapp_api_token: e.target.value })} placeholder={initial.hasToken ? "••••••••" : "Paste token"} />
-        </Field>
-        <p className="flex items-center gap-2 text-xs text-white/45"><Webhook className="h-3.5 w-3.5" /> Payload: {"{ to, message, album_title, client_name, expires_at, type }"}</p>
+        <details className="group" open={Boolean(v.whatsapp_webhook_url) || undefined}>
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+            <span>
+              <span className="block text-[17px] font-semibold tracking-tight">Automatic reminders</span>
+              <span className="block text-[13px] text-white/50">Optional. For studios with a WhatsApp sending service.</span>
+            </span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-white/50 transition group-open:rotate-180" />
+          </summary>
+          <div className="mt-4 space-y-4">
+            <Field label="Sending service address (https)" hint="Reminders go out 15 and 3 days before an album expires.">
+              <Input disabled={!canEdit} type="url" value={v.whatsapp_webhook_url} onChange={(e) => setV({ ...v, whatsapp_webhook_url: e.target.value })} placeholder="https://api.your-provider.com/send" />
+            </Field>
+            <Field label="Access key" hint={initial.hasToken ? "A key is saved. Type a new one to replace it." : "From your sending service."}>
+              <Input disabled={!canEdit} type="password" autoComplete="off" value={v.whatsapp_api_token} onChange={(e) => setV({ ...v, whatsapp_api_token: e.target.value })} placeholder={initial.hasToken ? "••••••••" : "Paste key"} />
+            </Field>
+            <p className="flex items-start gap-2 text-xs text-white/40"><Webhook className="mt-0.5 h-3.5 w-3.5 shrink-0" /> For your developer: POST JSON {"{ to, message, album_title, client_name, expires_at, type }"} with Authorization: Bearer key.</p>
+          </div>
+        </details>
       </Card>
 
       {canEdit ? <Button type="submit" size="lg" loading={busy}><Link2 className="h-4 w-4" /> Save settings</Button> : <p className="text-sm text-white/55">Only the studio owner can change settings.</p>}

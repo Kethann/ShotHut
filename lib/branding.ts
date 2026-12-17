@@ -6,13 +6,14 @@ export const DEFAULT_BRANDING: BrandingConfig = {
   login_subtext: "Manage your live galleries and AR albums.",
   login_banner_url: null,
   logo_url: null,
-  primary_color: "#E0112B",
+  primary_color: "#9A48C8",
   accent_color: "#F2D89B",
-  theme_preset: "ruby_gold",
+  theme_preset: "plum_gold",
   support_whatsapp: null,
 };
 
 export const THEME_PRESETS: { id: ThemePreset; label: string; primary: string; accent: string }[] = [
+  { id: "plum_gold", label: "Plum & Soft Gold", primary: "#9A48C8", accent: "#F2D89B" },
   { id: "ruby_gold", label: "Ruby & Soft Gold", primary: "#E0112B", accent: "#F2D89B" },
   { id: "luxury_dark", label: "Luxury Dark & Gold", primary: "#E8C07A", accent: "#6B4F2A" },
   { id: "clean_light", label: "Clean Studio Light", primary: "#E11D48", accent: "#94A3B8" },
@@ -30,7 +31,7 @@ export function normaliseBranding(cfg: Partial<BrandingConfig> | null | undefine
     portal_title: c.portal_title || fallbackTitle || DEFAULT_BRANDING.portal_title,
     primary_color: HEX.test(c.primary_color) ? c.primary_color : DEFAULT_BRANDING.primary_color,
     accent_color: HEX.test(c.accent_color) ? c.accent_color : DEFAULT_BRANDING.accent_color,
-    theme_preset: THEME_PRESETS.some((p) => p.id === c.theme_preset) ? c.theme_preset : "ruby_gold",
+    theme_preset: THEME_PRESETS.some((p) => p.id === c.theme_preset) ? c.theme_preset : DEFAULT_BRANDING.theme_preset,
   };
 }
 
@@ -64,13 +65,13 @@ export function themeClass(preset: ThemePreset): string {
 }
 
 /**
- * ShotHut's own look (red, gold and white) for the app itself: the studio workspace and super admin.
+ * ShotHut's own look (plum, gold and ivory) for the app itself: the studio workspace and super admin.
  * Studio branding is for what guests and clients see (gallery, AR viewer, login portal), not the app.
  */
-export const SHOTHUT_THEME = "theme-ruby_gold";
+export const SHOTHUT_THEME = "theme-shothut";
 export const SHOTHUT_STYLE = {
-  "--brand": "#E0112B",
-  "--brand-2": "#8C0A1D",
+  "--brand": "#9A48C8",
+  "--brand-2": "#4B1766",
   "--accent": "#F2D89B",
   "--on-brand": "#FFFFFF",
 } as React.CSSProperties;

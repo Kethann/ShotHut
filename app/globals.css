@@ -3,24 +3,35 @@
 @theme {
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: var(--font-instrument), "Iowan Old Style", Georgia, serif;
-  /* Platform default = Ruby & Soft Gold: ivory "print paper" text on oxblood "album velvet". */
-  --color-white: #f6eee2;
-  --color-ink-950: #1a0d11;
-  --color-ink-900: #24131a;
-  --color-ink-800: #2f1b22;
-  --color-ink-700: #42272f;
+  /* Platform default = Plum & Gold: ivory "print paper" text on plum silk. */
+  --color-white: #f6eee6;
+  --color-ink-950: #160b1d;
+  --color-ink-900: #201128;
+  --color-ink-800: #2c1836;
+  --color-ink-700: #3e2349;
   --color-brand: var(--brand);
   --color-brand-2: var(--brand-2);
+  /* Status colours, tuned to sit beside ruby and brass instead of fighting them:
+     jade (done, online), marigold (needs attention), coral (failed, blocked), slate blue (for your information).
+     The -soft shades are for text on a tinted panel. The light preset overrides them with darker inks. */
+  --color-ok: #6fc79b;
+  --color-ok-soft: #c8ecd8;
+  --color-warn: #f2a93b;
+  --color-warn-soft: #fadcaa;
+  --color-bad: #ff7f6e;
+  --color-bad-soft: #ffd2ca;
+  --color-info: #8db4dc;
+  --color-info-soft: #d4e3f3;
   --radius-4xl: 2rem;
 }
 
-/* Platform default: ruby red + brass gold on oxblood velvet. Studios override --brand/--accent/--on-brand with their own colours. */
+/* Platform default: amethyst + soft gold on plum silk. Studios override --brand/--accent/--on-brand with their own colours. */
 :root {
-  --brand: #e0112b;
-  --brand-2: #8c0a1d;
+  --brand: #9a48c8;
+  --brand-2: #4b1766;
   --accent: #f2d89b;
   --on-brand: #ffffff;
-  --glow-3: #e0112b;
+  --glow-3: #9a48c8;
   /* secondary highlight (counts, AI labels); each preset can set its own, others fall back to the brand */
   --gold: #e2bd78;
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
@@ -37,6 +48,18 @@
   --color-ink-800: #2f1b22;
   --color-ink-700: #42272f;
   --glow-3: #e0112b;
+  --gold: #e2bd78;
+}
+/* ShotHut's own workspace (studio app, super admin, platform login) and the Plum & Soft Gold studio preset:
+   plum silk, amethyst actions, soft gold. */
+.theme-shothut,
+.theme-plum_gold {
+  --color-white: #f6eee6;
+  --color-ink-950: #160b1d;
+  --color-ink-900: #201128;
+  --color-ink-800: #2c1836;
+  --color-ink-700: #3e2349;
+  --glow-3: #9a48c8;
   --gold: #e2bd78;
 }
 .theme-luxury_dark,
@@ -81,6 +104,14 @@
   --color-ink-800: #efebf7;
   --color-ink-700: #e2dcef;
   --glow-3: #9ec5ff;
+  --color-ok: #1b7a4b;
+  --color-ok-soft: #14583a;
+  --color-warn: #a35c00;
+  --color-warn-soft: #7a4400;
+  --color-bad: #b8281d;
+  --color-bad-soft: #8f1d14;
+  --color-info: #2b5f93;
+  --color-info-soft: #1f4670;
   color-scheme: light;
 }
 
@@ -166,38 +197,123 @@ html.sheet-open body {
   overflow: hidden;
 }
 
+/* ---------- Silk backdrop ----------
+   Plum silk with gold glitter ribbons. Three layers: the cloth colour (the element itself, built from --brand so a
+   studio's guest pages get the same drape in their own colour), the folds (::before) and the gold (::after).
+   Folds and gold are pinned to the screen and drift up at different speeds as the page scrolls, so the cloth seems
+   to have depth. The drift is a scroll-driven animation: it runs on the compositor, nothing repaints while you
+   scroll, and browsers without it simply show the still silk. */
 .app-bg,
 .banner-drape {
-  /* Red silk: a dark fold sweeping down from the top right over a lit ruby drape, shadowed at the left edge.
-     Built from --brand so each studio's guest pages get the same drape in their own colour.
-     The top stays darkest, where headings and controls sit; the light gathers low and to the side. */
-  --silk-glow: color-mix(in oklab, var(--brand) 88%, #000);
-  --silk-mid: color-mix(in oklab, var(--brand-2) 62%, #000);
-  --silk-deep: color-mix(in oklab, var(--brand-2) 22%, #050102);
+  --silk-glow: color-mix(in oklab, var(--brand) 70%, #000);
+  --silk-mid: color-mix(in oklab, var(--brand-2) 82%, #000);
+  --silk-deep: color-mix(in oklab, var(--brand-2) 24%, #05010a);
+  --silk-gold: var(--gold, #e2bd78);
   background-color: var(--silk-deep);
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .045 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
-    linear-gradient(90deg, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0) 24%),
-    linear-gradient(180deg, color-mix(in srgb, var(--silk-deep) 62%, transparent), transparent 34%),
-    radial-gradient(ellipse 46% 106% at 62% -16%, var(--silk-deep) 0 52%, color-mix(in srgb, var(--silk-deep) 70%, transparent) 60%, transparent 68%),
-    radial-gradient(ellipse 40% 78% at 104% 64%, var(--silk-glow), color-mix(in srgb, var(--silk-glow) 35%, transparent) 50%, transparent 76%),
-    radial-gradient(ellipse 52% 58% at 33% 98%, color-mix(in oklab, var(--brand) 96%, #fff), var(--silk-glow) 22%, color-mix(in srgb, var(--silk-glow) 40%, transparent) 50%, transparent 76%),
-    linear-gradient(158deg, var(--silk-deep) 6%, var(--silk-mid) 46%, color-mix(in oklab, var(--brand) 62%, #000));
-  background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
-  /* The drape covers the whole page and scrolls with it (never shorter than one screen), so long pages
-     keep the silk all the way down instead of ending in a hard edge. */
-  background-size: 160px, 100% max(100%, 100lvh), 100% max(100%, 100lvh), 100% max(100%, 100lvh), 100% max(100%, 100lvh), 100% max(100%, 100lvh), 100% max(100%, 100lvh);
-  background-attachment: scroll;
 }
-/* The default studio banner wears the very same silk as the app, fitted to the banner instead of the screen. */
+.app-bg {
+  isolation: isolate;
+}
+.app-bg::before,
+.app-bg::after {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: calc(100lvh + var(--silk-travel));
+  z-index: -1;
+  pointer-events: none;
+  will-change: transform;
+}
+.app-bg::before {
+  --silk-travel: 10lvh;
+  /* Top to bottom: fine grain (the cloth's texture), a pool of shade behind the content so text and photos always
+     lead, white light catching the fold edges, edge shading, the folds' light and shadow (blended into the cloth
+     colour, so they take the brand's hue), soft glows, and the cloth itself. */
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .04 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 160px 160px repeat,
+    radial-gradient(ellipse 62% 72% at 50% 46%, rgb(8 2 12 / 0.42), rgb(8 2 12 / 0.18) 60%, transparent 82%),
+    url("/backgrounds/silk-shine.svg") center / 100% 100% no-repeat,
+    linear-gradient(90deg, rgb(0 0 0 / 0.45), transparent 26%),
+    linear-gradient(180deg, color-mix(in srgb, var(--silk-deep) 70%, transparent), transparent 30%),
+    url("/backgrounds/silk-folds.svg") center / 100% 100% no-repeat,
+    radial-gradient(ellipse 70% 55% at 100% 0%, color-mix(in srgb, var(--silk-glow) 55%, transparent), transparent 70%),
+    radial-gradient(ellipse 60% 45% at 0% 100%, color-mix(in srgb, var(--silk-glow) 45%, transparent), transparent 72%),
+    linear-gradient(162deg, var(--silk-deep) 4%, var(--silk-mid) 48%, var(--silk-deep) 96%);
+  background-blend-mode: normal, normal, normal, normal, normal, overlay, normal, normal, normal;
+}
+.app-bg::after {
+  --silk-travel: 22lvh;
+  background: linear-gradient(150deg, #fff4d6 0%, var(--silk-gold) 32%, color-mix(in oklab, var(--silk-gold) 70%, #6b4a12) 64%, #fff0c4 100%);
+  -webkit-mask: url("/backgrounds/silk-gold.svg") center / 100% 100% no-repeat;
+  mask: url("/backgrounds/silk-gold.svg") center / 100% 100% no-repeat;
+  /* gold is an accent at the edges of vision, never competing with the page */
+  opacity: 0.6;
+}
+/* In the work screens (studio app, super admin) the gold steps further back behind the cards and lists. */
+.theme-shothut .app-bg::after,
+.theme-shothut.app-bg::after {
+  opacity: 0.4;
+}
+@supports (animation-timeline: scroll()) {
+  .app-bg::before,
+  .app-bg::after {
+    animation: silk-drift linear both;
+    animation-timeline: scroll(root block);
+  }
+}
+@keyframes silk-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, calc(-1 * var(--silk-travel)), 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-bg::before,
+  .app-bg::after { animation: none !important; }
+}
+/* The light that drifts after the pointer (components/silk-light.tsx): blended into the cloth, so it brightens the
+   satin in its own colour, between the cloth and the page. Moved by transform only. */
+.silk-light {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 64vmax;
+  height: 64vmax;
+  margin: -32vmax 0 0 -32vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 255 255 / 0.26), rgb(255 255 255 / 0.09) 36%, transparent 66%);
+  mix-blend-mode: overlay;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 700ms var(--ease-out-soft);
+  will-change: transform;
+}
+
+/* Nested backdrops (a themed page inside the app) show only the innermost one: no doubled silk. */
+body.app-bg:has(.app-bg)::before,
+body.app-bg:has(.app-bg)::after {
+  display: none;
+}
+/* The studio banner wears the same silk, fitted to the banner and still. */
 .banner-drape {
-  background-size: 160px, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
-  background-attachment: scroll;
+  background-image:
+    url("/backgrounds/silk-shine.svg"),
+    url("/backgrounds/silk-folds.svg"),
+    radial-gradient(ellipse 70% 90% at 100% 0%, color-mix(in srgb, var(--silk-glow) 60%, transparent), transparent 70%),
+    linear-gradient(162deg, var(--silk-deep) 4%, var(--silk-mid) 52%, var(--silk-deep) 96%);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-blend-mode: normal, overlay, normal, normal;
 }
 /* The light preset keeps a quiet paper background. */
 .theme-clean_light.app-bg,
 .theme-clean_light .app-bg {
   background: var(--color-ink-950);
+}
+.theme-clean_light.app-bg::before,
+.theme-clean_light.app-bg::after,
+.theme-clean_light .app-bg::before,
+.theme-clean_light .app-bg::after {
+  display: none;
 }
 
 /* Solid layered surface for content; glass is kept for things that float (bars, sheets, overlays). */
@@ -328,12 +444,12 @@ html.sheet-open body {
   border: 1px solid color-mix(in srgb, var(--gold) 38%, transparent);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.04);
 }
-.sheet-photo.f1 { background: radial-gradient(60% 45% at 35% 30%, #ffd9a0 0%, transparent 60%), radial-gradient(80% 60% at 70% 90%, #7a1018 0%, transparent 70%), linear-gradient(160deg, #3b0a0f, #120305); }
-.sheet-photo.f2 { background: radial-gradient(14% 11% at 22% 26%, #fff1c9 0%, transparent 100%), radial-gradient(12% 10% at 68% 20%, #ffd28a 0%, transparent 100%), radial-gradient(10% 8% at 50% 48%, #f7b267 0%, transparent 100%), linear-gradient(180deg, #2a0609, #4c0d13); }
-.sheet-photo.f3 { background: radial-gradient(50% 40% at 50% 38%, #e9b98a 0%, #a2433a 45%, transparent 75%), linear-gradient(200deg, #5a0f16, #18040a); }
-.sheet-photo.f4 { background: radial-gradient(70% 50% at 50% 100%, #c8952f 0%, transparent 70%), radial-gradient(40% 30% at 30% 20%, #ffe7b8 0%, transparent 70%), linear-gradient(170deg, #4a0b12, #1a0407); }
-.sheet-photo.f5 { background: radial-gradient(9% 7% at 30% 30%, #fff 0%, transparent 100%), radial-gradient(8% 6% at 62% 58%, #ffdca0 0%, transparent 100%), radial-gradient(7% 6% at 78% 24%, #ffc777 0%, transparent 100%), radial-gradient(60% 50% at 50% 80%, #8f1520 0%, transparent 75%), linear-gradient(180deg, #1c0407, #3a090f); }
-.sheet-photo.f6 { background: radial-gradient(55% 45% at 60% 40%, #f4cf9a 0%, #b35a3a 40%, transparent 72%), linear-gradient(140deg, #22050a, #611119); }
+.sheet-photo.f1 { background: radial-gradient(60% 45% at 35% 30%, #ffd9a0 0%, transparent 60%), radial-gradient(80% 60% at 70% 90%, #5a1d78 0%, transparent 70%), linear-gradient(160deg, #2e0d3d, #0f0516); }
+.sheet-photo.f2 { background: radial-gradient(14% 11% at 22% 26%, #fff1c9 0%, transparent 100%), radial-gradient(12% 10% at 68% 20%, #ffd28a 0%, transparent 100%), radial-gradient(10% 8% at 50% 48%, #f7b267 0%, transparent 100%), linear-gradient(180deg, #200a2c, #3a1450); }
+.sheet-photo.f3 { background: radial-gradient(50% 40% at 50% 38%, #e9b98a 0%, #8b4a86 45%, transparent 75%), linear-gradient(200deg, #45175c, #140619); }
+.sheet-photo.f4 { background: radial-gradient(70% 50% at 50% 100%, #c8952f 0%, transparent 70%), radial-gradient(40% 30% at 30% 20%, #ffe7b8 0%, transparent 70%), linear-gradient(170deg, #3a1050, #130618); }
+.sheet-photo.f5 { background: radial-gradient(9% 7% at 30% 30%, #fff 0%, transparent 100%), radial-gradient(8% 6% at 62% 58%, #ffdca0 0%, transparent 100%), radial-gradient(7% 6% at 78% 24%, #ffc777 0%, transparent 100%), radial-gradient(60% 50% at 50% 80%, #6b2a8f 0%, transparent 75%), linear-gradient(180deg, #150619, #2c0e3c); }
+.sheet-photo.f6 { background: radial-gradient(55% 45% at 60% 40%, #f4cf9a 0%, #a0607a 40%, transparent 72%), linear-gradient(140deg, #1a0722, #4c1a66); }
 
 .sheet-frame { animation: sheet-arrive 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(250ms + var(--i, 0) * 260ms); }
 .sheet-toast { animation: sheet-arrive 600ms cubic-bezier(0.2, 0.8, 0.2, 1) 2000ms both; }

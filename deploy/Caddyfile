@@ -8,6 +8,11 @@
 }
 
 (app) {
+	# One JSON line per request (status, timing, client) in the container logs: docker compose logs caddy
+	log {
+		output stdout
+		format json
+	}
 	encode zstd gzip
 	request_body {
 		max_size 100MB

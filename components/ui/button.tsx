@@ -13,7 +13,7 @@ const variants: Record<Variant, string> = {
   primary: "bg-brand-gradient text-on-brand shadow-[inset_0_1px_0_rgb(255_255_255/0.16)] hover:brightness-[1.08]",
   glass: "bg-white/[0.06] text-white ring-1 ring-inset ring-edge hover:bg-white/[0.1]",
   ghost: "text-white/80 hover:bg-white/8 hover:text-white",
-  danger: "bg-rose-500/15 text-rose-200 border border-rose-400/25 hover:bg-rose-500/25",
+  danger: "bg-bad/15 text-bad-soft border border-bad/25 hover:bg-bad/25",
   white: "bg-white text-ink-950 hover:bg-white/90",
 };
 

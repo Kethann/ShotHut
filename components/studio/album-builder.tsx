@@ -391,8 +391,8 @@ export function AlbumBuilder({
       </ol>
 
       {blockReason ? (
-        <Card className="mb-5 flex items-center gap-3 border-amber-400/30 bg-amber-400/10">
-          <AlertTriangle className="h-5 w-5 shrink-0 text-amber-300" />
+        <Card className="mb-5 flex items-center gap-3 border-warn/30 bg-warn/10">
+          <AlertTriangle className="h-5 w-5 shrink-0 text-warn" />
           <p className="flex-1 text-sm">{blockReason}</p>
         </Card>
       ) : null}
@@ -464,13 +464,13 @@ export function AlbumBuilder({
           </Card>
 
           {lookalikes.length ? (
-            <Card className="flex gap-3 border-amber-400/25 bg-amber-400/8">
-              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
+            <Card className="flex gap-3 border-warn/25 bg-warn/8">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
               <div className="text-sm">
-                <p className="font-semibold">Same-getup look-alikes found</p>
+                <p className="font-semibold">Some photos look alike</p>
                 <p className="text-white/65">
                   {lookalikes.slice(0, 3).map((p) => `#${p.a + 1} & #${p.b + 1}`).join(", ")}
-                  {lookalikes.length > 3 ? ` and ${lookalikes.length - 3} more` : ""} look very similar. They&apos;ll still play the right video — the viewer double-checks them geometrically — but guests may need to hold the phone a little closer.
+                  {lookalikes.length > 3 ? ` and ${lookalikes.length - 3} more` : ""} look very similar. They still work, but guests may need to hold the phone closer.
                 </p>
               </div>
             </Card>
@@ -484,7 +484,7 @@ export function AlbumBuilder({
                     <img src={t.crop_url} alt="" loading="lazy" className="aspect-[4/5] w-full object-cover" />
                     <span className="absolute left-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-xs font-bold">#{i + 1}</span>
                     {lookalikeSet.has(i) ? <Badge tone="warn" className="absolute right-2 top-2">Look-alike</Badge> : null}
-                    <button onClick={() => void removePhoto(t)} className="absolute bottom-2 right-2 grid h-9 w-9 place-items-center rounded-full bg-black/60 hover:bg-rose-500/80" aria-label={`Remove photo ${i + 1}`}>
+                    <button onClick={() => void removePhoto(t)} className="absolute bottom-2 right-2 grid h-9 w-9 place-items-center rounded-full bg-black/60 hover:bg-bad/80" aria-label={`Remove photo ${i + 1}`}>
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
@@ -608,7 +608,7 @@ function Stars({ n }: { n: number }) {
   return (
     <span className="flex shrink-0 items-center gap-0.5" title={`Trackability ${n}/5`} aria-label={`Trackability ${n} of 5`}>
       {Array.from({ length: 5 }, (_, i) => (
-        <Star key={i} className={cn("h-3 w-3", i < n ? "fill-amber-300 text-amber-300" : "text-white/20")} />
+        <Star key={i} className={cn("h-3 w-3", i < n ? "fill-warn text-warn" : "text-white/20")} />
       ))}
     </span>
   );
@@ -617,7 +617,7 @@ function Stars({ n }: { n: number }) {
 function Check({ ok, warn, text }: { ok: boolean; warn?: boolean; text: string }) {
   return (
     <p className="flex items-start gap-2 text-sm">
-      {ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" /> : warn ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" /> : <X className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />}
+      {ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ok" /> : warn ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" /> : <X className="mt-0.5 h-4 w-4 shrink-0 text-bad" />}
       <span className="text-white/80">{text}</span>
     </p>
   );

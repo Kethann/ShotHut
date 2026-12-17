@@ -1,0 +1,26 @@
+# ShotHut on Kubernetes (k3s on one VPS to start; add nodes later without changing these files).
+#
+#   kubectl create namespace shothut
+#   kubectl -n shothut create secret generic shothut-env --from-env-file=.env.production
+#   kubectl apply -f deploy/k8s/migrate-job.yaml   # once per release, before the rollout (see the guide)
+#   kubectl apply -k deploy/k8s
+#
+# Everything here is stateless: studios' accounts live in Supabase and their photos in Cloudflare R2, so pods can be
+# replaced, rescheduled or scaled at any time without touching anyone's data.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: shothut
+resources:
+  - web.yaml
+  - indexer.yaml
+  - ftp.yaml
+  - cloudflared.yaml
+  - cron.yaml
+images:
+  # Set these to the images CI publishes (ghcr.io/<owner>/<repo>-app and -ftp), tagged with the commit.
+  - name: shothut-app
+    newName: ghcr.io/OWNER/REPO-app
+    newTag: latest
+  - name: shothut-ftp
+    newName: ghcr.io/OWNER/REPO-ftp
+    newTag: latest

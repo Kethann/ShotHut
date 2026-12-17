@@ -1,3 +1,4 @@
+import { assertPublicHttpsUrl } from "@/lib/public-endpoint";
 import { fillTemplate } from "@/lib/branding";
 import { cronGuard } from "@/lib/cron-auth";
 import { q } from "@/lib/db";
@@ -77,8 +78,11 @@ export async function GET(req: Request) {
     });
     const token = d.api_token ? (open(d.api_token) ?? d.api_token) : null;
     try {
-      const res = await fetch(d.webhook_url, {
+      // Re-checked at send time: the host's address may have changed since the studio saved it.
+      const target = await assertPublicHttpsUrl(d.webhook_url);
+      const res = await fetch(target, {
         method: "POST",
+        redirect: "manual", // a redirect could lead into the server's own network
         headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({
           to: normaliseWhatsapp(d.client_whatsapp),

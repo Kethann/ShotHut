@@ -1,0 +1,44 @@
+# Camera FTP bridge. Cameras speak FTP, which can't go through Cloudflare, so this pod uses the node's own network:
+# open 2121 and 40000-40100 in the VPS firewall. (The passive range sits above Kubernetes' NodePort range.)
+# Photos wait on the spool volume until the app has them, so a restart or a release loses none.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ftp
+  labels: { app: ftp }
+spec:
+  replicas: 1
+  strategy: { type: Recreate } # one pod owns the host ports and the spool
+  selector:
+    matchLabels: { app: ftp }
+  template:
+    metadata:
+      labels: { app: ftp }
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000 }
+      containers:
+        - name: ftp
+          image: shothut-ftp
+          envFrom: [{ secretRef: { name: shothut-env } }]
+          env:
+            - { name: APP_URL, value: "http://web.shothut.svc.cluster.local:3000" }
+            - { name: FTP_SPOOL_DIR, value: /spool }
+            - { name: FTP_PASV_MIN, value: "40000" }
+            - { name: FTP_PASV_MAX, value: "40100" }
+          volumeMounts: [{ name: spool, mountPath: /spool }]
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 512Mi }
+      volumes:
+        - name: spool
+          persistentVolumeClaim: { claimName: ftp-spool }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ftp-spool
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 20Gi } }

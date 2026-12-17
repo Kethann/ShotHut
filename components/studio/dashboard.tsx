@@ -83,8 +83,8 @@ export function StudioDashboard({
       </nav>
 
       {tenant.blockReason ? (
-        <Card className="mb-5 flex flex-col gap-3 border-amber-400/30 bg-amber-400/10 sm:flex-row sm:items-center">
-          <AlertTriangle className="h-6 w-6 shrink-0 text-amber-300" />
+        <Card className="mb-5 flex flex-col gap-3 border-warn/30 bg-warn/10 sm:flex-row sm:items-center">
+          <AlertTriangle className="h-6 w-6 shrink-0 text-warn" />
           <p className="flex-1 text-sm font-medium">{tenant.blockReason}</p>
           {isOwner ? <ButtonLink href="/studio/wallet" size="sm">Recharge / renew</ButtonLink> : null}
         </Card>
@@ -335,7 +335,7 @@ function AlbumActions({ project, isOwner, onClose }: { project: Project | null; 
                 <Trash2 className="h-4 w-4" /> Delete &amp; reclaim {formatBytes(p.total_size_bytes)}
               </Button>
             ) : (
-              <div className="space-y-2 rounded-2xl border border-rose-400/30 bg-rose-500/10 p-3">
+              <div className="space-y-2 rounded-2xl border border-bad/30 bg-bad/10 p-3">
                 <p className="text-sm">Delete <b>{p.title}</b> and all its photos and videos? The printed QR will stop working. This can&apos;t be undone.</p>
                 <div className="grid grid-cols-2 gap-2">
                   <Button variant="glass" size="sm" onClick={() => setConfirm(false)}>Cancel</Button>

@@ -23,7 +23,7 @@ interface Attention {
   icon: "storage" | "plan" | "suspended" | "locked" | "photos";
 }
 
-type Row = Omit<PartnerRow, "plan_label" | "renewal_inr"> & { plan_slab_id: string | null; addon_storage_bytes: number };
+type Row = Omit<PartnerRow, "plan_label" | "renewal_inr"> & { plan_slab_id: string | null; renewal_plan_id: string | null; addon_storage_bytes: number };
 
 /**
  * The super admin's one-page view of the business, in the order it's needed:
@@ -36,7 +36,7 @@ export default async function SuperAdminHome() {
   const [raw, recent, activity, month, photos] = await Promise.all([
     q<Row>(
       `select t.id, t.name, t.slug, t.custom_domain, t.category, t.status, t.uploads_locked, t.subscription_end,
-              t.storage_used_bytes, t.storage_limit_bytes, t.billing_cycle, t.plan_slab_id, t.addon_storage_bytes,
+              t.storage_used_bytes, t.storage_limit_bytes, t.billing_cycle, t.plan_slab_id, t.renewal_plan_id, t.addon_storage_bytes,
               coalesce(t.branding_config->>'logo_url', t.logo_url) as logo_url,
               coalesce(t.branding_config->>'primary_color', t.primary_color) as primary_color,
               (select count(*) from public.projects p where p.tenant_id = t.id)::int as projects,
@@ -81,6 +81,8 @@ export default async function SuperAdminHome() {
   const totalLimit = rows.reduce((s, r) => s + r.storage_limit_bytes, 0);
   const revenue = rows.reduce((s, r) => s + r.revenue_inr, 0);
   const monthlyCost = r2MonthlyCostInr(totalUsed);
+  // Storage held by studios whose plan has ended: still on the bill, not earning until they renew.
+  const idleUsed = rows.filter((r) => daysUntil(r.subscription_end) < 0).reduce((s, r) => s + r.storage_used_bytes, 0);
   const paying = rows.filter((r) => r.status !== "suspended" && r.renewal_inr > 0);
   // Renewals are per plan period; a 6-month plan renews twice a year.
   const yearly = paying.reduce((s, r) => s + r.renewal_inr * (12 / (slabById(raw.find((x) => x.id === r.id)?.plan_slab_id)?.months ?? 12)), 0);
@@ -94,11 +96,15 @@ export default async function SuperAdminHome() {
   const ph = photos[0]!;
   const names = Object.fromEntries(recent.map((r) => [r.tenant_id, r.tenant_name ?? "Deleted partner"]));
 
-  // Partners per plan, current plans first, then everything on an older plan together.
+  // Partners per plan, current plans first, then custom and older plans. A paid studio sits on a frozen copy of
+  // its plan (paid_…); renewal_plan_id names the catalog plan that copy came from (a custom plan is its own).
+  const planOf = (r: Row) => (slabById(r.plan_slab_id) ? (r.renewal_plan_id ?? r.plan_slab_id) : null);
+  const isCustom = (id: string | null) => !!id?.startsWith("byo_");
   const planMix = [
-    ...CURRENT_PLANS.map((p) => ({ label: p.label, price: p.priceInr, count: raw.filter((r) => r.plan_slab_id === p.id).length })),
-    { label: "Older plans", price: null, count: raw.filter((r) => slabById(r.plan_slab_id)?.legacy).length },
-    { label: "No plan yet", price: null, count: raw.filter((r) => !slabById(r.plan_slab_id)).length },
+    ...CURRENT_PLANS.map((p) => ({ label: p.label, price: p.priceInr, count: raw.filter((r) => planOf(r) === p.id).length })),
+    { label: "Custom plans", price: null, count: raw.filter((r) => isCustom(planOf(r))).length },
+    { label: "Older plans", price: null, count: raw.filter((r) => { const id = planOf(r); return !!id && !isCustom(id) && !CURRENT_PLANS.some((p) => p.id === id); }).length },
+    { label: "No plan yet", price: null, count: raw.filter((r) => !planOf(r)).length },
   ].filter((x) => x.count > 0 || x.price !== null);
   const mixMax = Math.max(1, ...planMix.map((x) => x.count));
 
@@ -139,25 +145,25 @@ export default async function SuperAdminHome() {
           value={formatInr(due30Inr)}
           sub={due30.length ? `${due30.length} partner${due30.length === 1 ? "" : "s"} renewing` : "No renewals due"}
         />
-        <Stat label="Storage bill this month" value={formatInr(monthlyCost)} sub={`${formatBytes(totalUsed)} stored on Cloudflare R2`} />
+        <Stat label="Storage bill this month" value={formatInr(monthlyCost)} sub={`${formatBytes(totalUsed)} stored on Cloudflare R2${idleUsed > 0 ? ` · ${formatBytes(idleUsed)} by studios whose plan ended` : ""}`} />
       </div>
 
       <Card className="mb-4">
-        <SectionTitle title="Storage given to partners" hint={`${formatBytes(Math.max(0, totalLimit - totalUsed))} still free of ${formatBytes(totalLimit)}`} />
+        <SectionTitle title="Storage given to partners" />
         <StorageMeter used={totalUsed} limit={Math.max(totalLimit, 1)} />
       </Card>
 
       {/* Action */}
       <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
-          <SectionTitle title="Needs attention" hint={attention.length ? `${attention.length} item${attention.length === 1 ? "" : "s"}` : "Everything looks healthy."} />
+          <SectionTitle title="Needs attention" hint={attention.length ? `${attention.length} item${attention.length === 1 ? "" : "s"}` : undefined} />
           {attention.length ? (
             <ul className="space-y-1.5">
               {attention.slice(0, 8).map((x, i) => {
                 const Icon = iconFor[x.icon];
                 const body = (
                   <>
-                    <span className={x.tone === "bad" ? "text-rose-300" : "text-amber-300"}>
+                    <span className={x.tone === "bad" ? "text-bad" : "text-warn"}>
                       <Icon className="h-5 w-5" />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -183,7 +189,7 @@ export default async function SuperAdminHome() {
             </ul>
           ) : (
             <p className="flex items-center gap-2 py-6 text-sm text-white/60">
-              <CircleCheck className="h-4 w-4 text-emerald-300" /> No partner is near a limit or a renewal.
+              <CircleCheck className="h-4 w-4 text-ok" /> No partner is near a limit or a renewal.
             </p>
           )}
         </Card>
@@ -203,7 +209,7 @@ export default async function SuperAdminHome() {
                     </span>
                     <span className="text-right">
                       <span className="block text-sm font-semibold tabular-nums">{r.renewal_inr ? formatInr(r.renewal_inr) : "Not set"}</span>
-                      <span className={days < 0 ? "block text-xs text-rose-300" : days <= 15 ? "block text-xs text-amber-200" : "block text-xs text-white/50"}>
+                      <span className={days < 0 ? "block text-xs text-bad" : days <= 15 ? "block text-xs text-warn-soft" : "block text-xs text-white/50"}>
                         {days < 0 ? `${-days}d overdue` : days === 0 ? "today" : `in ${days}d`}
                       </span>
                     </span>
@@ -273,7 +279,7 @@ export default async function SuperAdminHome() {
         <EmptyState
           icon={<Users className="h-7 w-7" />}
           title="No partners yet"
-          text="Add your first studio, album lab or printer. They get a login and storage in one step."
+          text="Add a studio to give them a login and storage."
           action={
             <Link href="/super-admin/tenants/new" className="font-semibold text-[var(--brand)]">
               Add partner

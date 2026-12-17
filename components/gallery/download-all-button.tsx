@@ -26,7 +26,7 @@ export function DownloadAllButton({ eventId, photoIds }: { eventId: string; phot
     >
       {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Download className="h-5 w-5" />} Download all ({photoIds.length})
     </button>
-    {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
+    {error && <p role="alert" className="mt-2 text-sm text-bad">{error}</p>}
     </div>
   );
 }

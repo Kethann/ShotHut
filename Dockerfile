@@ -33,6 +33,10 @@ COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
 COPY --from=build --chown=node:node /app/scripts/fetch-models.mjs ./scripts/fetch-models.mjs
+# Database migrations travel with the image, so a deploy runs exactly the migrations its code expects:
+#   docker compose run --rm web node scripts/migrate.mjs --apply
+COPY --from=build --chown=node:node /app/scripts/migrate.mjs /app/scripts/migration-safety.mjs ./scripts/
+COPY --from=build --chown=node:node /app/supabase/migrations ./supabase/migrations
 RUN mkdir -p .models .local-data && chown node:node .models .local-data
 USER node
 EXPOSE 3000

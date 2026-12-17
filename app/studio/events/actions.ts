@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { forgetCached } from "@/lib/micro-cache";
 import { z } from "zod";
 import { HttpError, requireCreator, writeBlockReason } from "@/lib/auth";
-import { requirePrivateGallerySetup } from "@/lib/guest-access";
+import { requirePrivateGallerySetup, selfieOnlyReady } from "@/lib/guest-access";
 import { pairWaitingCamera } from "@/lib/camera/pair";
 import { one, pgRaised, q } from "@/lib/db";
 import { applyPreset, type ExpiryChoice, type ExpiryPreset } from "@/lib/expiry";
@@ -59,7 +59,8 @@ const CreateEvent = z.object({
   allow_full_res_download: z.boolean(),
   watermark_enabled: z.boolean(),
   watermark_downloads: z.boolean().default(true),
-  guest_selfie_only: z.boolean().default(true),
+  // Left out: selfie-only where this server can match selfies, otherwise all photos.
+  guest_selfie_only: z.boolean().optional(),
 });
 export type CreateEventInput = z.input<typeof CreateEvent>;
 
@@ -69,7 +70,8 @@ export async function createLiveEvent(input: CreateEventInput): Promise<ActionRe
     const block = writeBlockReason(tenant) ?? (tenant.uploads_locked ? "Uploads are locked for your workspace. Contact support." : null);
     if (block) throw new HttpError(402, block);
     requireLiveEvents(tenant);
-    const d = CreateEvent.parse(input);
+    const parsed = CreateEvent.parse(input);
+    const d = { ...parsed, guest_selfie_only: parsed.guest_selfie_only ?? selfieOnlyReady() };
     if (d.guest_selfie_only) requirePrivateGallerySetup();
     const expires = expiryFor(d.expiry, null);
     const password = randomSecret(10);

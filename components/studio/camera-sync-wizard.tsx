@@ -104,7 +104,7 @@ function StatusLine({ cam }: { cam: CameraSyncView }) {
       </p>
     );
   return (
-    <p className="flex items-center gap-2 text-sm text-amber-100">
+    <p className="flex items-center gap-2 text-sm text-warn-soft">
       <Loader2 className="h-4 w-4 animate-spin" /> Waiting for the first photo from {name}…
     </p>
   );
@@ -289,7 +289,7 @@ export function CameraSyncWizard({
         ))}
       </ol>
 
-      {loadError ? <div role="alert" className="mb-3 rounded-2xl bg-rose-500/15 px-4 py-3 text-sm text-rose-100"><p>{loadError}</p><Button variant="glass" size="sm" className="mt-2" onClick={() => void load()}>Try again</Button></div> : null}
+      {loadError ? <div role="alert" className="mb-3 rounded-2xl bg-bad/15 px-4 py-3 text-sm text-bad-soft"><p>{loadError}</p><Button variant="glass" size="sm" className="mt-2" onClick={() => void load()}>Try again</Button></div> : null}
 
       {step === "choose" ? (
         <div className="space-y-4">
@@ -314,7 +314,7 @@ export function CameraSyncWizard({
                     <span
                       className={cn(
                         "h-2.5 w-2.5 shrink-0 rounded-full",
-                        c.status === "syncing" || c.status === "connected" ? "bg-emerald-400" : c.status === "idle" ? "bg-white/40" : "bg-amber-400",
+                        c.status === "syncing" || c.status === "connected" ? "bg-ok" : c.status === "idle" ? "bg-white/40" : "bg-warn",
                       )}
                     />
                     <div className="min-w-0 flex-1">
@@ -344,13 +344,13 @@ export function CameraSyncWizard({
               </ul>
             ) : null}
             {full ? (
-              <p className="mt-3 rounded-xl bg-amber-400/10 px-3 py-2 text-sm text-amber-100">
+              <p className="mt-3 rounded-xl bg-warn/10 px-3 py-2 text-sm text-warn-soft">
                 All {limit} camera slots are in use for this event. Disconnect one camera above, then add its replacement.
               </p>
             ) : null}
           </div>
 
-          {blockReason ? <p className="rounded-2xl bg-amber-400/10 px-4 py-3 text-sm text-amber-100">{blockReason}</p> : null}
+          {blockReason ? <p className="rounded-2xl bg-warn/10 px-4 py-3 text-sm text-warn-soft">{blockReason}</p> : null}
 
           {/* Saved studio cameras */}
           {saved.length ? (
@@ -452,10 +452,10 @@ export function CameraSyncWizard({
               </div>
               <p className="text-sm text-white/65">
                 {modeOf(picked) === "direct_ftp"
-                  ? "This camera uploads by itself over Wi-Fi. You'll get its own login to type into the camera once."
-                  : `No built-in FTP, so photos go through a phone or laptop: the ${BRAND_APP[picked.brand]}, an SD card reader, or a USB import.`}
+                  ? "Uploads by itself over Wi-Fi. You'll type a login into the camera once."
+                  : `Photos go through a phone with the ${BRAND_APP[picked.brand]}, or a card reader.`}
               </p>
-              {picked.note ? <p className="text-xs text-amber-100/90">{picked.note}</p> : null}
+              {picked.note ? <p className="text-xs text-warn-soft/90">{picked.note}</p> : null}
               <input
                 value={label}
                 onChange={(e) => setLabel(e.target.value.slice(0, 60))}
@@ -530,7 +530,7 @@ export function CameraSyncWizard({
               )}
 
               <h3 className="text-sm font-semibold">Setup instructions</h3>
-              {activeModel?.note ? <p className="rounded-2xl bg-amber-400/10 px-4 py-3 text-sm text-amber-100">{activeModel.note}</p> : null}
+              {activeModel?.note ? <p className="rounded-2xl bg-warn/10 px-4 py-3 text-sm text-warn-soft">{activeModel.note}</p> : null}
               <ol className="space-y-3">
                 {(active.connection === "phone_bridge" ? FAMILIES.phone_bridge! : activeModel ? familyOf(activeModel) : FAMILIES.generic_ftp!).steps.map((s, i) => (
                   <li key={s.title} className="flex gap-3 rounded-2xl bg-white/[0.04] p-3 ring-1 ring-inset ring-white/5">
@@ -551,14 +551,14 @@ export function CameraSyncWizard({
                     • <Rich text={t} />
                   </li>
                 ))}
-                <li>• Menu names can differ slightly between models and firmware versions; look for the setting with the closest name.</li>
+                <li>• Menu names vary by model. Pick the closest match.</li>
               </ul>
 
               {active.connection === "direct_ftp" ? (
                 <div className="rounded-2xl bg-white/[0.04] p-3 ring-1 ring-inset ring-white/10">
                   <p className="text-sm font-semibold">FTP not working on the day?</p>
                   <p className="mt-0.5 text-sm text-white/60">
-                    Switch this camera to the phone bridge: photos go through a phone with the {BRAND_APP[active.brand ?? "Other"]}, an SD card reader or a USB import.
+                    Send photos through a phone with the {BRAND_APP[active.brand ?? "Other"]} instead.
                   </p>
                   <Button variant="glass" size="sm" className="mt-2" loading={busyId === active.id} onClick={() => void switchToBridge(active)}>
                     <Smartphone className="h-4 w-4" /> Use the phone bridge instead

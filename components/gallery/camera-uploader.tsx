@@ -183,7 +183,7 @@ export function CameraUploader() {
       <div className="mt-8 flex-1 space-y-4">
         {phase.k === "sync" ? (
           <Card className="space-y-4">
-            <p className="text-sm text-white/65">Enter the sync code and password from the studio&apos;s Connect Camera screen (or scan its QR code).</p>
+            <p className="text-sm text-white/65">Enter the code and password from the studio, or scan its QR code.</p>
             <Input
               inputMode="numeric"
               autoComplete="one-time-code"
@@ -213,8 +213,8 @@ export function CameraUploader() {
 
         {phase.k === "idle" || phase.k === "error" ? (
           <Card className="space-y-4">
-            {phase.k === "error" ? <p className="rounded-2xl bg-rose-500/15 px-4 py-3 text-sm text-rose-100">{phase.msg}</p> : null}
-            <p className="text-sm text-white/65">Get a code, then ask the studio to enter it on their event page (Live → event → Pair a camera).</p>
+            {phase.k === "error" ? <p className="rounded-2xl bg-bad/15 px-4 py-3 text-sm text-bad-soft">{phase.msg}</p> : null}
+            <p className="text-sm text-white/65">Get a code, then give it to the studio to enter on the event page.</p>
             <Input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} placeholder="Name this camera (optional)" aria-label="Camera name" />
             <Button size="lg" className="w-full" loading={busy} onClick={getCode}>
               Get pairing code
@@ -243,11 +243,11 @@ export function CameraUploader() {
         {phase.k === "paired" ? (
           <>
             <Card className="space-y-1">
-              <p className="flex items-center gap-2 text-sm font-semibold text-emerald-300">
+              <p className="flex items-center gap-2 text-sm font-semibold text-ok">
                 <CheckCircle2 className="h-4 w-4" /> Connected
               </p>
               <p className="text-lg font-bold">{phase.s.event_title}</p>
-              {!accepting ? <p className="text-sm text-amber-200">The event is paused or has ended — photos won&apos;t be accepted.</p> : null}
+              {!accepting ? <p className="text-sm text-warn-soft">The event is paused or has ended — photos won&apos;t be accepted.</p> : null}
             </Card>
             <div className="grid gap-3">
               <Button size="lg" className="h-20 text-lg" onClick={() => shoot.current?.click()}>

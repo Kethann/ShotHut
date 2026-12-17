@@ -20,7 +20,7 @@ export interface TeamMember {
   role: "creator_admin" | "creator_editor";
 }
 
-function tempPassword(): string {
+export function tempPassword(): string {
   const a = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const b = new Uint32Array(10);
   crypto.getRandomValues(b);
@@ -33,7 +33,7 @@ const ROLE_INFO = {
 } as const;
 
 /** Studio team: owners add editors with a temporary password, change roles, reset passwords, remove access. */
-export function TeamCard({ members, meId, isOwner, loginUrl }: { members: TeamMember[]; meId: string; isOwner: boolean; loginUrl: string }) {
+export function TeamCard({ members, meId, isOwner, loginUrl, limit }: { members: TeamMember[]; meId: string; isOwner: boolean; loginUrl: string; limit: number }) {
   const router = useRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
@@ -50,11 +50,13 @@ export function TeamCard({ members, meId, isOwner, loginUrl }: { members: TeamMe
     <Card>
       <SectionTitle
         title="Team"
-        
+        hint={`${members.length} of ${limit} login${limit === 1 ? "" : "s"} used`}
         action={
           isOwner ? (
             <Button
               size="sm"
+              disabled={members.length >= limit}
+              title={members.length >= limit ? "All logins on your plan are in use" : undefined}
               onClick={() => {
                 setF({ full_name: "", email: "", phone: "", role: "creator_editor", password: tempPassword() });
                 setAdding(true);
@@ -143,7 +145,7 @@ export function TeamCard({ members, meId, isOwner, loginUrl }: { members: TeamMe
       <Sheet open={!!created} onClose={() => setCreated(null)} title="Login created">
         {created ? (
           <div className="space-y-3">
-            <p className="flex items-center gap-2 text-sm text-emerald-200">
+            <p className="flex items-center gap-2 text-sm text-ok-soft">
               <ShieldCheck className="h-4 w-4" /> Send these to them privately. The password won&apos;t be shown again.
             </p>
             {[

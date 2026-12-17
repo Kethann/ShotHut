@@ -32,7 +32,15 @@ export async function rateLimit(key: string, max: number, windowMs: number): Pro
   }
 }
 
-/** Best-effort client IP behind a proxy / load balancer (first X-Forwarded-For hop). */
+/**
+ * Best-effort client IP behind a proxy / load balancer (first X-Forwarded-For hop).
+ * Behind Cloudflare (TRUST_CLOUDFLARE=1, only when the app can't be reached except through Cloudflare) the
+ * visitor address Cloudflare verified is used instead, since a visitor can write anything into X-Forwarded-For.
+ */
 export function clientIp(req: Request): string {
+  if (process.env.TRUST_CLOUDFLARE === "1") {
+    const cf = req.headers.get("cf-connecting-ip")?.trim();
+    if (cf) return cf;
+  }
   return (req.headers.get("x-forwarded-for") ?? "").split(",")[0]?.trim() || req.headers.get("x-real-ip") || "local";
 }

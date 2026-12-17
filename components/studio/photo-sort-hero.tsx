@@ -140,7 +140,7 @@ export function PhotoSortHero({ initial }: { initial: InsightSummary }) {
             <p role={data.pending ? "status" : undefined} className="mt-2 max-w-sm text-sm leading-relaxed text-white/60">
               {data.pending
                 ? `${data.pending.toLocaleString("en-IN")} photo${data.pending === 1 ? " is" : "s are"} waiting for results. Your groups will appear automatically.`
-                : "Upload photos to a live event. Then browse moments and review suggestions here."}
+                : "Upload photos to a live event to see them sorted here."}
             </p>
             {!data.pending ? (
               <Link href={eventId ? `/studio/events/${eventId}` : "/studio/events"} className="text-on-brand mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand px-5 text-sm font-semibold hover:bg-brand-2">
@@ -162,7 +162,6 @@ export function PhotoSortHero({ initial }: { initial: InsightSummary }) {
                 <CheckCircle2 aria-hidden className="h-4 w-4 shrink-0 text-[var(--gold)]" /> No issues flagged in the checked photos.
               </p>
             )}
-            <p className="text-xs leading-relaxed text-white/50">A photo can appear in more than one group. Review suggestions before removing photos.</p>
           </div>
         )}
       </div>
@@ -178,11 +177,14 @@ function TileGroup({ title, items, data, onOpen, attention }: {
   onOpen: (category: InsightCategoryInfo) => void;
   attention?: boolean;
 }) {
+  // Empty groups are left out, so the card only shows what there is to open.
+  const shown = items.filter((category) => data.counts[category.id] > 0);
+  if (!shown.length) return null;
   return (
     <div>
       <h3 className="mb-3 text-sm font-semibold text-white/80">{title}</h3>
       <div className={cn("grid grid-cols-2 gap-2.5 sm:gap-3", attention ? "lg:grid-cols-4" : "sm:grid-cols-3 lg:grid-cols-5")}>
-        {items.map((category) => {
+        {shown.map((category) => {
           const count = data.counts[category.id];
           const src = count > 0 ? data.samples[category.id][0] : undefined;
           return (

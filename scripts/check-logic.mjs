@@ -19,9 +19,9 @@ const test = (name, fn) => {
 // ---------- plans ----------
 test("three plans, every feature in each", () => {
   const want = {
-    essential_12m: { priceInr: 24999, baseGb: 300, mode: "all_in_one", cameras: 2, arAlbumsPerYear: 30, customDomain: false, whiteLabelPwa: false },
-    professional_12m: { priceInr: 44999, baseGb: 750, mode: "all_in_one", cameras: 4, arAlbumsPerYear: 100, customDomain: true, whiteLabelPwa: false },
-    signature_12m: { priceInr: 89999, baseGb: 2000, mode: "all_in_one", cameras: 10, arAlbumsPerYear: null, customDomain: true, whiteLabelPwa: true },
+    essential_12m: { priceInr: 24999, baseGb: 300, mode: "all_in_one", cameras: 2, arAlbumsPerYear: 30, customDomain: false, whiteLabelPwa: false, teamLogins: 3 },
+    professional_12m: { priceInr: 44999, baseGb: 750, mode: "all_in_one", cameras: 4, arAlbumsPerYear: 100, customDomain: false, whiteLabelPwa: false, teamLogins: 8 },
+    signature_12m: { priceInr: 89999, baseGb: 2000, mode: "all_in_one", cameras: 10, arAlbumsPerYear: null, customDomain: false, whiteLabelPwa: false, teamLogins: 20 },
   };
   for (const [id, fields] of Object.entries(want)) {
     const p = plan(id);
@@ -62,7 +62,14 @@ test("entitlements follow the plan", () => {
   assert.equal(billing.cameraLimit("luxury_12m"), 6, "old plan keeps its cameras");
   assert.equal(billing.entitlements("basic_ar_12m").liveEvents, false, "old AR-only plan unchanged");
   assert.equal(billing.cameraLimit(null), 0, "no plan, no cameras");
-  assert.equal(billing.entitlements("signature_12m").whiteLabelPwa, true);
+  assert.equal(billing.entitlements("signature_12m").teamLogins, 20);
+  assert.equal(billing.entitlements("essential_12m").teamLogins, 3);
+  assert.equal(billing.entitlements("luxury_12m").teamLogins, 25, "old plans keep 25 logins");
+  assert.equal(billing.entitlements(null).teamLogins, 1, "no plan: the owner only");
+  for (const id of ["signature_12m", "luxury_12m", "studio_pro_12m"]) {
+    assert.equal(billing.entitlements(id).customDomain, false, `${id}: no own domain`);
+    assert.equal(billing.entitlements(id).whiteLabelPwa, false, `${id}: no own app`);
+  }
 });
 
 test("upgrades keep everything the studio has", () => {
@@ -116,6 +123,35 @@ test("renewal adds kept extra storage", () => {
   assert.equal(r.addonInr, 4999);
   assert.equal(r.totalGb, 850);
   assert.equal(r.totalInr, 49998);
+});
+
+test("multi-year terms: discount from 2 years, applied to the whole amount", () => {
+  const T = billing.DEFAULT_TERMS;
+  assert.deepEqual(billing.termChoices(T), [1, 2, 3, 4, 5]);
+  assert.deepEqual(billing.termChoices(T, T.customMinYears), [2, 3, 4, 5]);
+  assert.equal(billing.termQuote(24999, 1, T).offInr, 0, "no discount for one year");
+  const r = billing.renewalQuote(plan("professional_12m"), 0, 3, T);
+  assert.equal(r.listInr, 44999 * 3);
+  assert.equal(r.offInr, Math.round(44999 * 3 * 0.2));
+  assert.equal(r.totalInr, r.listInr - r.offInr);
+  assert.equal(billing.termQuote(1000, 2, { ...T, multiYearPercent: 0 }).totalInr, 1000, "0% switches the discount off");
+});
+
+test("custom plans: priced from rates, never below storage cost, 2 years minimum", () => {
+  const T = billing.DEFAULT_TERMS;
+  const spec = { gb: 500, cameras: 3, arAlbumsPerYear: 30, teamLogins: 5 };
+  assert.equal(billing.customSpecError(spec), null);
+  assert.ok(billing.customSpecError({ ...spec, gb: 150 }), "storage in steps of 100 GB");
+  assert.ok(billing.customSpecError({ ...spec, cameras: 0 }));
+  const q2 = billing.customQuote(spec, 2, T), q4 = billing.customQuote(spec, 4, T);
+  assert.equal(q4.listInr, q2.listInr * 2);
+  assert.ok(q2.offInr > 0 && q2.totalInr < q2.listInr);
+  assert.ok(billing.customQuote({ ...spec, arAlbumsPerYear: null }, 2, T).totalInr > billing.customQuote({ ...spec, arAlbumsPerYear: 0 }, 2, T).totalInr, "unlimited AR costs more than none");
+  for (const gb of [100, 1000, 5000, 10000]) {
+    const q = billing.customQuote({ cameras: 1, arAlbumsPerYear: 0, teamLogins: 1, gb }, 5, { ...T, customBaseInr: 0, customPer100GbInr: 1, customPerCameraInr: 0, customPerLoginInr: 0, multiYearPercent: 50 });
+    assert.ok(q.totalInr / 1.18 >= billing.r2YearlyCostInr(gb) * 5 * billing.STORAGE_MARGIN, `${gb} GB custom covers storage cost even at silly rates`);
+    assert.ok(q.offInr >= 0, "the floor never shows as a negative saving");
+  }
 });
 
 test("downgrade: photos that won't fit are counted", () => {
@@ -220,7 +256,8 @@ test("super admin plan edits apply everywhere and reset cleanly", () => {
   ]);
   assert.equal(plan("essential_12m").priceInr, 19999);
   assert.equal(billing.cameraLimit("essential_12m"), 3, "limits follow the edit");
-  assert.equal(billing.entitlements("essential_12m").customDomain, true);
+  assert.equal(billing.entitlements("essential_12m").customDomain, false, "own domains stay off even if a saved edit says otherwise");
+  assert.equal(billing.entitlements("essential_12m").teamLogins, 3, "an edit without logins keeps the built-in number");
   assert.deepEqual(billing.CURRENT_PLANS.map((p) => p.id), ["essential_12m", "professional_12m", "luxury_12m"], "off-sale plans leave the list and explicitly reactivated plans return");
   assert.ok(plan("signature_12m").legacy, "off-sale plan still known for studios on it");
   assert.equal(plan("luxury_12m").priceInr, 59990, "catalog supports relaunching an older plan; paid versions are preserved on the server");

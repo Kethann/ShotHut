@@ -22,7 +22,7 @@ export function ExpiredScreen({ manifest }: { manifest: ViewerManifest }) {
         <Clock3 className="h-4 w-4 text-[var(--brand)]" /> Expired on {project.expires_at ? formatDate(project.expires_at) : "—"}
       </div>
       <p className="mt-5 max-w-xs text-[15px] text-white/60">
-        This album has paused. Your memories are safe — the studio can switch them back on in moments.
+        This album is paused. Your photos are safe. Ask your studio to turn it back on.
       </p>
       <div className="mt-8 w-full max-w-sm space-y-3">
         {wa ? (

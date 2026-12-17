@@ -118,10 +118,10 @@ export function PersonSheet({
           </div>
           <Button
             variant="ghost"
-            className="w-full text-red-300"
+            className="w-full text-bad"
             disabled={pending}
             onClick={() => {
-              if (!confirm("Erase this person's face data? Their photos stay in the gallery, but they won't be findable by face. Use this when a guest asks to be removed.")) return;
+              if (!confirm("Erase this person's face data? Their photos stay, but they can't be found by face.")) return;
               start(async () => {
                 const r = await erasePerson(eventId, person.id);
                 if (!r.ok) return toast(r.error, "error");

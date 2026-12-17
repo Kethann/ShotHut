@@ -1,5 +1,5 @@
 import "server-only";
-import { applyPlanCatalog, slabById, type Discount, type DiscountScope, type PlanOverride } from "@/lib/billing";
+import { applyPlanCatalog, DEFAULT_TERMS, slabById, type Discount, type DiscountScope, type PlanOverride, type TermSettings } from "@/lib/billing";
 import { q } from "@/lib/db";
 
 /**
@@ -22,6 +22,7 @@ interface PlanRow {
   ar_albums_per_year: number | null;
   custom_domain: boolean;
   white_label: boolean;
+  team_logins: number | null;
   best_for: string;
   is_active: boolean;
   months: number;
@@ -43,6 +44,7 @@ async function load(): Promise<void> {
       arAlbumsPerYear: x.ar_albums_per_year === null ? null : Number(x.ar_albums_per_year),
       customDomain: x.custom_domain,
       whiteLabelPwa: x.white_label,
+      ...(x.team_logins ? { teamLogins: Number(x.team_logins) } : {}),
       bestFor: x.best_for,
       active: x.is_active,
       months: x.months,
@@ -130,4 +132,47 @@ export async function liveDiscountsForEveryone(): Promise<Discount[]> {
   } catch {
     return [];
   }
+}
+
+// ---------- Multi-year terms and custom plan rates ----------
+
+interface TermRow {
+  max_years: number;
+  multi_year_percent: string | number;
+  custom_min_years: number;
+  custom_base_inr: number;
+  custom_per_100gb_inr: number;
+  custom_per_camera_inr: number;
+  custom_per_10_ar_inr: number;
+  custom_unlimited_ar_inr: number;
+  custom_per_login_inr: number;
+}
+
+let terms: TermSettings = DEFAULT_TERMS;
+let termsAt = 0;
+
+/** The super admin's term settings (multi-year discount, longest term, custom plan rates). Cached for 30 s. */
+export async function termSettings(fresh = false): Promise<TermSettings> {
+  if (!fresh && Date.now() - termsAt < TTL_MS) return terms;
+  try {
+    const r = await q<TermRow>("select * from public.billing_settings where id");
+    const x = r[0];
+    terms = x
+      ? {
+          maxYears: Number(x.max_years),
+          multiYearPercent: Number(x.multi_year_percent),
+          customMinYears: Number(x.custom_min_years),
+          customBaseInr: Number(x.custom_base_inr),
+          customPer100GbInr: Number(x.custom_per_100gb_inr),
+          customPerCameraInr: Number(x.custom_per_camera_inr),
+          customPer10ArInr: Number(x.custom_per_10_ar_inr),
+          customUnlimitedArInr: Number(x.custom_unlimited_ar_inr),
+          customPerLoginInr: Number(x.custom_per_login_inr),
+        }
+      : DEFAULT_TERMS;
+    termsAt = Date.now();
+  } catch (e) {
+    console.error("[plans] could not load term settings:", e instanceof Error ? e.message : e);
+  }
+  return terms;
 }

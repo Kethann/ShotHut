@@ -25,8 +25,15 @@ jobs:
         run: npm run lint
       - name: Logic tests (plans, pricing, cameras, AR, video rules)
         run: npm run test:logic
+      - name: Migrations only add, or explain the data they change
+        run: node scripts/migration-safety.mjs
       - name: Migrations (fresh Postgres)
         run: node scripts/check-migrations.mjs
+      - name: Deploy files are valid (Docker Compose and Kubernetes)
+        run: |
+          touch .env.production
+          docker compose -f docker-compose.yml -f docker-compose.tunnel.yml config -q
+          kubectl kustomize deploy/k8s > /dev/null
       - name: Build
         run: npm run build
 
@@ -89,12 +96,12 @@ jobs:
           TAG: ${{ github.sha }}
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s
-' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
           ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
           REPO="ghcr.io/${GITHUB_REPOSITORY,,}"
           # The server needs `docker login ghcr.io` once if the images are private.
-          ssh -i ~/.ssh/id_deploy "$USER_NAME@$HOST"             "cd '$APP_DIR' && export APP_IMAGE='$REPO-app:$TAG' FTP_IMAGE='$REPO-ftp:$TAG' && docker compose pull && docker compose up -d --remove-orphans && docker image prune -f"
+          # Migrations run first, from the new image; if any fails, nothing is restarted and the live site keeps running.
+          ssh -i ~/.ssh/id_deploy "$USER_NAME@$HOST" "cd '$APP_DIR' && export APP_IMAGE='$REPO-app:$TAG' FTP_IMAGE='$REPO-ftp:$TAG' && docker compose pull && docker compose run --rm --no-deps web node scripts/migrate.mjs --apply && docker compose up -d --remove-orphans && docker image prune -f"
       - name: Health check
         env:
           HEALTH_URL: ${{ vars.DEPLOY_HEALTH_URL }}

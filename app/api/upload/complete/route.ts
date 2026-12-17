@@ -5,6 +5,7 @@ import { one, pgFloatArray, pgRaised } from "@/lib/db";
 import { MP4_HEADER_BYTES, mp4InfoFromChunk } from "@/lib/mp4-info";
 import { ASSET_RULES, storage, tenantProjectPrefix } from "@/lib/storage";
 import type { MediaAsset } from "@/lib/types";
+import { clearUploadReservation } from "@/lib/upload-reservations";
 
 export const runtime = "nodejs";
 
@@ -49,7 +50,10 @@ export async function POST(req: Request) {
 
     // A lost response must be safe to retry, even if the studio has since filled its quota.
     const existing = await one<MediaAsset>("select * from public.media_assets where r2_key = $1 and tenant_id = $2 and project_id = $3 and asset_type = $4", [b.key, tenant.id, b.projectId, b.assetType]);
-    if (existing) return Response.json({ asset: existing });
+    if (existing) {
+      await clearUploadReservation(b.key);
+      return Response.json({ asset: existing });
+    }
 
     const store = await storage();
     // Exact size comes from storage, never from the client.
@@ -70,6 +74,7 @@ export async function POST(req: Request) {
            $7::int, $8::float4[], $9::int)`,
         [tenant.id, b.projectId, b.assetType, b.key, store.publicUrl(b.key), size, b.targetIndex ?? null, pgFloatArray(b.vitEmbedding), b.trackability ?? null],
       );
+      await clearUploadReservation(b.key);
       return Response.json({ asset });
     } catch (e) {
       // The database may have committed before the connection failed. Keep the object so a

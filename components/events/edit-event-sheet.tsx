@@ -45,7 +45,7 @@ export function EditEventSheet({ event, onClose }: {
           <Field label="Venue"><Input maxLength={160} value={form.venue_name} onChange={(e) => setForm({ ...form, venue_name: e.target.value })} /></Field>
         </fieldset>
         <p className="text-xs text-white/50">Your existing gallery link and guest QR stay the same.</p>
-        {error ? <p role="alert" className="text-sm text-rose-200">{error}</p> : null}
+        {error ? <p role="alert" className="text-sm text-bad-soft">{error}</p> : null}
         <div className="grid grid-cols-2 gap-3 border-t border-white/10 pt-4">
           <Button variant="glass" disabled={saving} onClick={onClose}>Cancel</Button>
           <Button type="submit" loading={saving} disabled={!form.title.trim()}>Save changes</Button>

@@ -3,6 +3,7 @@ import { HttpError, jsonError, requireCreator, writeBlockReason } from "@/lib/au
 import { one } from "@/lib/db";
 import { ASSET_RULES, buildKey, IMMUTABLE_CACHE, storage } from "@/lib/storage";
 import { formatBytes } from "@/lib/billing";
+import { reserveUpload } from "@/lib/upload-reservations";
 
 export const runtime = "nodejs";
 
@@ -35,6 +36,7 @@ export async function POST(req: Request) {
     if (!project) throw new HttpError(404, "Album not found.");
 
     const key = buildKey(tenant.id, projectId, assetType, contentType);
+    await reserveUpload(tenant.id, key, size);
     const url = await (await storage()).presignPut(key, contentType, size);
     return Response.json({ url, key, headers: { "Content-Type": contentType, "Cache-Control": IMMUTABLE_CACHE } });
   } catch (e) {

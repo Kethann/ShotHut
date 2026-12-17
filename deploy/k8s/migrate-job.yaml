@@ -1,0 +1,23 @@
+# Database migrations for a release. Run before rolling out the new image, with the same image tag:
+#   kubectl -n shothut delete job migrate --ignore-not-found
+#   kubectl -n shothut apply -f deploy/k8s/migrate-job.yaml   (edit the image tag first, or use kustomize)
+#   kubectl -n shothut wait --for=condition=complete job/migrate --timeout=15m && kubectl -n shothut logs job/migrate
+# Each migration runs once, in a transaction; edited or unreviewed data-changing migrations are refused.
+# Not part of kustomization.yaml on purpose: migrating is a deliberate step, never a side effect of a rollout.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  namespace: shothut
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: migrate
+          image: ghcr.io/OWNER/REPO-app:latest
+          command: ["node", "scripts/migrate.mjs", "--apply"]
+          envFrom: [{ secretRef: { name: shothut-env } }]

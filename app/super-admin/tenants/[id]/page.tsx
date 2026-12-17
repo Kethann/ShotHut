@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Palette } from "lucide-react";
 import { PageHeader } from "@/components/app-shell";
 import { LedgerTable } from "@/components/admin/ledger-table";
+import { ResetMemberPassword } from "@/components/admin/reset-member-password";
 import { StorageAllotment } from "@/components/admin/storage-allotment";
 import { TenantActions } from "@/components/admin/tenant-actions";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +12,7 @@ import { Card, SectionTitle, Stat } from "@/components/ui/card";
 import { requireSuperAdminPage } from "@/lib/auth";
 import { CATEGORY_LABEL, STATUS_LABEL } from "@/lib/billing";
 import { q } from "@/lib/db";
-import { planCatalog } from "@/lib/plans";
+import { planCatalog, termSettings } from "@/lib/plans";
 import type { LedgerRow, Profile, Tenant } from "@/lib/types";
 import { daysUntil, formatDate } from "@/lib/utils";
 
@@ -66,7 +67,7 @@ export default async function TenantPage({ params, searchParams }: { params: Pro
         }
       />
       {created ? (
-        <Card className="mb-4 border-emerald-400/30 bg-emerald-400/10">
+        <Card className="mb-4 border-ok/30 bg-ok/10">
           <p className="font-semibold">Partner created ✓</p>
           <p className="mt-1 text-sm text-white/70">
             Send the owner their login link: <span className="break-all font-mono text-white">{loginUrl}</span> with the email and temporary password you set.
@@ -105,7 +106,10 @@ export default async function TenantPage({ params, searchParams }: { params: Pro
                     <span className="block truncate font-semibold">{p.full_name ?? "—"}</span>
                     <span className="block truncate text-white/50">{p.email}</span>
                   </span>
-                  <Badge>{p.role === "creator_admin" ? "Owner" : "Editor"}</Badge>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <Badge>{p.role === "creator_admin" ? "Owner" : "Editor"}</Badge>
+                    <ResetMemberPassword tenantId={tenant.id} member={{ id: p.id, name: p.full_name ?? p.email ?? "this member", email: p.email }} />
+                  </span>
                 </li>
               ))}
             </ul>
@@ -117,6 +121,7 @@ export default async function TenantPage({ params, searchParams }: { params: Pro
         </div>
         <TenantActions
           catalog={await planCatalog()}
+          terms={await termSettings()}
           tenant={{
             id: tenant.id,
             name: tenant.name,

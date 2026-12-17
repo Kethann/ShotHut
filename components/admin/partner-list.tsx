@@ -120,7 +120,7 @@ export function PartnerList({ rows }: { rows: PartnerRow[] }) {
                 </div>
                 <StorageMeter used={r.storage_used_bytes} limit={r.storage_limit_bytes} compact className="mt-4" />
                 <div className="mt-3 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-white/60">
-                  <span className={days < 0 ? "text-rose-300" : days <= 15 ? "text-amber-200" : undefined}>
+                  <span className={days < 0 ? "text-bad" : days <= 15 ? "text-warn-soft" : undefined}>
                     {days >= 0 ? `Renews ${formatDate(r.subscription_end)}` : `Ended ${formatDate(r.subscription_end)}`}
                     {r.renewal_inr ? ` for ${formatInr(r.renewal_inr)}` : ""}
                   </span>

@@ -55,14 +55,14 @@ export function UploadChoiceSheet({
       icon: Sparkles,
       title: "Sort with AI",
       hint: faceSearch
-        ? "Groups photos by person and moment, picks the best shot of each burst, and sets aside blurry frames and closed eyes. Guests can find themselves with a selfie."
-        : "Groups photos by moment, picks the best shot of each burst, and sets aside blurry frames and closed eyes. Face search is off for this event, so no faces are scanned.",
+        ? "Groups by person and moment, picks the best shots and sets aside blurry ones. Guests can find themselves with a selfie."
+        : "Groups by moment, picks the best shots and sets aside blurry ones. Faces aren't scanned.",
     },
     {
       ai: false,
       icon: Images,
       title: "Upload as they are",
-      hint: "No scanning. Photos stay in the order they were taken and don't appear in People or selfie search. You can sort them with AI later.",
+      hint: "Kept in the order taken. You can sort them with AI later.",
     },
   ];
   return (

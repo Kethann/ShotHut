@@ -56,9 +56,11 @@ const project = "22222222-2222-4222-8222-222222222222";
 const key = `tenants/${tenant}/projects/${project}/target_crop/test.jpg`;
 let existing = null;
 let deletes = 0;
+const cleared = [];
 const route = load("../app/api/upload/complete/route.ts", {
   "@/lib/auth": { HttpError, requireCreator: async () => ({ tenant: { id: tenant } }), jsonError: (e) => Response.json({ error: e.message }, { status: e.status ?? 500 }) },
   "@/lib/ar-video-rules": {}, "@/lib/mp4-info": {},
+  "@/lib/upload-reservations": { clearUploadReservation: async (k) => { cleared.push(k); } },
   "@/lib/db": { one: async (sql) => {
     if (sql.startsWith("select * from public.media_assets")) return existing;
     throw new Error("Connection lost after commit");
@@ -74,8 +76,10 @@ const complete = () => route.POST(new Request("http://localhost/complete", {
 }));
 assert.equal((await complete()).status, 500);
 assert.equal(deletes, 0, "uncertain commit failures never delete stored bytes");
+assert.deepEqual(cleared, [], "an unrecorded upload keeps its reservation, so the daily sweep can find it");
 existing = { id: "already-committed" };
 const retry = await complete();
 assert.equal(retry.status, 200);
 assert.equal((await retry.json()).asset.id, existing.id);
+assert.deepEqual(cleared, [key], "a recorded upload clears its reservation");
 console.log("✓ Completion preserves bytes on connection failure and recovers the saved asset on retry");

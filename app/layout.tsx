@@ -7,6 +7,7 @@ import { ServiceWorkerRegistrar } from "@/components/pwa";
 import { brandStyle, themeClass } from "@/lib/branding";
 import { resolveHostBrand } from "@/lib/tenant-host";
 import { cn } from "@/lib/utils";
+import { SilkLight } from "@/components/silk-light";
 import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", display: "swap" });
@@ -35,7 +36,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#0e0c0a",
+  themeColor: "#160b1d",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -52,6 +53,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <NativeBridge />
           <ServiceWorkerRegistrar />
           {children}
+          <SilkLight />
         </ToastProvider>
       </body>
     </html>

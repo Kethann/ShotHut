@@ -81,7 +81,7 @@ export function VideoPairCard({
             <RefreshCw className="h-3.5 w-3.5" /> Swap video
             {input}
           </label>
-          <button disabled={disabled} onClick={onRemove} className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-rose-500/12 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 disabled:opacity-50">
+          <button disabled={disabled} onClick={onRemove} className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-bad/12 text-xs font-semibold text-bad-soft hover:bg-bad/20 disabled:opacity-50">
             <Trash2 className="h-3.5 w-3.5" /> Remove
           </button>
         </div>

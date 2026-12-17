@@ -5,6 +5,7 @@ import { requireCreatorPage, writeBlockReason } from "@/lib/auth";
 import { planName } from "@/lib/billing";
 import { normaliseBranding } from "@/lib/branding";
 import { q } from "@/lib/db";
+import { selfieOnlyReady } from "@/lib/guest-access";
 
 export const metadata: Metadata = { title: "Live events" };
 export const dynamic = "force-dynamic";
@@ -32,7 +33,7 @@ export default async function EventsPage() {
         planLabel={planName(tenant.plan_slab_id)}
         className="mb-6"
       />
-      <EventsList events={events} blockReason={block} />
+      <EventsList events={events} blockReason={block} selfieReady={selfieOnlyReady()} />
     </>
   );
 }

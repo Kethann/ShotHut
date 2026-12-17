@@ -53,6 +53,11 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(self), gyroscope=(self), accelerometer=(self), xr-spatial-tracking=(self)" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // No other site may show these pages inside a frame (stops click-jacking on sign-in, payments and admin).
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+          // HTTPS only, for the domain and every studio subdomain. Browsers ignore this on plain-HTTP local runs.
+          { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
         ],
       },
     ];

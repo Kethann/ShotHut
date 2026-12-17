@@ -5,7 +5,7 @@ export function Doc({ title, intro, updated = true, children }: { title: string;
   return (
     <article className="pb-6">
       {COMPANY_INCOMPLETE && process.env.NODE_ENV !== "production" ? (
-        <p className="mb-6 rounded-2xl bg-amber-400/10 px-4 py-3 text-sm text-amber-200 ring-1 ring-amber-300/20">
+        <p className="mb-6 rounded-2xl bg-warn/10 px-4 py-3 text-sm text-warn-soft ring-1 ring-warn/20">
           Business details are placeholders. Fill the <code>NEXT_PUBLIC_COMPANY_*</code> values in <code>.env.local</code> before applying for Razorpay live mode.
         </p>
       ) : null}

@@ -318,7 +318,7 @@ export function GalleryView({
         <span
           className={cn(
             "flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold tracking-wide",
-            live === "live" ? "bg-rose-500/90 text-white" : "bg-white/10 text-white/60",
+            live === "live" ? "bg-[var(--brand)] text-on-brand" : "bg-white/10 text-white/60",
           )}
           aria-live="polite"
         >

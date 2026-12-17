@@ -7,6 +7,7 @@ import { isUuid } from "@/lib/live";
 import type { LiveEvent } from "@/lib/types";
 import { cameraLimit } from "@/lib/billing";
 import { deviceStats } from "@/lib/view-devices";
+import { selfieOnlyReady } from "@/lib/guest-access";
 
 export const metadata: Metadata = { title: "Live event" };
 export const dynamic = "force-dynamic";
@@ -82,6 +83,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
       cameras={{ live: liveCameras?.n ?? 0, limit: cameraLimit(tenant.plan_slab_id), saved: savedCameras }}
       isOwner={profile.role === "creator_admin"}
       unsorted={unsorted?.n ?? 0}
+      selfieReady={selfieOnlyReady()}
       blockReason={writeBlockReason(tenant) ?? (tenant.uploads_locked ? "Uploads are locked for your workspace. Contact support." : null)}
     />
   );

@@ -135,16 +135,16 @@ export function StorageAllotment({ tenantId, tenantName, b }: { tenantId: string
       <Bar
         total={b.limit}
         parts={[
-          { value: b.plan, className: "bg-sky-400", label: "Plan" },
+          { value: b.plan, className: "bg-[var(--gold)]", label: "Plan" },
           { value: b.purchased, className: "bg-[var(--brand)]", label: "Extra (paid)" },
-          { value: Math.max(0, b.bonus), className: "bg-emerald-400", label: "Free bonus" },
+          { value: Math.max(0, b.bonus), className: "bg-ok", label: "Free bonus" },
         ]}
       />
       <Legend
         items={[
-          { className: "bg-sky-400", label: "Plan", value: `${formatGb(b.plan)} GB` },
+          { className: "bg-[var(--gold)]", label: "Plan", value: `${formatGb(b.plan)} GB` },
           { className: "bg-[var(--brand)]", label: "Extra (paid)", value: `${formatGb(b.purchased)} GB` },
-          { className: "bg-emerald-400", label: b.bonus < 0 ? "Adjusted" : "Free bonus", value: `${b.bonus < 0 ? "−" : ""}${formatGb(Math.abs(b.bonus))} GB` },
+          { className: "bg-ok", label: b.bonus < 0 ? "Adjusted" : "Free bonus", value: `${b.bonus < 0 ? "−" : ""}${formatGb(Math.abs(b.bonus))} GB` },
         ]}
       />
 
@@ -152,15 +152,15 @@ export function StorageAllotment({ tenantId, tenantName, b }: { tenantId: string
       <Bar
         total={Math.max(b.limit, b.used)}
         parts={[
-          { value: b.albums, className: "bg-violet-400", label: "AR albums" },
-          { value: b.events, className: "bg-amber-400", label: "Live events" },
+          { value: b.albums, className: "bg-[var(--brand)]", label: "AR albums" },
+          { value: b.events, className: "bg-[var(--gold)]", label: "Live events" },
           { value: other, className: "bg-white/40", label: "Other" },
         ]}
       />
       <Legend
         items={[
-          { className: "bg-violet-400", label: "AR albums", value: `${formatGb(b.albums)} GB` },
-          { className: "bg-amber-400", label: "Live events", value: `${formatGb(b.events)} GB` },
+          { className: "bg-[var(--brand)]", label: "AR albums", value: `${formatGb(b.albums)} GB` },
+          { className: "bg-[var(--gold)]", label: "Live events", value: `${formatGb(b.events)} GB` },
           { className: "bg-white/10", label: "Free", value: `${formatGb(free)} GB` },
         ]}
       />
@@ -245,11 +245,11 @@ export function StorageAllotment({ tenantId, tenantName, b }: { tenantId: string
             </Field>
           )}
 
-          <div className={cn("flex items-center gap-3 rounded-2xl px-4 py-3", belowUsed ? "bg-rose-500/15" : "bg-white/6")}>
+          <div className={cn("flex items-center gap-3 rounded-2xl px-4 py-3", belowUsed ? "bg-bad/15" : "bg-white/6")}>
             <HardDrive className="h-5 w-5 shrink-0 text-white/60" />
             <p className="text-sm">
               Allotted <b className="tabular-nums">{formatGb(b.limit)} GB</b> → <b className="tabular-nums">{formatGb(after)} GB</b>
-              {belowUsed ? <span className="block text-xs text-rose-200">Below what they already use ({formatGb(b.used)} GB) — their uploads will stop until they free space.</span> : null}
+              {belowUsed ? <span className="block text-xs text-bad-soft">Below what they already use ({formatGb(b.used)} GB) — their uploads will stop until they free space.</span> : null}
             </p>
           </div>
 

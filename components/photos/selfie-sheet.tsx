@@ -104,7 +104,7 @@ export function SelfieSheet({ eventId, open, onClose, onFound }: { eventId: stri
         <div className="mx-auto grid h-40 w-40 place-items-center overflow-hidden rounded-full bg-white/[0.06] ring-1 ring-white/10">
           {preview ? <img src={preview} alt="" className="h-full w-full object-cover" /> : <Camera className="h-10 w-10 text-white/50" />}
         </div>
-        {miss ? <p role="status" className="text-sm text-amber-200">{miss}</p> : <p className="text-sm text-white/60">{consent ? "Take a clear selfie on your own. We’ll find matching photos." : "First, agree below. Then take a selfie or choose a photo."}</p>}
+        {miss ? <p role="status" className="text-sm text-warn-soft">{miss}</p> : <p className="text-sm text-white/60">{consent ? "Take a clear selfie on your own. We’ll find matching photos." : "First, agree below. Then take a selfie or choose a photo."}</p>}
         {[input, pick].map((ref, i) => (
           <input
             key={i}

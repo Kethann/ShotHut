@@ -39,7 +39,11 @@ export async function cleanupPhotos(photos: { id: string; event_id: string }[]):
   let deleted = 0;
   for (const [eventId, ids] of byEvent) {
     const r = await deleteEventPhotos(eventId, ids); // checks the studio owns each event
-    if (!r.ok) return r;
+    if (!r.ok) {
+      // Earlier events' photos are already gone: say so and refresh, rather than a bare error.
+      if (deleted) revalidatePath("/studio");
+      return { ok: false, error: deleted ? `${deleted} photo${deleted === 1 ? " was" : "s were"} deleted, then it stopped: ${r.error}` : r.error };
+    }
     deleted += r.data.deleted;
   }
   revalidatePath("/studio");

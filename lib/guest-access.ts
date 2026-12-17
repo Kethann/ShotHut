@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { getSession, HttpError } from "@/lib/auth";
 import { IS_LOCAL } from "@/lib/config";
 import { one } from "@/lib/db";
+import { facesAvailable } from "@/lib/photo-index/faces";
 import { localSecret, signToken, verifyToken } from "@/lib/session-token";
 
 const TTL = 60 * 60 * 12;
@@ -15,9 +16,22 @@ function secret() {
 }
 
 export function requirePrivateGallerySetup() {
+  // Without face models no selfie can match, so guests would see nothing at all.
+  if (!facesAvailable())
+    throw new HttpError(503, "Selfie matching isn't set up on this server yet. Choose “All event photos” for now.");
   secret();
   if (!IS_LOCAL && process.env.EVENT_MEDIA_PRIVATE !== "true")
-    throw new HttpError(503, "Protect event files at the storage origin before enabling selfie-only access. See the private gallery setup guide.");
+    throw new HttpError(503, "Selfie-only galleries aren't available yet: event files must be protected first. Choose “All event photos” for now.");
+}
+
+/** Whether this server can run selfie-only galleries right now (face models, signing secret, protected files). */
+export function selfieOnlyReady(): boolean {
+  try {
+    requirePrivateGallerySetup();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function grantGuestMatch(eventId: string, personId: string, req: Request) {

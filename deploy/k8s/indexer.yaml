@@ -1,0 +1,43 @@
+# Photo indexer (faces, EXIF, bursts). Pods share the queue in Postgres (FOR UPDATE SKIP LOCKED), so scaling
+# replicas just drains it faster. Face models download into the pod before it starts.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: indexer
+  labels: { app: indexer }
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: indexer }
+  template:
+    metadata:
+      labels: { app: indexer }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000 }
+      initContainers:
+        - name: models
+          image: shothut-app
+          command: ["node", "scripts/fetch-models.mjs"]
+          envFrom: [{ secretRef: { name: shothut-env } }]
+          volumeMounts: [{ name: models, mountPath: /app/.models }]
+      containers:
+        - name: indexer
+          image: shothut-app
+          envFrom: [{ secretRef: { name: shothut-env } }]
+          env:
+            - { name: PHOTO_INDEXER, value: "on" }
+            - { name: FACE_THREADS, value: "2" }
+          volumeMounts: [{ name: models, mountPath: /app/.models }]
+          livenessProbe:
+            httpGet: { path: /api/health?live=1, port: 3000 }
+            initialDelaySeconds: 60
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 500m, memory: 1Gi }
+            limits: { cpu: "2", memory: 3Gi }
+      volumes:
+        - name: models
+          emptyDir: { sizeLimit: 2Gi }

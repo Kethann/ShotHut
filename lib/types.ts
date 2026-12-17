@@ -21,7 +21,7 @@ export interface FeatureFlags {
   enable_sub_clients: boolean;
 }
 
-export type ThemePreset = "ruby_gold" | "luxury_dark" | "clean_light" | "royal_editorial" | "modern_print";
+export type ThemePreset = "plum_gold" | "ruby_gold" | "luxury_dark" | "clean_light" | "royal_editorial" | "modern_print";
 
 export interface BrandingConfig {
   portal_title: string;

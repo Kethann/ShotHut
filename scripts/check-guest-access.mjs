@@ -36,6 +36,7 @@ try {
   const guest = load("../lib/guest-access.ts", {
     "server-only": {}, "next/headers": { cookies: async () => ({ get: (key) => jar.has(key) ? { value: jar.get(key) } : undefined, set: (key, value, options) => { assert.equal(options.httpOnly, true); jar.set(key, value); } }) },
     "@/lib/auth": auth, "@/lib/config": { IS_LOCAL: true }, "@/lib/db": db, "@/lib/session-token": tokens,
+    "@/lib/photo-index/faces": { facesAvailable: () => true },
   });
   const live = load("../lib/live.ts", { "server-only": {}, "@/lib/auth": auth, "@/lib/db": db, "@/lib/live-feed": {}, "@/lib/photo-index/indexer": {}, "@/lib/secret-box": {}, "@/lib/storage": {} });
   const studio = { event_id: eventId, tenant_id: tenantId, guest_selfie_only: true, is_public: true, allow_full_res_download: true };

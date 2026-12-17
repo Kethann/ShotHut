@@ -5,9 +5,9 @@ import { cn } from "@/lib/utils";
 
 export const ROLE_LABEL: Record<PersonRole, string> = { bride: "Bride", groom: "Groom", family: "Family", guest: "Guest" };
 const ROLE_RING: Record<PersonRole, string> = {
-  bride: "ring-rose-400",
-  groom: "ring-sky-400",
-  family: "ring-amber-300",
+  bride: "ring-[var(--brand)]",
+  groom: "ring-info",
+  family: "ring-[var(--gold)]",
   guest: "ring-white/30",
 };
 

@@ -75,8 +75,10 @@ CI (`.github/workflows/ci.yml`) runs all four on every push.
 
 ## Go live (cloud mode)
 
+What to buy (server, database, storage, domain), Docker vs Kubernetes, and how updates stay safe for studios: [docs/deploy.md](docs/deploy.md).
+
 1. Copy `.env.example` into your hosting settings and set `NEXT_PUBLIC_APP_MODE=cloud`.
-2. **Supabase:** run the migrations in `supabase/migrations` in filename order.
+2. **Supabase:** run `npm run db:migrate -- --apply` (each migration runs once, in a transaction; see docs/deploy.md).
 3. **Cloudflare R2:** create the bucket, then run `npm run r2:setup`. This sets up CORS and moves files older than a year to cheaper storage.
 4. **Razorpay:** set the keys, and point the webhook at `/api/payments/razorpay/webhook`.
 5. **Daily jobs.** On Vercel they're already listed in `vercel.json`. On your own server, call them once a day with `curl -H "Authorization: Bearer $CRON_SECRET" https://your-domain/api/cron/...` from crontab:

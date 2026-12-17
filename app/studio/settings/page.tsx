@@ -8,7 +8,7 @@ import { TeamCard, type TeamMember } from "@/components/studio/team-card";
 import { q } from "@/lib/db";
 import { planCatalog } from "@/lib/plans";
 import { requireCreatorPage } from "@/lib/auth";
-import { planName } from "@/lib/billing";
+import { entitlements, planName } from "@/lib/billing";
 import { normaliseBranding } from "@/lib/branding";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -36,7 +36,7 @@ export default async function SettingsPage() {
         />
       </div>
       <div className="mb-4">
-        <TeamCard members={team} meId={userId} isOwner={profile.role === "creator_admin"} loginUrl={loginUrl} />
+        <TeamCard members={team} meId={userId} isOwner={profile.role === "creator_admin"} loginUrl={loginUrl} limit={entitlements(tenant.plan_slab_id).teamLogins} />
       </div>
       <div className="mb-4">
         <SavedCameras saved={saved} canEdit={profile.role === "creator_admin"} planSlabId={tenant.plan_slab_id} catalog={await planCatalog()} />

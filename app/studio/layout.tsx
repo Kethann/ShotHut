@@ -17,7 +17,7 @@ export default async function StudioLayout({ children }: { children: React.React
     [tenant.id, tenant.subscription_end, slab?.months ?? 12],
   );
   return (
-    // The workspace always wears ShotHut's red, gold and white; the studio's own branding is for its guests.
+    // The workspace always wears ShotHut's plum, gold and ivory; the studio's own branding is for its guests.
     <div className={SHOTHUT_THEME} style={SHOTHUT_STYLE}>
       <div className="app-bg min-h-dvh text-white">
         <StudioShell

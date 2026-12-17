@@ -40,7 +40,7 @@ function OpeningEvent() {
   return pending ? <span role="status" className="absolute inset-0 z-10 grid place-items-center bg-black/45 text-sm font-semibold"><span className="flex items-center gap-2 rounded-xl bg-black/70 px-3 py-2"><Loader2 className="h-4 w-4 animate-spin" /> Opening event…</span></span> : null;
 }
 
-export function EventsList({ events, blockReason }: { events: EventCard[]; blockReason: string | null }) {
+export function EventsList({ events, blockReason, selfieReady = true }: { events: EventCard[]; blockReason: string | null; selfieReady?: boolean }) {
   const [open, setOpen] = useState(false);
   const newButton = (
     <Button onClick={() => setOpen(true)} disabled={!!blockReason}>
@@ -55,7 +55,7 @@ export function EventsList({ events, blockReason }: { events: EventCard[]; block
         subtitle={events.length ? `${events.length} event${events.length === 1 ? "" : "s"}, ${liveNow} live now` : undefined}
         action={events.length ? newButton : undefined}
       />
-      {blockReason ? <Card className="mb-4 border-amber-400/30 bg-amber-400/10 text-sm">{blockReason}</Card> : null}
+      {blockReason ? <Card className="mb-4 border-warn/30 bg-warn/10 text-sm">{blockReason}</Card> : null}
       {events.length === 0 ? (
         <EmptyState
           icon={<Radio className="h-7 w-7" />}
@@ -109,7 +109,7 @@ export function EventsList({ events, blockReason }: { events: EventCard[]; block
           </div>
         </>
       )}
-      <CreateEventSheet open={open} onClose={() => setOpen(false)} />
+      <CreateEventSheet open={open} onClose={() => setOpen(false)} selfieReady={selfieReady} />
     </>
   );
 }

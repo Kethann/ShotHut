@@ -1,4 +1,4 @@
-import { brandStyle, themeClass } from "@/lib/branding";
+import { brandStyle, SHOTHUT_STYLE, SHOTHUT_THEME, themeClass } from "@/lib/branding";
 import type { BrandingConfig } from "@/lib/types";
 import { BrandMark } from "@/components/brand-mark";
 import { cn } from "@/lib/utils";
@@ -9,18 +9,25 @@ export function BrandedLoginView({
   children,
   top,
   preview,
+  platform,
 }: {
   branding: BrandingConfig;
   children: React.ReactNode;
   top?: React.ReactNode;
   /** compact framing for the customizer preview */
   preview?: boolean;
+  /** ShotHut's own sign-in page: the platform's plum silk instead of a studio's look */
+  platform?: boolean;
 }) {
   const banner = branding.login_banner_url;
   return (
     <div
-      className={cn(themeClass(branding.theme_preset), "text-white bg-ink-950 bg-[radial-gradient(ellipse_at_top,color-mix(in_srgb,var(--brand)_12%,transparent),transparent_65%)]", preview ? "h-full overflow-y-auto" : "min-h-dvh")}
-      style={brandStyle(branding)}
+      className={cn(
+        platform ? cn(SHOTHUT_THEME, "app-bg") : cn(themeClass(branding.theme_preset), "bg-ink-950 bg-[radial-gradient(ellipse_at_top,color-mix(in_srgb,var(--brand)_12%,transparent),transparent_65%)]"),
+        "text-white",
+        preview ? "h-full overflow-y-auto" : "min-h-dvh",
+      )}
+      style={platform ? SHOTHUT_STYLE : brandStyle(branding)}
     >
       <div className={cn("mx-auto grid", preview ? "min-h-full" : "min-h-dvh", banner && "grid-rows-[auto_1fr]", banner && !preview && "lg:grid-cols-2 lg:grid-rows-1")}>
         {banner ? (

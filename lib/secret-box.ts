@@ -4,10 +4,13 @@ import { localSecret } from "@/lib/session-token";
 
 /**
  * AES-256-GCM for secrets the studio must be able to read back (e.g. event FTP passwords).
- * Key: SECRET_BOX_KEY (any long random string); local mode falls back to the session secret.
+ * Key: SECRET_BOX_KEY (any long random string); required in cloud mode, local mode falls back to the session secret.
  */
 function key(): Buffer {
-  const raw = process.env.SECRET_BOX_KEY || localSecret();
+  const set = process.env.SECRET_BOX_KEY;
+  // Live sites must have their own key: the local fallback is public (it's in the source code).
+  if (!set && process.env.NEXT_PUBLIC_APP_MODE === "cloud") throw new Error("SECRET_BOX_KEY must be set in cloud mode.");
+  const raw = set || localSecret();
   return createHash("sha256").update(raw).digest();
 }
 

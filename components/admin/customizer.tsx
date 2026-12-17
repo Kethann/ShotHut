@@ -119,12 +119,9 @@ export function Customizer({
         </Card>
 
         <Card className="space-y-4">
-          <SectionTitle title="Domain & features" />
+          <SectionTitle title="Website & features" />
           <Field label="Studio website" >
             <Input value={website} onChange={(e) => setWebsite(e.target.value.trim())} placeholder="www.studio.com" />
-          </Field>
-          <Field label="Custom domain" hint="Optional">
-            <Input value={domain} onChange={(e) => setDomain(e.target.value.trim().toLowerCase())} placeholder="albums.studio.com" />
           </Field>
           <div className="space-y-1">
             {FLAG_LABELS.map((f) => (
@@ -274,7 +271,7 @@ function DashboardPreview({ branding: b, tenantName, desktop }: { branding: Bran
   );
   const albums = ["Ananya & Rohan", "Meera & Kabir", "Sharma Family", "Corporate Gala"];
   return (
-    <div className={cn(themeClass(b.theme_preset), "app-bg flex h-full text-white")} style={brandStyle(b)} aria-hidden>
+    <div className={cn(themeClass(b.theme_preset), "app-bg flex h-full text-white [contain:paint]")} style={brandStyle(b)} aria-hidden>
       {desktop ? (
         <aside className="flex w-48 shrink-0 flex-col gap-4 border-r border-white/8 p-4">
           <div className="flex items-center gap-2">

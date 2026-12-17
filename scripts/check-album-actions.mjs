@@ -18,7 +18,7 @@ const dependencies = {
     asUser: async (_user, fn) => { const writes = []; await fn(async (sql, params) => { writes.push({ sql, params }); return []; }); transactions.push(writes); },
   },
   "@/lib/expiry": { MAX_EXPIRY_YEARS: 10 },
-  "@/lib/branding": {}, "@/lib/plan-gates": {}, "@/lib/storage": {}, "@/lib/secret-box": {}, "@/lib/utils": {},
+  "@/lib/branding": {}, "@/lib/plan-gates": {}, "@/lib/storage": {}, "@/lib/secret-box": {}, "@/lib/public-endpoint": {}, "@/lib/utils": {},
 };
 const exports = {};
 const code = ts.transpileModule(readFileSync(new URL("../app/studio/actions.ts", import.meta.url), "utf8"), {

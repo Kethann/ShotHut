@@ -1,0 +1,25 @@
+# Cloudflare Tunnel variant: no web ports open on the server. Use it together with the main file:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d --build
+#
+# Needs TUNNEL_TOKEN in .env.production (Cloudflare dashboard → Zero Trust → Networks → Tunnels → your tunnel).
+# In the tunnel, add two public hostnames, both pointing at http://caddy:80:  yourdomain.in  and  *.yourdomain.in
+# The camera FTP bridge can't go through a tunnel (cameras speak FTP, not HTTP), so its ports stay open.
+# Requires Docker Compose 2.24 or newer (for !reset).
+services:
+  # Only Cloudflare can reach the app now, so its verified visitor address is trusted for rate limits.
+  web:
+    environment:
+      TRUST_CLOUDFLARE: "1"
+
+  caddy:
+    ports: !reset []
+    volumes:
+      - ./deploy/Caddyfile.tunnel:/etc/caddy/Caddyfile:ro
+
+  cloudflared:
+    image: cloudflare/cloudflared:2025.11.1
+    command: ["tunnel", "--no-autoupdate", "run"]
+    env_file: .env.production
+    restart: unless-stopped
+    depends_on: [caddy]

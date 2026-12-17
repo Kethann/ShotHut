@@ -23,7 +23,7 @@ export function LedgerTable({ rows, tenantNames }: { rows: LedgerRow[]; tenantNa
             </p>
           </div>
           <div className="shrink-0 text-right tabular-nums">
-            <p className={l.storage_bytes_added < 0 ? "font-semibold text-rose-300" : "font-semibold"}>
+            <p className={l.storage_bytes_added < 0 ? "font-semibold text-bad" : "font-semibold"}>
               {l.storage_bytes_added < 0 ? "−" : "+"}
               {formatBytes(Math.abs(l.storage_bytes_added))}
             </p>

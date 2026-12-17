@@ -99,6 +99,7 @@ export function EventConsole({
   isOwner,
   blockReason,
   unsorted = 0,
+  selfieReady = true,
 }: {
   event: ConsoleEvent;
   photos: StudioPhoto[];
@@ -115,6 +116,8 @@ export function EventConsole({
   blockReason: string | null;
   /** photos uploaded "as they are", not yet scanned by the AI */
   unsorted?: number;
+  /** Whether selfie matching can run on this server; selfie-only galleries show guests nothing without it. */
+  selfieReady?: boolean;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -268,7 +271,7 @@ export function EventConsole({
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap xl:shrink-0">
           <Button variant="glass" className="col-span-2 sm:col-auto" onClick={() => setSyncOpen(true)}>
             <Video className="h-5 w-5" /> Connect camera
-            <span className={cn("rounded-full px-2 py-0.5 text-xs font-bold tabular-nums", camLive ? "bg-emerald-400/15 text-emerald-200" : "bg-white/10 text-white/60")}>
+            <span className={cn("rounded-full px-2 py-0.5 text-xs font-bold tabular-nums", camLive ? "bg-ok/15 text-ok-soft" : "bg-white/10 text-white/60")}>
               {camLive} / {camLimit}
             </span>
           </Button>
@@ -298,9 +301,15 @@ export function EventConsole({
         onChange={onCamChange}
       /> : null}
 
-      {blockReason ? <Card className="mb-4 border-amber-400/30 bg-amber-400/10 text-sm">{blockReason}</Card> : null}
+      {blockReason ? <Card className="mb-4 border-warn/30 bg-warn/10 text-sm">{blockReason}</Card> : null}
+      {ev.guest_selfie_only && !selfieReady ? (
+        <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 border-warn/30 bg-warn/10">
+          <p className="min-w-0 flex-1 text-sm">Guests can&apos;t see any photos: selfie matching isn&apos;t set up on this server yet.</p>
+          <Button size="sm" disabled={pending} onClick={() => patch({ guest_selfie_only: false }, "Guests can browse all photos now.")}>Show all photos to guests</Button>
+        </Card>
+      ) : null}
       {state.label === "Ended" ? (
-        <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 border-rose-400/30 bg-rose-500/10">
+        <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 border-bad/30 bg-bad/10">
           <p className="text-sm">This gallery has ended. Guests see an “ended” page. Extend it to bring it back.</p>
           <Button size="sm" onClick={() => setExtendOpen(true)}>
             <CalendarPlus className="h-4 w-4" /> Extend
@@ -674,7 +683,7 @@ export function EventConsole({
       <Sheet open={settingsOpen} onClose={() => setSettingsOpen(false)} title="Event settings">
         <fieldset disabled={pending} className="space-y-3" aria-busy={pending}>
           <p className="text-xs text-white/55" role="status">{pending ? "Saving changes..." : "Changes save automatically."}</p>
-          <GuestAccessChoice restricted={ev.guest_selfie_only} disabled={pending}
+          <GuestAccessChoice restricted={ev.guest_selfie_only} disabled={pending} selfieReady={selfieReady}
             onChange={(v) => patch({ guest_selfie_only: v, ...(v ? { face_search: true } : {}) }, v ? "Guests now see only their selfie matches." : "Guests can browse all photos. Selfie search is optional.")} />
           <Toggle label="Allow photo downloads" checked={ev.allow_full_res_download}
             onChange={(v) => patch({ allow_full_res_download: v }, v ? "Photo downloads on." : "Photo downloads off.")} />

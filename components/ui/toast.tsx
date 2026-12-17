@@ -25,12 +25,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             key={t.id}
             className={cn(
               "glass-strong animate-pop pointer-events-auto flex max-w-md items-start gap-2.5 rounded-2xl px-4 py-3 text-sm font-medium shadow-2xl",
-              t.tone === "error" && "border-rose-400/40",
+              t.tone === "error" && "border-bad/40",
             )}
           >
-            {t.tone === "success" ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" /> : null}
-            {t.tone === "error" ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" /> : null}
-            {t.tone === "info" ? <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-300" /> : null}
+            {t.tone === "success" ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ok" /> : null}
+            {t.tone === "error" ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-bad" /> : null}
+            {t.tone === "info" ? <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" /> : null}
             <span>{t.text}</span>
           </div>
         ))}

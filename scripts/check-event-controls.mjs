@@ -34,7 +34,7 @@ try {
   const refreshed = [];
   const actions = load("../app/studio/events/actions.ts", {
     "next/cache": { revalidatePath: (path) => refreshed.push(path) }, "@/lib/auth": auth, "@/lib/db": db,
-    "@/lib/camera/pair": pairing, "@/lib/guest-access": { requirePrivateGallerySetup: () => {} },
+    "@/lib/camera/pair": pairing, "@/lib/guest-access": { requirePrivateGallerySetup: () => {}, selfieOnlyReady: () => true },
     "@/lib/micro-cache": { forgetCached: () => {} }, "@/lib/expiry": {}, "@/lib/photo-index/indexer": {},
     "@/lib/plan-gates": gates, "@/lib/password": { hashPassword: async () => "hash" }, "@/lib/rate-limit": { rateLimit: async () => true },
     "@/lib/secret-box": { randomSecret: () => "fixture", seal: () => "sealed" }, "@/lib/storage": {}, "@/lib/utils": { slugify: () => "fixture" },

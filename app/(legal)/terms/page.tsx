@@ -20,7 +20,7 @@ export default function TermsPage() {
       <Section title="1. The service">
         <p>
           {c.brand} lets you publish AR photo albums (printed photos that play a video when scanned), run live event galleries with camera uploads, share photos by QR code and
-          group event photos by the people in them. You can use your own branding and domain. We may improve or change features over time; we won’t remove a paid core feature
+          group event photos by the people in them. You can use your own logo and colours. We may improve or change features over time; we won’t remove a paid core feature
           during your current plan without offering a fair alternative or a pro-rata refund.
         </p>
       </Section>

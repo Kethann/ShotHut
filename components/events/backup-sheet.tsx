@@ -14,8 +14,8 @@ interface BackupInfo {
 }
 
 const LAYOUTS: { mode: BackupMode; icon: typeof Sparkles; title: string; hint: string }[] = [
-  { mode: "moments", icon: Sparkles, title: "By moment", hint: "A folder per part of the day, best shots first. Blurry, eyes-closed and extra burst frames go in a Review folder." },
-  { mode: "people", icon: Users, title: "By person", hint: "A folder per recognised person, bride and groom first. Group photos appear in each person’s folder." },
+  { mode: "moments", icon: Sparkles, title: "By moment", hint: "A folder per part of the day. Blurry and duplicate shots go in a Review folder." },
+  { mode: "people", icon: Users, title: "By person", hint: "A folder per person, bride and groom first." },
   { mode: "date", icon: CalendarDays, title: "By date", hint: "One folder per day, nothing else." },
 ];
 
@@ -52,7 +52,7 @@ export function BackupSheet({ eventId, open, onClose }: { eventId: string; open:
 
   return (
     <Sheet open={open} onClose={onClose} title="Back up all photos">
-      <p className="mb-4 text-sm text-white/60">Original files in full resolution, without watermarks, sorted into folders. Includes a photo list you can open in Excel.</p>
+      <p className="mb-4 text-sm text-white/60">Full-resolution originals without watermarks, sorted into folders.</p>
       <div role="radiogroup" aria-label="Folder layout" className="space-y-2">
         {LAYOUTS.map((l) => (
           <button
@@ -77,7 +77,7 @@ export function BackupSheet({ eventId, open, onClose }: { eventId: string; open:
 
       <div className="mt-5" aria-live="polite">
         {loading ? <p className="text-sm text-white/55">Preparing the backup…</p> : null}
-        {error ? <p className="text-sm text-rose-300">{error}</p> : null}
+        {error ? <p className="text-sm text-bad">{error}</p> : null}
         {info ? (
           <>
             <p className="mb-3 text-sm text-white/70">

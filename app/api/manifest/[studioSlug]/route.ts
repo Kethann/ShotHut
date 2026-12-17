@@ -2,7 +2,7 @@ import { brandBySlug } from "@/lib/tenant-host";
 
 export const runtime = "nodejs";
 
-const PLATFORM = { name: "ShotHut", color: "#E0112B", logo: null as string | null };
+const PLATFORM = { name: "ShotHut", color: "#9A48C8", logo: null as string | null };
 const BACKGROUND = "#0e0c0a";
 
 /** Only the guest pages a studio app may open on launch (never studio or admin pages). */

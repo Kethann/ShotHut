@@ -60,7 +60,7 @@ export function PrivateGallery({ eventId, title, studioName, logo, available, ma
               <Button variant="glass" size="sm" onClick={() => setSelfie(true)} disabled={!available}><ScanFace className="h-4 w-4" aria-hidden /> New selfie</Button>
             </div>
           </div>
-          {error && <p role="alert" className="mb-4 text-sm text-rose-300">{error}</p>}
+          {error && <p role="alert" className="mb-4 text-sm text-bad">{error}</p>}
           {!photos.length && <p className="py-12 text-center text-white/60">No matching photos are available yet. Try refreshing a little later.</p>}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {photos.map((p, i) => <button key={p.id} type="button" onClick={() => setOpen(i)} className="overflow-hidden rounded-2xl bg-white/5" aria-label={`Open your photo ${i + 1}`}><img src={p.thumb_url} alt="" loading="lazy" className="aspect-[4/5] w-full object-cover" /></button>)}

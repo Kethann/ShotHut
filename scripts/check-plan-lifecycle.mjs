@@ -71,7 +71,7 @@ try {
   assert.equal((await one("select count(*)::int n from storage_and_billing_ledger where tenant_id = $1", [tenant.id])).n, 0);
   const adminActions = load("../app/super-admin/actions.ts", { ...deps,
     "next/cache": { revalidatePath() {} }, "@/lib/plan-scheduling": scheduling,
-    "@/lib/branding": {}, "@/lib/config": {}, "@/lib/password": {}, "@/lib/plan-gates": {},
+    "@/lib/branding": {}, "@/lib/config": {}, "@/lib/password": {}, "@/lib/account": {}, "@/lib/plan-gates": {},
     "@/lib/storage": {}, "@/lib/tenant-host": {},
   });
   assert.equal((await adminActions.adminChangePlan({ tenant_id: tenant.id, kind: "upgrade", slab_id: "signature_12m", keep_addon_gb: 0, amount_inr: 10000, gateway: "upi_manual" })).ok, true);
@@ -120,5 +120,80 @@ try {
   assert.equal((await one("select count(*)::int n from storage_and_billing_ledger where tenant_id = $1", [tenant.id])).n, 1);
   assert.equal((await actions.deletePlan("signature_12m")).ok, true);
   assert.equal((await actions.deletePlan("essential_12m")).ok, false, "cannot remove the last available plan");
-  console.log("✓ Plan CRUD, authorization, immutable paid terms, renewal scheduling without charges, checkout snapshots and payment idempotency");
+
+  // Multi-year renewal: N years of the plan, less the multi-year discount; the term runs N years.
+  const T = await plans.termSettings(true);
+  assert.equal(T.multiYearPercent, 20);
+  const multi = await one("insert into tenants (name, slug, category, plan_slab_id, renewal_plan_id, subscription_end, plan_storage_bytes) values ('Multi', 'multi-test', 'wedding_studio', 'essential_12m', 'essential_12m', now() - interval '1 day', $1) returning *", [300 * GB]);
+  const three = await payments.priceForCheckout({ kind: "renewal", slabId: "essential_12m", keepAddonGb: 0, years: 3 }, multi);
+  assert.ok(!("error" in three), JSON.stringify(three));
+  assert.equal(three.amountInr, Math.round(billing.slabById("essential_12m").priceInr * 3 * 0.8));
+  assert.equal(three.years, 3);
+  assert.ok("error" in await payments.priceForCheckout({ kind: "renewal", slabId: "essential_12m", keepAddonGb: 0, years: 9 }, multi), "longer than the longest term");
+  await payments.fulfilPayment({ notes: payments.notesFor(multi.id, user.id, three), paymentId: "multi-pay", paidPaise: three.amountInr * 100, gateway: "razorpay", orderId: "multi-order" });
+  const afterMulti = await one("select subscription_end from tenants where id = $1", [multi.id]);
+  const yearsRun = (+new Date(afterMulti.subscription_end) - Date.now()) / (365.25 * 86_400_000);
+  assert.ok(yearsRun > 2.95 && yearsRun < 3.05, `3-year renewal runs ${yearsRun.toFixed(2)} years`);
+
+  // Custom plan: 2 years minimum, priced from the rates, frozen as its own plan.
+  const spec = { gb: 500, cameras: 3, arAlbumsPerYear: 30, teamLogins: 5 };
+  const cust = await one("insert into tenants (name, slug, category, plan_slab_id, renewal_plan_id, subscription_end, plan_storage_bytes) values ('Cust', 'cust-test', 'wedding_studio', 'essential_12m', 'essential_12m', now() - interval '1 day', $1) returning *", [300 * GB]);
+  assert.ok("error" in await payments.priceForCheckout({ kind: "custom", spec, years: 1 }, cust), "custom plans start at 2 years");
+  assert.ok("error" in await payments.priceForCheckout({ kind: "custom", spec: { ...spec, gb: 250 }, years: 2 }, cust));
+  const cq = await payments.priceForCheckout({ kind: "custom", spec, years: 2 }, cust);
+  assert.ok(!("error" in cq), JSON.stringify(cq));
+  assert.equal(cq.amountInr, billing.customQuote(spec, 2, T).totalInr);
+  assert.match(cq.slabId, /^byo_/);
+  await payments.fulfilPayment({ notes: payments.notesFor(cust.id, user.id, cq), paymentId: "cust-pay", paidPaise: cq.amountInr * 100, gateway: "razorpay", orderId: "cust-order" });
+  const afterCust = await one("select * from tenants where id = $1", [cust.id]);
+  assert.equal(afterCust.plan_slab_id, cq.slabId);
+  assert.equal(afterCust.plan_storage_bytes, 500 * GB);
+  assert.equal(billing.cameraLimit(afterCust.plan_slab_id), 3);
+  assert.equal(billing.entitlements(afterCust.plan_slab_id).teamLogins, 5);
+  await assert.rejects(q("update plan_settings set cameras = 9 where slab_id = $1", [cq.slabId]), /PAID_PLAN_IMMUTABLE/);
+  assert.ok(!billing.CURRENT_PLANS.some((s) => s.id === cq.slabId), "a custom plan is never listed for sale");
+  assert.equal((await actions.saveTermSettings({ ...T, customMinYears: 1 })).ok, false, "custom minimum stays at 2+ years");
+  assert.equal((await actions.saveTermSettings({ ...T, multiYearPercent: 60 })).ok, false);
+  assert.equal((await actions.saveTermSettings({ ...T, multiYearPercent: 15 })).ok, true);
+  assert.equal((await plans.termSettings(true)).multiYearPercent, 15);
+
+  // Abandoned direct uploads: files never recorded in an album are removed after a day; recorded ones are kept.
+  {
+    const removedKeys = [];
+    const uploads = load("../lib/upload-reservations.ts", { ...deps, "@/lib/storage": { storage: async () => ({ deleteObject: async (k) => { removedKeys.push(k); } }) } });
+    const proj = await one("insert into projects (tenant_id, title) values ($1, 'Sweep') returning id", [tenant.id]);
+    const keyFor = (n) => `tenants/${tenant.id}/projects/${proj.id}/target_crop/${n}.jpg`;
+    for (const n of ["lost", "kept", "fresh"]) await uploads.reserveUpload(tenant.id, keyFor(n), 1000);
+    await q("insert into media_assets (tenant_id, project_id, asset_type, r2_key, public_url, file_size_bytes) values ($1, $2, 'target_crop', $3, 'x', 1000)", [tenant.id, proj.id, keyFor("kept")]);
+    await q("update upload_reservations set created_at = now() - interval '2 days' where r2_key <> $1", [keyFor("fresh")]);
+    assert.equal(await uploads.sweepAbandonedUploads(), 1);
+    assert.deepEqual(removedKeys, [keyFor("lost")], "only the never-recorded upload is deleted from storage");
+    assert.deepEqual((await q("select r2_key from upload_reservations")).map((r) => r.r2_key), [keyFor("fresh")], "today's upload is left alone");
+  }
+
+  // Team logins are limited by the plan, owner included (Essential: 3).
+  const small = await one("insert into tenants (name, slug, category, plan_slab_id, subscription_end) values ('Team test', 'team-test', 'wedding_studio', 'essential_12m', now() + interval '1 year') returning *");
+  const ownerUser = await one("insert into auth.users (email, encrypted_password) values ('owner@team.test', 'x') returning id");
+  await q("insert into profiles (id, role, tenant_id, full_name, email) values ($1, 'creator_admin', $2, 'Owner', 'owner@team.test')", [ownerUser.id, small.id]);
+  const { z } = require("zod");
+  const team = load("../app/studio/team-actions.ts", {
+    "next/cache": { revalidatePath() {} },
+    "@/lib/auth": { HttpError, requireCreator: async () => ({ tenant: await one("select * from tenants where id = $1", [small.id]), profile: { role: "creator_admin" } }) },
+    "@/lib/config": { IS_LOCAL: true },
+    "@/lib/db": { ...db, pgRaised: () => false },
+    "@/lib/account": { NewPassword: z.string().min(8), setUserPassword: async () => {} },
+    "@/lib/password": { hashPassword: async () => "x" },
+    "@/lib/billing": billing,
+  });
+  const member = (n) => ({ full_name: `Editor ${n}`, email: `editor${n}@team.test`, role: "creator_editor", password: "Temp@12345" });
+  assert.equal(billing.entitlements("essential_12m").teamLogins, 3);
+  assert.equal((await team.addTeamMember(member(1))).ok, true);
+  assert.equal((await team.addTeamMember(member(2))).ok, true);
+  const over = await team.addTeamMember(member(3));
+  assert.equal(over.ok, false, "a 4th login on Essential is refused");
+  assert.match(over.error, /includes 3 logins/);
+  assert.equal((await one("select count(*)::int n from profiles where tenant_id = $1", [small.id])).n, 3);
+  await q("update tenants set plan_slab_id = 'signature_12m' where id = $1", [small.id]);
+  assert.equal((await team.addTeamMember(member(3))).ok, true, "a bigger plan allows more logins");
+  console.log("✓ Plan CRUD, authorization, immutable paid terms, renewal scheduling without charges, checkout snapshots payment idempotency, multi-year and custom plans, and team login limits");
 } finally { await pg.close(); }

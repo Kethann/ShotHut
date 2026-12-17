@@ -2,7 +2,8 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { LogOut, type LucideIcon } from "lucide-react";
+import { KeyRound, LogOut, UserRound, type LucideIcon } from "lucide-react";
+import { AccountSheet } from "@/components/account-sheet";
 import { BrandMark } from "@/components/brand-mark";
 import { buttonClass } from "@/components/ui/button";
 import { formatBytes, USAGE_BAR, usageLevel, usagePercent } from "@/lib/billing";
@@ -65,6 +66,7 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
 
   async function signOut() {
     setLeaving(true);
@@ -122,16 +124,27 @@ export function AppShell({
           {workspace ? <PlanCard plan={workspace.plan} /> : null}
           {workspace ? (
             <p className="truncate px-1 pt-1 text-xs text-white/45" title={`${workspace.person} (${workspace.role})`}>
-              {workspace.person} <span className="text-white/30">({workspace.role})</span>
+              {workspace.person}
+              {workspace.person.toLowerCase().includes(workspace.role.toLowerCase()) ? null : <span className="text-white/30"> ({workspace.role})</span>}
             </p>
           ) : userLabel ? (
             <p className="truncate px-1 text-xs text-white/45">{userLabel}</p>
           ) : null}
+          <button onClick={() => setAccountOpen(true)} className="flex h-11 w-full items-center gap-3 rounded-2xl px-4 text-sm font-semibold text-white/60 transition active:scale-[0.98] hover:bg-white/6 hover:text-white">
+            <KeyRound className="h-4 w-4" /> Change password
+          </button>
           <button onClick={signOut} disabled={leaving} className="flex h-11 w-full items-center gap-3 rounded-2xl px-4 text-sm font-semibold text-white/60 transition active:scale-[0.98] hover:bg-white/6 hover:text-white">
             <LogOut className="h-4 w-4" /> Sign out
           </button>
         </div>
       </aside>
+      <AccountSheet
+        open={accountOpen}
+        onClose={() => setAccountOpen(false)}
+        who={workspace ? `${workspace.person} (${workspace.role})` : (userLabel ?? null)}
+        onSignOut={signOut}
+        leaving={leaving}
+      />
 
       <div className="min-w-0 flex-1">
         {/* Phone header */}
@@ -148,8 +161,9 @@ export function AppShell({
           ) : (
             app
           )}
-          <button onClick={signOut} disabled={leaving} aria-label="Sign out" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/8 transition active:scale-90">
-            <LogOut className="h-4 w-4" />
+          {/* Phones: one account button (password, sign out) instead of a one-tap sign-out. */}
+          <button onClick={() => setAccountOpen(true)} aria-label="Your account" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/8 transition active:scale-90">
+            <UserRound className="h-5 w-5" />
           </button>
         </header>
 

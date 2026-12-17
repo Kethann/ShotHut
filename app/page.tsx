@@ -57,7 +57,7 @@ export default async function Home() {
               Beautiful moments.<br /><span className="text-[var(--gold)]">Made to be shared.</span>
             </h1>
             <p className="mt-6 max-w-md text-base leading-relaxed text-white/70 sm:text-lg">
-              Live photo galleries and interactive printed albums. A beautiful experience, all under your studio&rsquo;s name.
+              Live photo galleries and printed albums that play video, under your studio&rsquo;s name.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink href="/pricing" size="lg">Explore plans <ArrowRight className="h-4 w-4" aria-hidden /></ButtonLink>

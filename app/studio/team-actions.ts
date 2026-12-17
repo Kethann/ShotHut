@@ -4,11 +4,11 @@ import { z } from "zod";
 import { HttpError, requireCreator } from "@/lib/auth";
 import { IS_LOCAL } from "@/lib/config";
 import { one, pgRaised, q, tx } from "@/lib/db";
+import { NewPassword, setUserPassword } from "@/lib/account";
 import { hashPassword } from "@/lib/password";
+import { entitlements, planName } from "@/lib/billing";
 import type { ActionResult } from "./actions";
 
-/** Biggest team a studio can have (owners + editors). */
-const MAX_TEAM = 25;
 
 async function run<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
   try {
@@ -30,7 +30,7 @@ async function requireOwner() {
 }
 
 const role = z.enum(["creator_admin", "creator_editor"]);
-const password = z.string().min(8, "Password must be at least 8 characters").max(72);
+const password = NewPassword;
 
 const Member = z.object({
   full_name: z.string().trim().min(2, "Enter their name").max(120),
@@ -46,8 +46,11 @@ export async function addTeamMember(input: MemberInput): Promise<ActionResult<{ 
   return run(async () => {
     const { tenant } = await requireOwner();
     const d = Member.parse(input);
+    // Logins are limited by the plan (owner included). Checked here for a quick answer, and again under a lock below.
+    const limit = entitlements(tenant.plan_slab_id).teamLogins;
+    const full = `Your ${planName(tenant.plan_slab_id)} includes ${limit} login${limit === 1 ? "" : "s"}. Remove someone or move to a bigger plan to add more.`;
     const count = await one<{ n: number }>("select count(*)::int as n from public.profiles where tenant_id = $1", [tenant.id]);
-    if ((count?.n ?? 0) >= MAX_TEAM) throw new HttpError(400, `A studio can have up to ${MAX_TEAM} team members.`);
+    if ((count?.n ?? 0) >= limit) throw new HttpError(400, full);
 
     let cloudUserId: string | null = null;
     if (!IS_LOCAL) {
@@ -58,6 +61,10 @@ export async function addTeamMember(input: MemberInput): Promise<ActionResult<{ 
     }
     try {
       const id = await tx(async (t) => {
+        // Two owners adding people at the same moment can't both take the last login.
+        await t("select id from public.tenants where id = $1 for update", [tenant.id]);
+        const [now] = await t<{ n: number }>("select count(*)::int as n from public.profiles where tenant_id = $1", [tenant.id]);
+        if ((now?.n ?? 0) >= limit) throw new HttpError(400, full);
         let uid = cloudUserId;
         if (!uid) {
           const [u] = await t<{ id: string }>("insert into auth.users (email, encrypted_password) values ($1, $2) returning id", [d.email, await hashPassword(d.password)]);
@@ -113,13 +120,7 @@ export async function resetTeamPassword(memberId: string, newPassword: string): 
   return run(async () => {
     const { tenant } = await requireOwner();
     const m = await memberOf(tenant.id, memberId);
-    const pw = password.parse(newPassword);
-    if (IS_LOCAL) await q("update auth.users set encrypted_password = $2 where id = $1", [m.id, await hashPassword(pw)]);
-    else {
-      const { supabaseAdmin } = await import("@/lib/supabase/server");
-      const { error } = await supabaseAdmin().auth.admin.updateUserById(m.id, { password: pw });
-      if (error) throw new HttpError(400, error.message);
-    }
+    await setUserPassword(m.id, newPassword);
     return undefined;
   });
 }
