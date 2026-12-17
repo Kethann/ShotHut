@@ -32,7 +32,9 @@ spec:
             - { name: FACE_THREADS, value: "2" }
           volumeMounts: [{ name: models, mountPath: /app/.models }]
           livenessProbe:
-            httpGet: { path: /api/health?live=1, port: 3000 }
+            httpGet:
+              path: "/api/health?live=1"
+              port: 3000
             initialDelaySeconds: 60
             periodSeconds: 30
           resources:

@@ -24,7 +24,9 @@ spec:
             - name: TUNNEL_TOKEN
               valueFrom: { secretKeyRef: { name: shothut-env, key: TUNNEL_TOKEN } }
           livenessProbe:
-            httpGet: { path: /ready, port: 2000 }
+            httpGet:
+              path: "/ready"
+              port: 2000
             periodSeconds: 15
             failureThreshold: 4
           resources:
