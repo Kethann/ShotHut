@@ -16,4 +16,6 @@ Dockerfile
 docker-compose*.yml
 deploy
 platforms
+# The phone-app config imports from platforms/ (left out above); the server never uses it.
+capacitor.config.ts
 dist

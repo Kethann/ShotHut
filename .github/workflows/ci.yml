@@ -47,6 +47,8 @@ jobs:
       contents: read
       packages: write
     strategy:
+      # Each image finishes on its own: one failing never cancels the other.
+      fail-fast: false
       matrix:
         target: [app, ftp]
     steps:
