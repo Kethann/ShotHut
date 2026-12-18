@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowUpRight } from "lucide-react";
 import { newEvening, type DemoEvening } from "@/lib/home-demo";
 
 /**
@@ -22,7 +23,7 @@ const RESINS = [
   ["#c47a5a", "#9a4a32", "#5a2414"], // terracotta
 ] as const;
 
-export function LiveDemo({ first }: { first: DemoEvening }) {
+export function LiveDemo({ first, left }: { first: DemoEvening; left?: ReactNode }) {
   const [evening, setEvening] = useState(first);
   const [resin, setResin] = useState(0);
   const [step, setStep] = useState(0);
@@ -30,6 +31,7 @@ export function LiveDemo({ first }: { first: DemoEvening }) {
   const [count, setCount] = useState(first.total);
   const [visible, setVisible] = useState(false);
   const [calm, setCalm] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const card = useRef<HTMLDivElement>(null);
   const cells = useRef<(HTMLElement | null)[]>([]);
   const before = useRef<DOMRect[] | null>(null);
@@ -47,20 +49,29 @@ export function LiveDemo({ first }: { first: DemoEvening }) {
   }, []);
 
   useEffect(() => {
-    if (!visible) return;
+    if (!visible || leaving) return;
     const id = window.setTimeout(() => {
       if (step === 3) before.current = cells.current.map((c) => c?.getBoundingClientRect() ?? new DOMRect());
-      if (step === STEPS.length - 1) {
-        const next = newEvening();
-        setResin((r) => (r + 1 + Math.floor(Math.random() * (RESINS.length - 1))) % RESINS.length); // never the same twice
-        setEvening(next);
-        setCount(next.total);
-        setStep(0);
-        setLoop((n) => n + 1);
-      } else setStep(step + 1);
+      if (step === STEPS.length - 1) setLeaving(true); // let this celebration fade before the next one comes in
+      else setStep(step + 1);
     }, (STEPS[step] ?? 2000) * (0.9 + Math.random() * 0.25));
     return () => window.clearTimeout(id);
-  }, [step, visible]);
+  }, [step, visible, leaving]);
+
+  // The hand-over between celebrations: once the old photos and names have faded, the next ones arrive.
+  useEffect(() => {
+    if (!leaving) return;
+    const id = window.setTimeout(() => {
+      const next = newEvening();
+      setResin((r) => (r + 1 + Math.floor(Math.random() * (RESINS.length - 1))) % RESINS.length); // never the same twice
+      setEvening(next);
+      setCount(next.total);
+      setStep(0);
+      setLoop((n) => n + 1);
+      setLeaving(false);
+    }, calm ? 500 : 900);
+    return () => window.clearTimeout(id);
+  }, [leaving, calm]);
 
   // The gallery's photo count ticks up as each new photo lands.
   useEffect(() => {
@@ -80,7 +91,10 @@ export function LiveDemo({ first }: { first: DemoEvening }) {
       const to = c.getBoundingClientRect();
       const dx = from.left - to.left, dy = from.top - to.top;
       if (Math.abs(dx) + Math.abs(dy) < 1) return;
-      c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 750, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+      c.animate(
+        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: `translate(${dx * 0.5}px, ${dy * 0.5}px) scale(1.04)`, offset: 0.5 }, { transform: "none" }],
+        { duration: 1100, easing: "cubic-bezier(0.45, 0, 0.2, 1)" },
+      );
     });
   }, [step, calm]);
 
@@ -88,9 +102,16 @@ export function LiveDemo({ first }: { first: DemoEvening }) {
   const order = step === 4 ? [...photos.keys()].sort((a, b) => Number(photos[b]!.you) - Number(photos[a]!.you) || a - b) : [...photos.keys()];
   const caption = ["New photos arrive live", "A guest uploads a selfie", "Looking for them…", `${found} photos found`, "Sorted to the top of their gallery"][step];
 
+  const yours = photos.filter((p) => p.you).slice(0, 3);
+
   return (
+    <div className="hero-stage grid gap-10 lg:grid-cols-[minmax(0,1fr)_460px_minmax(0,1fr)] lg:gap-8">
+      {/* left: what a studio gets, then the album card (passed in from the page, so it stays server-rendered) */}
+      <div className="stage-in order-2 lg:order-1" style={{ ["--d" as string]: "420ms" }}>{left}</div>
+
+      <div className="stage-in order-1 lg:order-2" style={{ ["--d" as string]: "160ms" }}>
     <div className="relative mx-auto w-full max-w-[460px]" aria-hidden>
-      <div ref={card} className="demo plaque" data-step={step}>
+      <div ref={card} className="demo plaque" data-step={step} data-leaving={leaving || undefined}>
         <Plaque resin={RESINS[resin]!} layer="back" />
         <div className="relative px-8 pb-7 pt-8">
           <div className="mb-4 min-w-0">
@@ -121,10 +142,10 @@ export function LiveDemo({ first }: { first: DemoEvening }) {
           </div>
 
           <div className="plaque-panel mt-3.5 rounded-2xl px-3.5 py-3">
-            <div className="flex gap-1">
+            <div className="flex gap-1 lg:hidden">
               {STEPS.map((_, i) => <span key={i} className="demo-seg" data-on={i <= step || undefined} />)}
             </div>
-            <div className="mt-2.5 flex h-7 items-center gap-2.5">
+            <div className="mt-2.5 flex h-7 items-center gap-2.5 lg:mt-0">
               <span className="demo-selfie" style={{ background: evening.selfie }} data-on={step >= 1 || undefined} />
               <span key={step} className="demo-caption truncate text-[13px] font-medium" data-gold={step >= 3 || undefined}>{caption}</span>
             </div>
@@ -133,7 +154,7 @@ export function LiveDemo({ first }: { first: DemoEvening }) {
         <Plaque resin={RESINS[resin]!} layer="front" />
       </div>
 
-      <div className="demo-toast absolute -bottom-6 -right-2 flex items-center gap-2.5 rounded-2xl bg-[#fff8ec] px-3.5 py-2.5 text-[#2a0a0c] shadow-[0_18px_40px_-12px_rgb(0_0_0/0.6)] sm:-right-6" data-on={step >= 3 || undefined}>
+      <div className="demo-toast absolute -bottom-6 -right-2 flex lg:hidden items-center gap-2.5 rounded-2xl bg-[#fff8ec] px-3.5 py-2.5 text-[#2a0a0c] shadow-[0_18px_40px_-12px_rgb(0_0_0/0.6)] sm:-right-6" data-on={step >= 3 || undefined}>
         <span className="grid h-8 w-8 place-items-center rounded-full text-xs font-bold text-white transition-colors duration-700" style={{ background: RESINS[resin]![1] }}>{found}</span>
         <span className="text-[13px] leading-tight">
           <b className="block font-semibold">Photos of you</b>
@@ -141,8 +162,43 @@ export function LiveDemo({ first }: { first: DemoEvening }) {
         </span>
       </div>
     </div>
+      </div>
+
+      {/* right: where the story is, then the photos it found, stacked like contact prints */}
+      <div className="stage-in order-3 hidden flex-col items-start justify-between gap-8 lg:flex" style={{ ["--d" as string]: "560ms" }} aria-hidden>
+        {/* The story's steps, engraved like the distance scale on a lens's focus ring: the ring turns to bring the
+            step playing now to the gold index mark; the rest stay readable, dimmed, above and below it. */}
+        <div className="focus-scale">
+          <span className="focus-grip" />
+          <span className="focus-index" />
+          <ol className="focus-ring" style={{ ["--step" as string]: step }}>
+            {STEP_NAMES.map((name, i) => (
+              <li key={name} data-on={i === step || undefined}>
+                <span className="focus-no">{i + 1}</span>
+                <span className="focus-name">{name}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div className="found-stack flex flex-col items-start gap-2.5 self-end" key={`y${loop}`} data-leaving={leaving || undefined}>
+          <p className="found-label" data-on={step >= 3 || undefined}>Found from one selfie</p>
+          {yours.map((p, i) => (
+            <div key={p.id} className="found-card" data-on={step >= 3 || undefined} style={{ ["--i" as string]: i }}>
+              <span className="found-photo" style={{ background: p.paint }} />
+              <span className="min-w-0 text-[12px] leading-tight">
+                <b className="block font-semibold text-white/90">{p.t}</b>
+                <span className="text-white/55">You, in this one</span>
+              </span>
+              <span className="found-go"><ArrowUpRight className="h-3.5 w-3.5" /></span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
+
+const STEP_NAMES = ["Photos arrive live", "A guest takes a selfie", "Looking for them", "Their photos found", "Sorted to the top"];
 
 /** A small seeded random, so the plaque's edge and flowers are the same piece every time it is drawn. */
 function seeded(seed: number) {
@@ -210,6 +266,24 @@ function Plaque({ resin, layer }: { resin: readonly [string, string, string]; la
           <stop offset="0.35" stopColor="#fff6dc" stopOpacity="0.85" />
           <stop offset="1" stopColor="#ffe2a8" stopOpacity="0" />
         </radialGradient>
+        <clipPath id="plaque-clip">{shape && <path d={shape.edge} />}</clipPath>
+        {/* marbling: slow white veils drawn through the resin as it was poured */}
+        <filter id="resin-veins" x="0" y="0" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.006 0.018" numOctaves="4" seed="7" />
+          <feColorMatrix values="0 0 0 0 1  0 0 0 0 0.95  0 0 0 0 0.92  2.6 0 0 0 -1.25" />
+        </filter>
+        {/* the fine, uneven surface of cured resin */}
+        <filter id="resin-grain" x="0" y="0" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3" />
+          <feColorMatrix type="saturate" values="0" />
+        </filter>
+        {/* gold leaf: a metallic face that catches the light along one side */}
+        <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#fff3c4" />
+          <stop offset="0.35" stopColor="#e9c46a" />
+          <stop offset="0.7" stopColor="#b8862f" />
+          <stop offset="1" stopColor="#f6dc95" />
+        </linearGradient>
         <filter id="plaque-shadow" x="-10%" y="-10%" width="120%" height="125%">
           <feDropShadow dx="0" dy="14" stdDeviation="16" floodColor="#12030a" floodOpacity="0.55" />
         </filter>
@@ -217,6 +291,13 @@ function Plaque({ resin, layer }: { resin: readonly [string, string, string]; la
       {shape && (
         <>
           <path d={shape.edge} fill="url(#resin)" filter="url(#plaque-shadow)" />
+          <g clipPath="url(#plaque-clip)">
+            <rect width={size!.w} height={size!.h} filter="url(#resin-veins)" opacity="0.28" style={{ mixBlendMode: "soft-light" }} />
+            <rect width={size!.w} height={size!.h} filter="url(#resin-grain)" opacity="0.16" style={{ mixBlendMode: "overlay" }} />
+            {shape.flakes.map((f, i) => (
+              <polygon key={i} points={f.points} fill="url(#leaf)" opacity={f.o} />
+            ))}
+          </g>
           <path d={shape.edge} fill="url(#gloss)" />
           <path d={shape.edge} fill="none" stroke="#ffe9ef" strokeOpacity="0.35" strokeWidth="1.2" />
           {shape.pearls.map((p, i) => (
@@ -326,6 +407,24 @@ function drawPlaque(w: number, h: number) {
     }
     return items;
   };
+  // gold leaf flakes, torn into small irregular pieces, drifting in a loose band from the top left to the bottom
+  // right and gathering a little where the band meets the edge, as leaf does when it is laid into wet resin
+  const flakes: { points: string; o: number }[] = [];
+  for (let i = 0; i < 90; i++) {
+    const t = rnd();
+    const spread = (rnd() - 0.5) * (rnd() < 0.7 ? 0.22 : 0.6);
+    const x = m + (w - 2 * m) * Math.min(1, Math.max(0, t + spread * 0.6));
+    const y = m + (h - 2 * m) * Math.min(1, Math.max(0, t * 0.9 + spread));
+    const size = rnd() < 0.8 ? 1.2 + rnd() * 2.4 : 3.5 + rnd() * 4.5;
+    const sides = 3 + Math.floor(rnd() * 3);
+    const turn = rnd() * Math.PI * 2;
+    const pts = Array.from({ length: sides }, (_, k) => {
+      const a = turn + (k / sides) * Math.PI * 2 + (rnd() - 0.5) * 0.9;
+      const rr = size * (0.5 + rnd() * 0.7);
+      return `${(x + Math.cos(a) * rr).toFixed(1)},${(y + Math.sin(a) * rr * (0.6 + rnd() * 0.5)).toFixed(1)}`;
+    });
+    flakes.push({ points: pts.join(" "), o: +(0.55 + rnd() * 0.45).toFixed(2) });
+  }
   const flowers = [...cluster(w - m - 10, m + 10, 1, -1, "tr"), ...cluster(m + 10, h - m - 10, -1, 1, "bl")];
-  return { edge, pearls, flowers };
+  return { edge, pearls, flowers, flakes };
 }

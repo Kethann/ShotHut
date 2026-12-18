@@ -6,6 +6,12 @@ import { lockScroll } from "@/lib/scroll-lock";
 import type { PublicPhoto } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+/** When a photo was taken, as the time of day ("8:42 pm"); nothing if the date is missing or unreadable. */
+function clockOf(iso: string) {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
 /** A photo the viewer can show; timeline photos also carry their burst stack. */
 export type ViewerPhoto = PublicPhoto & { burst_group_id?: string | null; burst_count?: number };
 
@@ -205,6 +211,42 @@ export function Lightbox({
                 className={cn("h-16 w-12 shrink-0 overflow-hidden rounded-lg transition", on ? "ring-2 ring-white" : "opacity-60 hover:opacity-100")}
               >
                 <img src={f.thumb_url} alt="" className="h-full w-full object-cover" loading="lazy" />
+              </button>
+            );
+          })}
+        </div>
+      ) : photos.length > 1 ? (
+        // The film strip: the photo on screen opens into a card with its place and time; its neighbours wait either
+        // side as small prints, so the next photo is always in sight and one tap away.
+        <div className="flex items-center justify-center gap-2 px-3 pt-2" aria-label="Nearby photos">
+          {[-3, -2, -1, 0, 1, 2, 3].map((d) => {
+            const i = index + d;
+            const ph = photos[i];
+            if (!ph) return <span key={d} aria-hidden className={cn("w-12 shrink-0", Math.abs(d) > 1 && "hidden sm:block")} />;
+            if (d === 0) {
+              return (
+                <div key={d} className="animate-fade flex h-[72px] w-[208px] shrink-0 items-center gap-3 rounded-2xl bg-white/[0.08] p-1.5 pr-2 ring-1 ring-inset ring-white/15 backdrop-blur" aria-current="true">
+                  <img src={ph.thumb_url} alt="" draggable={false} className="h-full w-14 rounded-xl object-cover" />
+                  <span className="min-w-0 flex-1 leading-tight">
+                    <b className="block text-sm font-semibold tabular-nums">{index + 1} of {photos.length}</b>
+                    <span className="text-xs text-white/60 tabular-nums">{clockOf(ph.captured_at)}</span>
+                  </span>
+                  {nxt !== null && (
+                    <button onClick={() => onIndex(nxt)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-ink-950 transition active:scale-90" aria-label="Next photo">
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              );
+            }
+            return (
+              <button
+                key={ph.id}
+                onClick={() => onIndex(i)}
+                aria-label={`Photo ${i + 1}`}
+                className={cn("h-[60px] w-12 shrink-0 overflow-hidden rounded-xl ring-1 ring-inset ring-white/10 transition hover:opacity-100", Math.abs(d) > 1 ? "hidden opacity-35 sm:block" : "opacity-60")}
+              >
+                <img src={ph.thumb_url} alt="" draggable={false} loading="lazy" className="h-full w-full object-cover" />
               </button>
             );
           })}

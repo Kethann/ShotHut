@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { BrandMark } from "@/components/brand-mark";
 import { LegalNav } from "@/components/legal/legal-nav";
-import { COMPANY } from "@/lib/company";
+import { COMPANY, shown } from "@/lib/company";
 
 export default function LegalLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -20,8 +20,8 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
       </div>
       <main className="mt-10">{children}</main>
       <footer className="mt-12 border-t border-white/8 pt-6 text-xs leading-relaxed text-white/40">
-        © {new Date().getFullYear()} {COMPANY.legalName} · {COMPANY.address}
-        {COMPANY.gstin ? ` · GSTIN ${COMPANY.gstin}` : ""}
+        {/* placeholders are never shown to visitors: only the details that have been filled in */}
+        {[`© ${new Date().getFullYear()} ${shown(COMPANY.legalName) || COMPANY.brand}`, shown(COMPANY.address), COMPANY.gstin && `GSTIN ${COMPANY.gstin}`].filter(Boolean).join(" · ")}
       </footer>
     </div>
   );

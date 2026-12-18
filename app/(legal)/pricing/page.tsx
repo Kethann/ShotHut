@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Check, Minus } from "lucide-react";
 import { Doc, List, Section } from "@/components/legal/doc";
-import { COMPANY } from "@/lib/company";
-import { syncPlanCatalog, termSettings } from "@/lib/plans";
+import { COMPANY, shown } from "@/lib/company";
+import { publicPricing, syncPlanCatalog, termSettings } from "@/lib/plans";
 import { PricingPlans } from "@/components/billing/pricing-plans";
-import { CURRENT_PLANS, formatInr, formatPlanStorage, RECHARGE_PACKS, type PlanSlab } from "@/lib/billing";
+import { CURRENT_PLANS, formatInr, formatPlanStorage, RECHARGE_PACKS, type PlanSlab, type TermSettings } from "@/lib/billing";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Pricing" };
@@ -37,10 +37,20 @@ const COMPARE: Row[] = [
 export default async function PricingPage() {
   await syncPlanCatalog();
   const c = COMPANY;
-  const digits = c.phone.replace(/\D/g, "");
+  // a placeholder phone number would send visitors nowhere: while it is unset, the plan buttons go to the contact page
+  const digits = shown(c.phone).replace(/\D/g, "");
   const best = "professional_12m";
   const plans = CURRENT_PLANS;
-  const terms = await termSettings();
+  const show = await publicPricing();
+  const all = await termSettings();
+  // Only what the super admin chose to publish reaches the page (and the browser): the per-unit rates custom plans are
+  // priced from are left out unless the calculator is public, and the multi-year discount unless multi-year is.
+  const terms: TermSettings = {
+    ...all,
+    multiYearPercent: show.multiYear ? all.multiYearPercent : 0,
+    maxYears: show.multiYear ? all.maxYears : 1,
+    ...(show.customBuilder ? {} : { customBaseInr: 0, customPer100GbInr: 0, customPerCameraInr: 0, customPer10ArInr: 0, customUnlimitedArInr: 0, customPerLoginInr: 0 }),
+  };
   return (
     <Doc
       title="Pricing"
@@ -48,13 +58,13 @@ export default async function PricingPage() {
       intro={
         <p>
           Every plan has live galleries, AR albums and AI Sort. Bigger plans add storage, cameras, AR albums and team
-          logins. Pay for 1 year or more at once, with no automatic charges.{c.gstin ? " Prices include GST." : " No hidden fees."}
+          logins. {show.multiYear ? "Pay for 1 year or more at once" : "Pay for the year at once"}, with no automatic charges.{c.gstin ? " Prices include GST." : " No hidden fees."}
         </p>
       }
     >
-      <PricingPlans plans={plans.map((p) => ({ ...p }))} terms={terms} best={best} whatsapp={digits} />
+      <PricingPlans plans={plans.map((p) => ({ ...p }))} terms={terms} best={best} whatsapp={digits} multiYear={show.multiYear} customBuilder={show.customBuilder} />
 
-      <Section title="Compare plans">
+      {show.compare ? <Section title="Compare plans">
         <div className="surface overflow-x-auto rounded-2xl">
           <table className="w-full min-w-[520px] text-sm">
             <thead>
@@ -81,7 +91,7 @@ export default async function PricingPage() {
             </tbody>
           </table>
         </div>
-      </Section>
+      </Section> : null}
 
       <Section title="Every plan includes">
         <ul className="space-y-2">
@@ -94,8 +104,8 @@ export default async function PricingPage() {
       </Section>
 
       <Section title="Extra storage">
-        <p>Add space any time. You pay only for the months left.</p>
-        <div className="surface overflow-hidden rounded-2xl">
+        <p>Add space any time. You pay only for the months left.{show.storagePrices ? "" : " Ask us for a price for the space you need."}</p>
+        {show.storagePrices ? <div className="surface overflow-hidden rounded-2xl">
           <table className="w-full text-sm">
             <tbody className="divide-y divide-white/8">
               {RECHARGE_PACKS.map((p) => (
@@ -108,7 +118,7 @@ export default async function PricingPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </div> : null}
       </Section>
 
       <Section title="Good to know">

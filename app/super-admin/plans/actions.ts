@@ -6,7 +6,7 @@ import { HttpError, requireSuperAdmin } from "@/lib/auth";
 import { builtInPlan, formatInr, r2YearlyCostInr, GST_RATE, storageMargin, type TermSettings } from "@/lib/billing";
 import { q, tx } from "@/lib/db";
 import { freezePlan, lockPlanCatalog } from "@/lib/plan-versions";
-import { reloadPlanCatalog, termSettings } from "@/lib/plans";
+import { reloadPlanCatalog, termSettings, type PublicPricing } from "@/lib/plans";
 
 export type PlanActionResult = { ok: true } | { ok: false; error: string };
 
@@ -203,5 +203,23 @@ export async function saveTermSettings(input: TermSettings): Promise<PlanActionR
         d.customPer10ArInr, d.customUnlimitedArInr, d.customPerLoginInr, admin.profile.id],
     );
     await termSettings(true);
+  });
+}
+
+const PublicInput = z.object({ compare: z.boolean(), multiYear: z.boolean(), customBuilder: z.boolean(), storagePrices: z.boolean() });
+
+/** Which pricing details the public pricing page shows. */
+export async function savePublicPricing(input: PublicPricing): Promise<PlanActionResult> {
+  return run(async () => {
+    const admin = await requireSuperAdmin();
+    const d = PublicInput.parse(input);
+    await q(
+      `insert into public.billing_settings (id, public_compare, public_multi_year, public_custom_builder, public_storage_prices, updated_at, updated_by)
+       values (true, $1, $2, $3, $4, now(), $5)
+       on conflict (id) do update set public_compare = excluded.public_compare, public_multi_year = excluded.public_multi_year,
+         public_custom_builder = excluded.public_custom_builder, public_storage_prices = excluded.public_storage_prices,
+         updated_at = now(), updated_by = excluded.updated_by`,
+      [d.compare, d.multiYear, d.customBuilder, d.storagePrices, admin.profile.id],
+    );
   });
 }

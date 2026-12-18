@@ -28,6 +28,11 @@ export const COMPANY = {
   policyDate: env(process.env.NEXT_PUBLIC_COMPANY_POLICY_DATE, "5 December 2026"),
 } as const;
 
+/** A detail as it may be shown to visitors: empty while it is still a placeholder ("[…]", example.com, 00000). */
+export function shown(v: string): string {
+  return v.startsWith("[") || v.endsWith("example.com") || v.includes("00000") ? "" : v;
+}
+
 /** True while any required detail is still a placeholder — shown as a warning on the legal pages. */
 export const COMPANY_INCOMPLETE =
   COMPANY.legalName.startsWith("[") || COMPANY.address.startsWith("[") || COMPANY.email === "support@example.com" || COMPANY.phone.includes("00000");

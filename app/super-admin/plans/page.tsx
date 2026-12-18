@@ -1,18 +1,19 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/app-shell";
 import { PlansManager, type DiscountRowView, type PlanView } from "@/components/admin/plans-manager";
+import { PublicPricingCard } from "@/components/admin/public-pricing-card";
 import { TermsCard } from "@/components/admin/terms-card";
 import { requireSuperAdminPage } from "@/lib/auth";
 import { builtInPlan, PLAN_SLABS } from "@/lib/billing";
 import { q } from "@/lib/db";
-import { planCatalog, termSettings } from "@/lib/plans";
+import { planCatalog, publicPricing, termSettings } from "@/lib/plans";
 
 export const metadata: Metadata = { title: "Plans & discounts" };
 export const dynamic = "force-dynamic";
 
 export default async function PlansPage() {
   await requireSuperAdminPage();
-  const [catalog, discounts, tenants, onPlan, terms] = await Promise.all([
+  const [catalog, discounts, tenants, onPlan, terms, pricingPage] = await Promise.all([
     planCatalog(),
     q<{
       id: string;
@@ -35,6 +36,7 @@ export default async function PlansPage() {
       "select coalesce(renewal_plan_id, plan_slab_id) as plan_slab_id, count(*)::int as n from public.tenants where plan_slab_id is not null group by coalesce(renewal_plan_id, plan_slab_id)",
     ),
     termSettings(true),
+    publicPricing(),
   ]);
   const studios = Object.fromEntries(onPlan.map((r) => [r.plan_slab_id, Number(r.n)]));
 
@@ -83,6 +85,9 @@ export default async function PlansPage() {
       <PlansManager plans={plans} discounts={rows} tenants={tenants} />
       <div className="mt-6">
         <TermsCard initial={terms} />
+      </div>
+      <div className="mt-6">
+        <PublicPricingCard initial={pricingPage} />
       </div>
     </>
   );

@@ -27,33 +27,17 @@ const clock = (minutes: number) => {
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
 };
 
-/** A painted "photo": warm light on velvet, in one of a few kinds of moment, never twice the same. */
-function paint(): string {
-  const base = pick([["#2e0d3d", "#0f0516"], ["#3a1050", "#130618"], ["#45175c", "#140619"], ["#4c1a66", "#1a0722"], ["#5a1430", "#18060d"], ["#241e5e", "#0b0919"]]);
-  const warm = () => pick(["#ffd9a0", "#fff1c9", "#ffd28a", "#f7b267", "#f4cf9a", "#ffe7b8", "#e9b98a"]);
-  const angle = Math.round(between(140, 220));
-  const kind = Math.floor(Math.random() * 4);
-  const layers: string[] = [];
-  if (kind === 0) {
-    // a face in soft light
-    layers.push(`radial-gradient(${between(42, 58).toFixed(0)}% ${between(34, 46).toFixed(0)}% at ${between(30, 70).toFixed(0)}% ${between(26, 44).toFixed(0)}%, ${warm()} 0%, #8b4a86 ${between(35, 48).toFixed(0)}%, transparent 74%)`);
-  } else if (kind === 1) {
-    // fairy lights
-    for (let i = 0, n = 3 + Math.floor(Math.random() * 3); i < n; i++) {
-      const r = between(6, 13).toFixed(0);
-      layers.push(`radial-gradient(${r}% ${(+r * 0.8).toFixed(0)}% at ${between(15, 85).toFixed(0)}% ${between(15, 70).toFixed(0)}%, ${warm()} 0%, transparent 100%)`);
-    }
-    layers.push(`radial-gradient(60% 50% at 50% 85%, #6b2a8f 0%, transparent 75%)`);
-  } else if (kind === 2) {
-    // the stage: a glow below, a figure above
-    layers.push(`radial-gradient(70% 50% at 50% 100%, #c8952f 0%, transparent 70%)`, `radial-gradient(38% 28% at ${between(30, 70).toFixed(0)}% 24%, ${warm()} 0%, transparent 70%)`);
-  } else {
-    // two people close together
-    const x = between(32, 46);
-    layers.push(`radial-gradient(26% 21% at ${x.toFixed(0)}% 36%, ${warm()} 0%, transparent 100%)`, `radial-gradient(24% 19% at ${(x + between(20, 28)).toFixed(0)}% 40%, ${warm()} 0%, transparent 100%)`, `radial-gradient(80% 55% at 50% 100%, #5a1d78 0%, transparent 72%)`);
-  }
-  layers.push(`linear-gradient(${angle}deg, ${base[0]}, ${base[1]})`);
-  return layers.join(", ");
+/**
+ * A stand-in event photo: one of the night scenes rendered by scripts/event-photos.py (fairy lights, candles,
+ * sparklers, stage light, a canopy of lights). Dealt from a shuffled deck, so photos shown together never repeat
+ * until the deck runs out. Returned as a CSS background.
+ */
+const PHOTOS = 20;
+let deck: number[] = [];
+export function paint(): string {
+  if (!deck.length) deck = shuffle([...Array(PHOTOS).keys()]);
+  const n = deck.pop()! + 1;
+  return `center / cover no-repeat url(/demo/photo-${String(n).padStart(2, "0")}.webp), #1a0a22`;
 }
 
 export function newEvening(): DemoEvening {

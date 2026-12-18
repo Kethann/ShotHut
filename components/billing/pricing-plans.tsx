@@ -6,17 +6,22 @@ import { CustomPlanBuilder, DEFAULT_CUSTOM, YearPicker } from "@/components/bill
 import { arAlbumsText, customLabel, customQuote, formatInr, formatPlanStorage, termQuote, type CustomSpec, type PlanSlab, type TermSettings } from "@/lib/billing";
 import { cn } from "@/lib/utils";
 
-/** Public pricing: pick how many years, see each plan's total; or build a custom plan. */
-export function PricingPlans({ plans, terms, best, whatsapp }: { plans: PlanSlab[]; terms: TermSettings; best: string; whatsapp: string }) {
+/**
+ * Public pricing: pick how many years, see each plan's total; or build a custom plan. What shows follows the super
+ * admin's choices: the year choice only when multi-year is public, the calculator only when custom rates are public
+ * (otherwise a way to ask for a custom plan). Without a WhatsApp number the buttons go to the contact page.
+ */
+export function PricingPlans({ plans, terms, best, whatsapp, multiYear = true, customBuilder = true }: { plans: PlanSlab[]; terms: TermSettings; best: string; whatsapp: string; multiYear?: boolean; customBuilder?: boolean }) {
   const [years, setYears] = useState(1);
   const [spec, setSpec] = useState<CustomSpec>(DEFAULT_CUSTOM);
   const [customYears, setCustomYears] = useState(terms.customMinYears);
-  const wa = (text: string) => `https://wa.me/${whatsapp}?text=${encodeURIComponent(text)}`;
+  const wa = (text: string) => (whatsapp ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(text)}` : "/contact");
+  const external = whatsapp ? { target: "_blank", rel: "noopener" } : {};
   const tick = <Check className="mt-0.5 h-4 w-4 shrink-0 text-ok" />;
 
   return (
     <div className="space-y-8">
-      <YearPicker value={years} onChange={setYears} terms={terms} />
+      {multiYear ? <YearPicker value={years} onChange={setYears} terms={terms} /> : null}
       <div className="grid gap-4 pt-1 sm:grid-cols-3 sm:gap-3">
         {plans.map((s) => {
           const q = termQuote(s.priceInr * years, years, terms);
@@ -47,8 +52,7 @@ export function PricingPlans({ plans, terms, best, whatsapp }: { plans: PlanSlab
               </ul>
               <a
                 href={wa(`Hi, I'd like the ${s.label} plan for ${years} year${years === 1 ? "" : "s"} (${formatInr(q.totalInr)}).`)}
-                target="_blank"
-                rel="noopener"
+                {...external}
                 className={cn(
                   "flex h-11 items-center justify-center rounded-2xl text-sm font-semibold",
                   popular ? "bg-brand-gradient text-on-brand" : "bg-white/8 ring-1 ring-inset ring-edge hover:bg-white/12",
@@ -61,23 +65,38 @@ export function PricingPlans({ plans, terms, best, whatsapp }: { plans: PlanSlab
         })}
       </div>
 
-      <section className="surface rounded-[22px] p-5">
-        <h2 className="text-lg font-bold">Build your own plan</h2>
-        <p className="mt-1 text-sm text-white/60">
-          Choose exactly what you need, for {terms.customMinYears} years or more.
-        </p>
-        <div className="mt-4">
-          <CustomPlanBuilder spec={spec} onSpec={setSpec} years={customYears} onYears={setCustomYears} terms={terms} />
-        </div>
-        <a
-          href={wa(`Hi, I'd like a custom plan: ${customLabel(spec).replace(/^Custom · /, "")}, for ${customYears} years (${formatInr(customQuote(spec, customYears, terms).totalInr)}).`)}
-          target="_blank"
-          rel="noopener"
-          className="mt-4 flex h-11 items-center justify-center rounded-2xl bg-white/8 text-sm font-semibold ring-1 ring-inset ring-edge hover:bg-white/12"
-        >
-          Ask for this plan
-        </a>
-      </section>
+      {customBuilder ? (
+        <section className="surface rounded-[22px] p-5">
+          <h2 className="text-lg font-bold">Build your own plan</h2>
+          <p className="mt-1 text-sm text-white/60">
+            Choose exactly what you need, for {terms.customMinYears} years or more.
+          </p>
+          <div className="mt-4">
+            <CustomPlanBuilder spec={spec} onSpec={setSpec} years={customYears} onYears={setCustomYears} terms={terms} />
+          </div>
+          <a
+            href={wa(`Hi, I'd like a custom plan: ${customLabel(spec).replace(/^Custom · /, "")}, for ${customYears} years (${formatInr(customQuote(spec, customYears, terms).totalInr)}).`)}
+            {...external}
+            className="mt-4 flex h-11 items-center justify-center rounded-2xl bg-white/8 text-sm font-semibold ring-1 ring-inset ring-edge hover:bg-white/12"
+          >
+            Ask for this plan
+          </a>
+        </section>
+      ) : (
+        <section className="surface flex flex-col gap-4 rounded-[22px] p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-lg font-bold">Need something different?</h2>
+            <p className="mt-1 text-sm text-white/60">Tell us your storage, cameras and team, and we&apos;ll put together a plan for your studio.</p>
+          </div>
+          <a
+            href={wa("Hi, I'd like a custom plan for my studio.")}
+            {...external}
+            className="flex h-11 shrink-0 items-center justify-center rounded-2xl bg-white/8 px-5 text-sm font-semibold ring-1 ring-inset ring-edge hover:bg-white/12"
+          >
+            Ask for a custom plan
+          </a>
+        </section>
+      )}
     </div>
   );
 }

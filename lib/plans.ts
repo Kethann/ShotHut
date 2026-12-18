@@ -176,3 +176,43 @@ export async function termSettings(fresh = false): Promise<TermSettings> {
   }
   return terms;
 }
+
+/** What the public pricing page shows, as the super admin set it (table billing_settings). */
+export interface PublicPricing {
+  /** The table comparing the plans side by side. */
+  compare: boolean;
+  /** Buying for several years, and the discount for it. */
+  multiYear: boolean;
+  /** The custom plan calculator, which reveals the per-unit rates custom plans are priced from. */
+  customBuilder: boolean;
+  /** The price list for extra storage. */
+  storagePrices: boolean;
+}
+
+/** Until the super admin decides, rates and add-on prices stay private; the plans and their comparison are shown. */
+export const DEFAULT_PUBLIC_PRICING: PublicPricing = { compare: true, multiYear: true, customBuilder: false, storagePrices: false };
+
+interface PublicRow {
+  public_compare?: boolean | null;
+  public_multi_year?: boolean | null;
+  public_custom_builder?: boolean | null;
+  public_storage_prices?: boolean | null;
+}
+
+/** The public pricing page's switches. Falls back to the private defaults if the settings can't be read. */
+export async function publicPricing(): Promise<PublicPricing> {
+  try {
+    const x = (await q<PublicRow>("select * from public.billing_settings where id"))[0];
+    if (!x) return DEFAULT_PUBLIC_PRICING;
+    const d = DEFAULT_PUBLIC_PRICING;
+    return {
+      compare: x.public_compare ?? d.compare,
+      multiYear: x.public_multi_year ?? d.multiYear,
+      customBuilder: x.public_custom_builder ?? d.customBuilder,
+      storagePrices: x.public_storage_prices ?? d.storagePrices,
+    };
+  } catch (e) {
+    console.error("[plans] could not load pricing visibility:", e instanceof Error ? e.message : e);
+    return DEFAULT_PUBLIC_PRICING;
+  }
+}
