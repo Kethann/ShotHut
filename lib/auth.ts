@@ -2,6 +2,7 @@ import "server-only";
 import { slabById } from "@/lib/billing";
 import { syncPlanCatalog, reloadPlanCatalog } from "@/lib/plans";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { IS_LOCAL } from "@/lib/config";
@@ -32,13 +33,17 @@ async function currentUserId(): Promise<{ id: string; email: string | null } | n
   return data.user ? { id: data.user.id, email: data.user.email ?? null } : null;
 }
 
-export async function getSession(): Promise<Session | null> {
+/**
+ * Cached for the length of one request: a page, its layout and the components inside it all share
+ * a single sign-in check and profile lookup instead of each making its own trip to Supabase.
+ */
+export const getSession = cache(async (): Promise<Session | null> => {
   const user = await currentUserId();
   if (!user) return null;
   const profile = await one<Profile>("select * from public.profiles where id = $1", [user.id]);
   if (!profile) return null;
   return { userId: user.id, email: user.email ?? profile.email, profile };
-}
+});
 
 export async function loadTenant(id: string | null): Promise<Tenant | null> {
   if (!id) return null;
