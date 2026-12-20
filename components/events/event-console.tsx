@@ -128,6 +128,15 @@ export function EventConsole({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
+  // ?connect=1 (a just-created event, or a "Connect camera" link) opens camera pairing straight away. The flag is
+  // then dropped from the address, so a reload or the back button doesn't open it again.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("connect") !== "1") return;
+    setSyncOpen(true);
+    url.searchParams.delete("connect");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }, []);
   const [camCount, setCamCount] = useState<{ live: number; limit: number } | null>(null);
   const camLive = camCount?.live ?? cameras.live;
   const camLimit = camCount?.limit ?? cameras.limit;

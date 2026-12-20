@@ -136,15 +136,32 @@ test("idle motion uses fewer draws and a manual pause freezes everything", () =>
   assert.ok(Math.abs(h.uniforms.uScroll - 1) < 0.001);
   h.controller.dispose();
 });
-test("reduced motion draws a still scene and responds to live preference changes", () => {
+test("reduced motion follows the scroll calmly, moves nothing on its own, and rests when the page stops", () => {
   const h = setup({ reduced: true });
-  const count = h.draws.length;
-  h.scrollTo(900); h.advance();
-  assert.equal(h.draws.length, count); assert.equal(h.frames.size, 0);
-  h.motion.matches = false; h.motion.emit("change"); h.advance();
-  assert.ok(h.uniforms.uScroll > 0.9);
-  h.motion.matches = true; h.motion.emit("change");
-  assert.equal(h.uniforms.uScroll, 0); assert.equal(h.uniforms.uTime, 0); assert.equal(h.frames.size, 0);
+  assert.equal(h.frames.size <= 1, true);
+  h.advance(5); assert.equal(h.frames.size, 0, "nothing runs on a still page");
+  h.scrollTo(900); h.frame();
+  assert.ok(h.uniforms.uScroll > 0 && h.uniforms.uScroll < 1, "eases toward the scroll");
+  assert.deepEqual(h.uniforms.uRotation, [0, 0], "no lean");
+  h.advance(240);
+  assert.ok(Math.abs(h.uniforms.uScroll - 1) < 0.001, "lands on the scroll position");
+  assert.equal(h.uniforms.uTime, 0, "no idle drift");
+  assert.equal(h.frames.size, 0, "the loop ends once it rests");
+  h.window.emit("pointermove", { clientX: 10, clientY: 10, pointerType: "mouse" }); h.advance(30);
+  assert.deepEqual(h.uniforms.uPointer, [0, 0], "no pointer light");
+  h.motion.matches = false; h.motion.emit("change"); h.advance(30);
+  assert.ok(h.uniforms.uTime > 0, "full motion resumes when the setting changes");
+  h.motion.matches = true; h.motion.emit("change"); h.advance(240);
+  assert.equal(h.frames.size, 0);
+  h.controller.dispose();
+});
+test("resize events that don't change the canvas size don't reset it", () => {
+  const h = setup();
+  let writes = 0;
+  const { width } = h.canvas;
+  Object.defineProperty(h.canvas, "width", { get: () => width, set: () => { writes++; }, configurable: true });
+  h.window.innerHeight -= 60; h.window.emit("resize"); h.window.emit("resize");
+  assert.equal(writes, 0);
   h.controller.dispose();
 });
 test("hidden tabs stop rendering and resume without a large time jump", () => {

@@ -39,9 +39,10 @@ export function CreateEventSheet({ open, onClose, selfieReady = true }: { open: 
       const r = await createLiveEvent(f);
       if (!r.ok) return toast(r.error, "error");
       setF(start);
-      toast("Event created. Add photos or connect a camera to get started.");
+      toast("Event created. Connect a camera, or add photos, to get started.");
       onClose();
-      router.push(`/studio/events/${r.data.id}`);
+      // A new event usually starts with pairing a camera: open it with "Connect camera" already up.
+      router.push(`/studio/events/${r.data.id}?connect=1`);
     } catch {
       toast("Couldn't create the event. Check your connection and try again.", "error");
     } finally {

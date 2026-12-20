@@ -68,6 +68,63 @@ function watermarkSvg(width: number, height: number, text: string): Buffer {
   );
 }
 
+/** The same watermark as watermarkSvg (size, bottom-right corner), as a PNG for Cloudflare Images to place. */
+async function workerWatermark(width: number, height: number, text: string) {
+  const size = Math.max(14, Math.round(Math.min(width, height) * 0.035));
+  const { watermarkPng } = await import("@/lib/watermark-png");
+  const m = await watermarkPng(text, size);
+  if (!m || m.width >= width || m.height >= height) return null;
+  // The text ends `size` px from the right edge and its baseline sits `size` px above the bottom edge.
+  return { png: m.png, right: Math.max(0, size - m.pad), bottom: Math.max(0, size - (m.height - m.baseline)) };
+}
+
+const MIME_FORMAT: Record<string, string> = { "image/jpeg": "jpeg", "image/png": "png", "image/webp": "webp" };
+
+/**
+ * The 1080 px WebP preview of a camera photo (EXIF-rotated, optional watermark text) and its upright size. On a
+ * normal server sharp makes it; on Cloudflare Workers, where sharp can't load, Cloudflare Images does.
+ */
+async function makePreview(buffer: Buffer, watermarkText: string): Promise<{ fmt: { ext: string; type: string }; width: number; height: number; thumb: Buffer }> {
+  const { workerImages, cfPreview } = await import("@/lib/cf-images");
+  const images = workerImages();
+  if (images) {
+    let r: Awaited<ReturnType<typeof cfPreview>>;
+    try {
+      r = await cfPreview(images, buffer, watermarkText ? (w, h) => workerWatermark(w, h, watermarkText) : undefined);
+    } catch (e) {
+      console.error("[preview]", e);
+      throw new HttpError(415, "Not a readable image. Send JPEG, PNG or WebP.");
+    }
+    const fmt = FORMATS[MIME_FORMAT[r.format] ?? ""];
+    if (!fmt) throw new HttpError(415, "Only JPEG, PNG and WebP photos are supported.");
+    if (r.width * r.height > 120_000_000) throw new HttpError(413, "Photo resolution is too large.");
+    return { fmt, width: r.width, height: r.height, thumb: r.thumb };
+  }
+
+  const sharp = (await import("sharp")).default;
+  let meta: import("sharp").Metadata;
+  try {
+    meta = await sharp(buffer, { failOn: "error" }).metadata();
+  } catch {
+    throw new HttpError(415, "Not a readable image. Send JPEG, PNG or WebP.");
+  }
+  const fmt = meta.format ? FORMATS[meta.format] : undefined;
+  if (!fmt || !meta.width || !meta.height) throw new HttpError(415, "Only JPEG, PNG and WebP photos are supported.");
+  if (meta.width * meta.height > 120_000_000) throw new HttpError(413, "Photo resolution is too large.");
+  const rotated = (meta.orientation ?? 1) >= 5;
+  const width = rotated ? meta.height : meta.width;
+  const height = rotated ? meta.width : meta.height;
+
+  let pipeline = sharp(buffer, { failOn: "error" }).rotate().resize({ width: 1080, height: 1080, fit: "inside", withoutEnlargement: true });
+  if (watermarkText) {
+    const scale = Math.min(1, 1080 / Math.max(width, height));
+    const tw = Math.max(1, Math.round(width * scale));
+    const th = Math.max(1, Math.round(height * scale));
+    pipeline = sharp(await pipeline.toBuffer()).composite([{ input: watermarkSvg(tw, th, watermarkText), gravity: "southeast" }]);
+  }
+  return { fmt, width, height, thumb: await pipeline.webp({ quality: 82 }).toBuffer() };
+}
+
 /**
  * Stores one camera photo: SHA-256 dedup → 1080px WebP preview (EXIF-rotated, optional watermark)
  * → both files to storage → atomic quota-checked commit. Storage objects are removed again if
@@ -90,28 +147,7 @@ export async function ingestPhoto(opts: {
   const existing = await one<EventPhoto>("select * from public.event_photos where event_id = $1 and file_hash = $2", [event.id, hash]);
   if (existing) return { duplicate: true, photo: toPublic(existing, event.allow_full_res_download) };
 
-  const sharp = (await import("sharp")).default;
-  let meta: import("sharp").Metadata;
-  try {
-    meta = await sharp(buffer, { failOn: "error" }).metadata();
-  } catch {
-    throw new HttpError(415, "Not a readable image. Send JPEG, PNG or WebP.");
-  }
-  const fmt = meta.format ? FORMATS[meta.format] : undefined;
-  if (!fmt || !meta.width || !meta.height) throw new HttpError(415, "Only JPEG, PNG and WebP photos are supported.");
-  if (meta.width * meta.height > 120_000_000) throw new HttpError(413, "Photo resolution is too large.");
-  const rotated = (meta.orientation ?? 1) >= 5;
-  const width = rotated ? meta.height : meta.width;
-  const height = rotated ? meta.width : meta.height;
-
-  let pipeline = sharp(buffer, { failOn: "error" }).rotate().resize({ width: 1080, height: 1080, fit: "inside", withoutEnlargement: true });
-  if (event.watermark_enabled && opts.watermarkText) {
-    const scale = Math.min(1, 1080 / Math.max(width, height));
-    const tw = Math.max(1, Math.round(width * scale));
-    const th = Math.max(1, Math.round(height * scale));
-    pipeline = sharp(await pipeline.toBuffer()).composite([{ input: watermarkSvg(tw, th, opts.watermarkText), gravity: "southeast" }]);
-  }
-  const thumb = await pipeline.webp({ quality: 82 }).toBuffer();
+  const { fmt, width, height, thumb } = await makePreview(buffer, event.watermark_enabled ? opts.watermarkText : "");
 
   const photoId = crypto.randomUUID();
   const prefix = eventPrefix(event.tenant_id, event.id);

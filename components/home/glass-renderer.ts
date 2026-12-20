@@ -59,8 +59,13 @@ function createScene(canvas: HTMLCanvasElement): Scene | null {
         // Bound GPU work even on Retina/4K displays. The analytic edges remain smooth.
         const budget = width / height < 0.9 ? 750_000 : 1_650_000;
         const ratio = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(budget / (width * height)));
-        canvas.width = Math.max(1, Math.round(width * ratio));
-        canvas.height = Math.max(1, Math.round(height * ratio));
+        const w = Math.max(1, Math.round(width * ratio));
+        const h = Math.max(1, Math.round(height * ratio));
+        // Phones fire resize events as the address bar slides during a swipe while the canvas keeps its size.
+        // Resetting it anyway would clear it and reallocate it mid-scroll (a visible hitch); skip when unchanged.
+        if (canvas.width === w && canvas.height === h) return;
+        canvas.width = w;
+        canvas.height = h;
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.uniform2f(resolution, canvas.width, canvas.height);
       },
@@ -95,7 +100,11 @@ export function mountGlassBackdrop(canvas: HTMLCanvasElement) {
   let width = 1, height = 1, maxScroll = 0;
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const pointer = window.matchMedia("(pointer: fine)");
-  const paused = () => manualPause || motion.matches;
+  // Reduced motion (an accessibility setting, also switched on by many phones' and laptops' power-saving modes):
+  // the glass still follows the scroll, since the visitor moves it themselves, but calmly. Nothing moves on its own
+  // (no idle drift, no lean, no pointer light), and once the page stops it rests and nothing runs.
+  const calm = () => motion.matches;
+  const paused = () => manualPause;
   const readScroll = () => {
     target = Math.max(0, Math.min(maxScroll, window.scrollY)) / height;
   };
@@ -103,7 +112,7 @@ export function mountGlassBackdrop(canvas: HTMLCanvasElement) {
   // While the page moves, the glass leans into the motion by how far the eased scroll trails the real one, and it
   // settles back onto the path as soon as the page stops, so nothing builds up and nothing depends on chance.
   const draw = () => {
-    const lag = target - at;
+    const lag = calm() ? 0 : target - at;
     scene?.draw(at, elapsed, px, py, Math.tanh(lag * 1.6) * 0.72, Math.tanh(lag * 1.1) * 0.48);
   };
   const stop = () => { cancelAnimationFrame(raf); raf = 0; };
@@ -112,13 +121,21 @@ export function mountGlassBackdrop(canvas: HTMLCanvasElement) {
     if (stopped || lost || !scene || document.hidden || paused()) return;
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
-    elapsed += dt;
-    const ease = 1 - Math.exp(-dt / 0.18);
+    const still = calm();
+    if (!still) elapsed += dt;
+    const ease = 1 - Math.exp(-dt / (still ? 0.3 : 0.18));
     const moving = Math.abs(target - at) > 0.0005 || Math.abs(tx - px) + Math.abs(ty - py) > 0.005;
     at += (target - at) * ease;
     if (Math.abs(target - at) < 0.0002) at = target;
     px += (tx - px) * ease;
     py += (ty - py) * ease;
+    if (still) {
+      // Follows the scroll, then rests: the last frame lands exactly on the scroll position and the loop ends.
+      draw();
+      lastDraw = now;
+      if (moving) raf = requestAnimationFrame(tick);
+      return;
+    }
     // Scroll runs at display speed; the subtle idle movement needs only 30 fps.
     if (moving || now - lastDraw >= 32) { draw(); lastDraw = now; }
     raf = requestAnimationFrame(tick);
@@ -136,7 +153,7 @@ export function mountGlassBackdrop(canvas: HTMLCanvasElement) {
     maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
     readScroll();
     scene?.resize(width, height);
-    if (motion.matches) { at = 0; elapsed = 0; px = 0; py = 0; }
+    if (calm()) { px = 0; py = 0; tx = 0; ty = 0; }
     draw();
     wake();
   };
@@ -144,7 +161,7 @@ export function mountGlassBackdrop(canvas: HTMLCanvasElement) {
     scene = createScene(canvas);
     if (!scene) return;
     measure();
-    at = motion.matches ? 0 : target;
+    at = target;
     draw();
     canvas.dataset.ready = "true";
     wake();
@@ -154,7 +171,7 @@ export function mountGlassBackdrop(canvas: HTMLCanvasElement) {
     wake();
   };
   const onPointer = (e: PointerEvent) => {
-    if (!pointer.matches || paused() || e.pointerType === "touch") return;
+    if (!pointer.matches || paused() || calm() || e.pointerType === "touch") return;
     tx = Math.max(-1, Math.min(1, e.clientX / width * 2 - 1));
     ty = Math.max(-1, Math.min(1, 1 - e.clientY / height * 2));
     wake();
@@ -163,8 +180,10 @@ export function mountGlassBackdrop(canvas: HTMLCanvasElement) {
   const onVisibility = () => { if (document.hidden) stop(); else { readScroll(); wake(); } };
   const onMotion = () => {
     stop();
-    if (motion.matches) { at = 0; elapsed = 0; px = 0; py = 0; resetPointer(); draw(); }
-    else { readScroll(); wake(); }
+    if (calm()) { px = 0; py = 0; resetPointer(); }
+    readScroll();
+    draw();
+    wake();
   };
   const onLost = (e: Event) => {
     e.preventDefault();
