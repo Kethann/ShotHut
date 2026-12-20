@@ -110,19 +110,37 @@ async function createLocal(): Promise<Driver> {
   };
 }
 
-async function createCloud(): Promise<Driver> {
+/**
+ * On Cloudflare Workers (the OpenNext build), a connection opened while serving one request can't be used by
+ * another: reusing the shared pool fails every other request. There, each request gets its own small pool, closed
+ * once the request is done. Elsewhere (local, the VPS) one pool serves every request, as before.
+ */
+type WorkerContext = { ctx?: { waitUntil(p: Promise<unknown>): void } };
+const ON_WORKERS = typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
+const perRequest = new WeakMap<object, Promise<Driver>>();
+/** Requests on Workers run for at most 30 s of wall time after the response; close a little before that. */
+const WORKER_POOL_LIFETIME_MS = 25_000;
+
+function workerRequest(): WorkerContext | undefined {
+  return (globalThis as Record<symbol, WorkerContext | undefined>)[Symbol.for("__cloudflare-context__")];
+}
+
+async function createCloud(request?: WorkerContext): Promise<Driver> {
   const { default: postgres } = await import("postgres");
   const { serverEnv } = await import("@/lib/env");
   const sql = postgres(serverEnv.databaseUrl, {
     prepare: false, // required for Supavisor transaction mode
-    max: 5,
-    idle_timeout: 20,
+    max: request ? 3 : 5,
+    idle_timeout: request ? 5 : 20,
+    connect_timeout: 15,
     types: {
       num: { to: 20, from: [20, 1700], serialize: (x: number) => String(x), parse: (x: string) => Number(x) },
       tstz: { to: 1184, from: [1184], serialize: (x: string) => x, parse: (x: string) => isoFromPg(x) },
       date: { to: 1082, from: [1082], serialize: (x: string) => x, parse: (x: string) => x },
     },
   });
+  // A request's own pool is closed after the response, so no connection is left holding a pooler slot.
+  request?.ctx?.waitUntil(new Promise((done) => setTimeout(() => void sql.end({ timeout: 2 }).finally(() => done(undefined)), WORKER_POOL_LIFETIME_MS)));
   type Unsafe = { unsafe: (t: string, p?: never[]) => Promise<unknown> };
   const wrap = (s: Unsafe): Query => async (text, params) => (await s.unsafe(text, (params ?? []) as never[])) as never;
   return {
@@ -132,6 +150,18 @@ async function createCloud(): Promise<Driver> {
 }
 
 function driver(): Promise<Driver> {
+  const request = !IS_LOCAL && ON_WORKERS ? workerRequest() : undefined;
+  if (request) {
+    let d = perRequest.get(request);
+    if (!d) {
+      d = createCloud(request).catch((e: unknown) => {
+        perRequest.delete(request);
+        throw e;
+      });
+      perRequest.set(request, d);
+    }
+    return d;
+  }
   if (!g.__arlDb) {
     g.__arlDb = (IS_LOCAL ? createLocal() : createCloud()).catch((e: unknown) => {
       g.__arlDb = undefined;
