@@ -6,9 +6,19 @@ import { authCookieOptions, REMEMBER_COOKIE } from "@/lib/auth-persistence";
 const ROOT = (process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "localhost").toLowerCase();
 const IS_LOCAL = process.env.NEXT_PUBLIC_APP_MODE !== "cloud";
 
+// ShotHut's own addresses show the public home page. Hosting addresses (Vercel, Cloudflare Pages and Workers) are
+// always ShotHut's own: a studio's white-label domain is never one of them.
 function isPlatformHost(host: string): boolean {
   const h = host.split(":")[0]!.toLowerCase();
-  return h === ROOT || h === `www.${ROOT}` || h === "localhost" || h === "127.0.0.1" || h.endsWith(".vercel.app");
+  return (
+    h === ROOT ||
+    h === `www.${ROOT}` ||
+    h === "localhost" ||
+    h === "127.0.0.1" ||
+    h.endsWith(".vercel.app") ||
+    h.endsWith(".pages.dev") ||
+    h.endsWith(".workers.dev")
+  );
 }
 
 function toLogin(req: NextRequest, path: string) {

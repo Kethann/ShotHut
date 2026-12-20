@@ -71,7 +71,7 @@ Instrument Serif
 NPM PACKAGES (171)
 ------------------------------------------------------------------------------
 
-@aws-sdk/checksums 3.1002.8
+@aws-sdk/checksums 3.1003.0
   Licence: Apache-2.0
   Copyright: AWS SDK for JavaScript Team
   Source: https://github.com/aws/aws-sdk-js-v3
@@ -485,7 +485,7 @@ NPM PACKAGES (171)
      See the License for the specific language governing permissions and
      limitations under the License.
 
-@aws-sdk/core 3.981.3
+@aws-sdk/core 3.982.2
   Licence: Apache-2.0
   Copyright: AWS SDK for JavaScript Team
   Source: https://github.com/aws/aws-sdk-js-v3
@@ -1944,7 +1944,7 @@ NPM PACKAGES (171)
      See the License for the specific language governing permissions and
      limitations under the License.
 
-@aws-sdk/middleware-sdk-s3 3.972.93
+@aws-sdk/middleware-sdk-s3 3.972.98
   Licence: Apache-2.0
   Copyright: AWS SDK for JavaScript Team
   Source: https://github.com/aws/aws-sdk-js-v3
@@ -2984,7 +2984,7 @@ NPM PACKAGES (171)
      See the License for the specific language governing permissions and
      limitations under the License.
 
-@aws-sdk/xml-builder 3.972.44
+@aws-sdk/xml-builder 3.972.45
   Licence: Apache-2.0
   Copyright: AWS SDK for JavaScript Team
   Source: https://github.com/aws/aws-sdk-js-v3
@@ -4228,16 +4228,16 @@ NPM PACKAGES (171)
      See the License for the specific language governing permissions and  
      limitations under the License.
 
-@next/env 15.5.29
+@next/env 15.5.31
   Licence: MIT
   Copyright: Next.js Team
   Source: https://github.com/vercel/next.js
 
-@next/swc-win32-x64-msvc 15.5.29
+@next/swc-win32-x64-msvc 15.5.31
   Licence: MIT
   Source: https://github.com/vercel/next.js
 
-@smithy/core 3.42.0
+@smithy/core 3.43.3
   Licence: Apache-2.0
   Copyright: AWS Smithy Team
   Source: https://github.com/smithy-lang/smithy-typescript
@@ -8822,7 +8822,7 @@ ncp 2.0.0
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
   THE SOFTWARE.
 
-next 15.5.29
+next 15.5.31
   Licence: MIT
   Source: https://github.com/vercel/next.js
 

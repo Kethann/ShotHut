@@ -9,7 +9,14 @@ export const metadata: Metadata = { title: "Sign in" };
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string; studio?: string }> }) {
   const sp = await searchParams;
   const brand = (await resolveHostBrand((await headers()).get("host")).catch(() => null)) ?? (await brandBySlug(sp.studio).catch(() => null));
-  const accounts = IS_LOCAL ? (await import("@/lib/seed")).TEST_ACCOUNTS.map(({ email, password, label }) => ({ email, password, label })) : [];
+  // Local mode lists every test login. A live site lists them only while SHOW_TEST_ACCOUNTS=1 (temporary, for
+  // trying it out; created by scripts/seed-cloud-test-accounts.mjs), and never the super admin: its password would
+  // be on show to anyone.
+  const showCloud = !IS_LOCAL && process.env.SHOW_TEST_ACCOUNTS === "1";
+  const accounts =
+    IS_LOCAL || showCloud
+      ? (await import("@/lib/seed")).TEST_ACCOUNTS.filter((a) => IS_LOCAL || a.role !== "super_admin").map(({ email, password, label }) => ({ email, password, label }))
+      : [];
   const next = sp.next && sp.next.startsWith("/") && !/^\/[\/\\]/.test(sp.next) ? sp.next : null;
   return (
     <LoginForm

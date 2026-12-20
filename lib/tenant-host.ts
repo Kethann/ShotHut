@@ -72,7 +72,9 @@ export async function brandBySlug(slug: string | null | undefined): Promise<Host
 export async function resolveHostBrand(host: string | null): Promise<HostBrand | null> {
   const h = (host ?? "").split(":")[0]!.toLowerCase();
   const root = rootDomain();
-  if (!h || h === root || h === `www.${root}` || h === "localhost" || h === "127.0.0.1" || h.endsWith(".vercel.app")) return null;
+  // ShotHut's own addresses, hosting addresses included (same list as isPlatformHost in middleware.ts): no studio brand.
+  if (!h || h === root || h === `www.${root}` || h === "localhost" || h === "127.0.0.1") return null;
+  if (h.endsWith(".vercel.app") || h.endsWith(".pages.dev") || h.endsWith(".workers.dev")) return null;
   if (h.endsWith(`.${root}`)) {
     const sub = h.slice(0, -(root.length + 1));
     if (!sub || sub.includes(".") || RESERVED.has(sub)) return null;

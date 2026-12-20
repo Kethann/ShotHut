@@ -1,0 +1,32 @@
+// Cloudflare Workers build of ShotHut (OpenNext). Served at https://shothut.pages.dev through the Pages project in
+// deploy/cloudflare-pages, and at https://shothut.<account>.workers.dev.
+//
+//   npm run cf:deploy        build and deploy
+//
+// Server secrets (database, Supabase, R2, app keys) are Worker secrets, set with `wrangler secret bulk`; they are
+// never in this file. NEXT_PUBLIC_* values are built in from .env.production.local / .env.local at build time.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "main": ".open-next/worker.js",
+  "name": "shothut",
+  "compatibility_date": "2026-12-16",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    // Self-reference, used by OpenNext's cache. Must match the Worker name.
+    { "binding": "WORKER_SELF_REFERENCE", "service": "shothut" }
+  ],
+  "r2_buckets": [
+    // Next.js page cache (not the media bucket).
+    { "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "shothut-opennext-cache" }
+  ],
+  "images": { "binding": "IMAGES" },
+  "vars": {
+    // Temporary: lists the test logins on the sign-in page. Set to "0" (or remove) to hide them.
+    "SHOW_TEST_ACCOUNTS": "1"
+  },
+  "observability": { "enabled": true }
+}

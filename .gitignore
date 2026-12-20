@@ -20,3 +20,8 @@ platforms/shared/offline/app-url.js
 
 # AI coding tools: personal local settings (may hold secrets)
 .claude/settings.local.json
+
+# Cloudflare Workers build output (OpenNext / wrangler)
+.open-next/
+.wrangler/
+.dev.vars*

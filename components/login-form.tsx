@@ -138,7 +138,7 @@ export function LoginForm({
         <details className="group mt-7 border-t border-white/10 pt-5">
           <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md text-xs font-medium text-white/50 hover:text-white/80 [&::-webkit-details-marker]:hidden">
             <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" aria-hidden />
-            <FlaskConical className="h-3.5 w-3.5" aria-hidden /> Local test accounts
+            <FlaskConical className="h-3.5 w-3.5" aria-hidden /> Test accounts
           </summary>
           <div className="mt-4 space-y-2">
             {testAccounts.map((a) => (
