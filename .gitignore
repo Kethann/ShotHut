@@ -17,3 +17,9 @@ capacitor-shell/*.js
 .models
 platforms/shared/offline/app-url.js
 /dist/
+
+# AI coding tools: local settings and installed skills (not app code; may hold local secrets)
+.agents/
+.aider-desk/
+.claude/
+skills-lock.json
