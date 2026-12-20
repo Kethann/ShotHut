@@ -1,7 +1,7 @@
 "use client";
 import Link, { useLinkStatus } from "next/link";
 import { useState } from "react";
-import { Camera, Eye, Images, Loader2, Plus, Radio } from "lucide-react";
+import { Camera, Eye, Images, Loader2, Plus, Radio, Search, X } from "lucide-react";
 import { CreateEventSheet } from "@/components/events/create-event-sheet";
 import { PageHeader } from "@/components/app-shell";
 import { StatusRibbon } from "@/components/events/event-status";
@@ -42,12 +42,17 @@ function OpeningEvent() {
 
 export function EventsList({ events, blockReason, selfieReady = true }: { events: EventCard[]; blockReason: string | null; selfieReady?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const newButton = (
     <Button onClick={() => setOpen(true)} disabled={!!blockReason}>
       <Plus className="h-5 w-5" /> New live event
     </Button>
   );
   const liveNow = events.filter((e) => liveState(e).label === "Live").length;
+  const qNorm = query.trim().toLowerCase();
+  const shown = qNorm
+    ? events.filter((e) => [e.title, e.couple_names, e.venue_name].some((v) => v?.toLowerCase().includes(qNorm)))
+    : events;
   return (
     <>
       <PageHeader
@@ -65,8 +70,41 @@ export function EventsList({ events, blockReason, selfieReady = true }: { events
         />
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 min-[1900px]:grid-cols-4">
-            {events.map((e) => {
+          {events.length >= 4 ? (
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <label className="relative w-full max-w-xs">
+                <span className="sr-only">Search events</span>
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/45" aria-hidden />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search events, couples or venues"
+                  className="h-11 w-full rounded-full bg-white/[0.06] pl-10 pr-9 text-sm text-white placeholder:text-white/45 ring-1 ring-inset ring-white/10 focus:bg-white/[0.1] focus:outline-none"
+                />
+                {query ? (
+                  <button
+                    type="button"
+                    onClick={() => setQuery("")}
+                    aria-label="Clear event search"
+                    className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-white/55 hover:bg-white/10 hover:text-white"
+                  >
+                    <X className="h-4 w-4" aria-hidden />
+                  </button>
+                ) : null}
+              </label>
+            </div>
+          ) : null}
+          {shown.length === 0 ? (
+            <EmptyState
+              icon={<Radio className="h-7 w-7" />}
+              title="No matching events"
+              text="Try another name, couple or venue."
+              action={<Button variant="glass" size="sm" onClick={() => setQuery("")}>Clear search</Button>}
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 min-[1900px]:grid-cols-4">
+              {shown.map((e) => {
               const s = liveState(e);
               return (
                 <Link key={e.id} href={`/studio/events/${e.id}`} className="group">
@@ -106,7 +144,8 @@ export function EventsList({ events, blockReason, selfieReady = true }: { events
                 </Link>
               );
             })}
-          </div>
+            </div>
+          )}
         </>
       )}
       <CreateEventSheet open={open} onClose={() => setOpen(false)} selfieReady={selfieReady} />

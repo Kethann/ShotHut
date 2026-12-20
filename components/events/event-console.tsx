@@ -3,7 +3,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { ArrowLeft, CalendarPlus, CheckSquare, Download, Eye, FileArchive, FolderUp, HardDriveDownload, ImagePlus, Images, Pause, Pencil, Play, QrCode, Settings2, Sparkles, Trash2, Upload, Video, X } from "lucide-react";
+import { ArrowLeft, CalendarPlus, CheckSquare, Download, Eye, FileArchive, FolderUp, HardDriveDownload, ImagePlus, Images, Layers, Pause, Pencil, Play, QrCode, Settings2, Trash2, Upload, Video, X } from "lucide-react";
 import { BackupSheet } from "@/components/events/backup-sheet";
 import { rememberedAiSort, UploadChoiceSheet } from "@/components/events/upload-choice-sheet";
 import { EditEventSheet } from "@/components/events/edit-event-sheet";
@@ -437,7 +437,7 @@ export function EventConsole({
                     })
                   }
                 >
-                  <Sparkles className="h-4 w-4" /> Sort {unsorted} with AI
+                  <Layers className="h-4 w-4" /> Sort {unsorted} with AI
                 </Button>
               ) : null}
               {selecting && view === "all" ? (

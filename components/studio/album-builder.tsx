@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Eye, Images, Layers, Link2, Loader2, Plus, QrCode, Rocket, Star, Trash2, Upload, Wand2, X,
+  AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Eye, FileCheck2, Images, Layers, Link2, Loader2, Plus, QrCode, Rocket, Star, Trash2, Upload, X,
 } from "lucide-react";
 import { publishProject, saveScene, updateProjectDetails, type SceneInputT } from "@/app/studio/actions";
 import { QrShareSheet } from "@/components/qr-share";
@@ -23,6 +23,7 @@ import { loadImage } from "@/lib/vision/image";
 import { loadMindAR } from "@/lib/vision/mindar";
 import { ambiguousPairs, embedReference, loadVit, VIT_MODEL } from "@/lib/vision/vit";
 import { prepareVideo } from "@/lib/video-compress";
+import { DEFAULT_AR_VIDEO_QUALITY, type ArVideoQuality } from "@/lib/ar-video-rules";
 import { cn, errorMessage } from "@/lib/utils";
 import type { CtaKind, FeatureFlags, Project, SceneCta, SceneTarget, VitIndexFile } from "@/lib/types";
 
@@ -59,6 +60,16 @@ export function AlbumBuilder({
   const [status, setStatus] = useState(project.status);
   const [photoJob, setPhotoJob] = useState<{ done: number; total: number; label: string } | null>(null);
   const [videoJobs, setVideoJobs] = useState<Record<string, VideoJob>>({});
+  // HD 720p by default (lightest, smoothest on phones); the uploader can choose Full HD 1080p. Remembered on this device.
+  const [videoQuality, setVideoQuality] = useState<ArVideoQuality>(DEFAULT_AR_VIDEO_QUALITY);
+  useEffect(() => {
+    const saved = window.localStorage.getItem("shothut.arVideoQuality");
+    if (saved === "hd" || saved === "full_hd") setVideoQuality(saved);
+  }, []);
+  const chooseVideoQuality = (q: ArVideoQuality) => {
+    setVideoQuality(q);
+    window.localStorage.setItem("shothut.arVideoQuality", q);
+  };
   const [photoMode, setPhotoMode] = useState<"single" | "spread">("single");
   const [publishing, setPublishing] = useState<{ fraction: number; label: string } | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
@@ -215,7 +226,7 @@ export function AlbumBuilder({
         });
       try {
         setJob({ label: "Reading video…", fraction: 0 });
-        const prepared = await prepareVideo(file, { onProgress: (f, label) => setJob({ label, fraction: f }) });
+        const prepared = await prepareVideo(file, { quality: videoQuality, onProgress: (f, label) => setJob({ label, fraction: f }) });
         setJob({ label: "Uploading…", fraction: 0 });
         const asset = await uploadAsset({
           projectId: project.id,
@@ -238,7 +249,7 @@ export function AlbumBuilder({
         setJob(null);
       }
     },
-    [blockReason, locked, persist, project.id, router, toast],
+    [blockReason, locked, persist, project.id, router, toast, videoQuality],
   );
 
   const removeVideo = async (t: SceneTarget) => {
@@ -521,11 +532,33 @@ export function AlbumBuilder({
       {step === 3 && !is360 ? (
         <div className="space-y-4">
           <Card className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="flex-1">
+            <div className="flex-1 space-y-2">
               <p className="font-bold">{videosDone} of {targets.length} photos have a video</p>
+              <div role="radiogroup" aria-label="Video quality" className="inline-flex rounded-2xl border border-white/10 bg-white/[0.04] p-1 text-sm">
+                {([
+                  ["hd", "HD 720p", "Smoothest on phones"],
+                  ["full_hd", "Full HD 1080p", "Sharper, more data"],
+                ] as const).map(([q, label, hint]) => (
+                  <button
+                    key={q}
+                    type="button"
+                    role="radio"
+                    aria-checked={videoQuality === q}
+                    disabled={locked || Object.keys(videoJobs).length > 0}
+                    onClick={() => chooseVideoQuality(q)}
+                    className={cn(
+                      "flex flex-col items-start rounded-xl px-3 py-1.5 text-left transition-colors disabled:opacity-50",
+                      videoQuality === q ? "bg-white/12 text-white" : "text-white/60 hover:text-white",
+                    )}
+                  >
+                    <span className="font-semibold">{label}</span>
+                    <span className="text-xs text-white/50">{hint}</span>
+                  </button>
+                ))}
+              </div>
             </div>
             <label className={cn("bg-brand-gradient text-on-brand flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 text-[15px] font-semibold", locked && "pointer-events-none opacity-50")}>
-              <Wand2 className="h-4 w-4" /> Bulk match by filename
+              <FileCheck2 className="h-4 w-4" /> Bulk match by filename
               <input type="file" multiple accept="video/*" className="sr-only" onChange={(e) => { if (e.target.files) void bulkMatch(e.target.files); e.target.value = ""; }} />
             </label>
           </Card>

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Images, Sparkles } from "lucide-react";
+import { Images, Layers } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
@@ -52,7 +52,7 @@ export function UploadChoiceSheet({
   const options = [
     {
       ai: true,
-      icon: Sparkles,
+      icon: Layers,
       title: "Sort with AI",
       hint: faceSearch
         ? "Groups by person and moment, picks the best shots and sets aside blurry ones. Guests can find themselves with a selfie."

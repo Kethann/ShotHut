@@ -2,39 +2,40 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { ChevronDown } from "lucide-react";
 import { LEGAL_LINKS } from "@/components/legal/legal-links";
-import { cn } from "@/lib/utils";
+import styles from "./legal-layout.module.css";
 
-/** Policy pages: one scrolling row on phones (the current page scrolled into view), wrapping rows on wider screens. */
+const MAIN = LEGAL_LINKS.filter((link) => link.href === "/pricing" || link.href === "/contact");
+const POLICIES = LEGAL_LINKS.filter((link) => ["/privacy", "/terms", "/refunds"].includes(link.href));
+const MORE = LEGAL_LINKS.filter((link) => link.href === "/licenses" || link.href === "/delete-account");
+
+/** Keep the top navigation focused on the two useful next steps. */
 export function LegalNav() {
   const path = usePathname();
-  const row = useRef<HTMLElement>(null);
+  return (
+    <nav aria-label="Information pages" className={styles.nav}>
+      {MAIN.map((link) => <Link key={link.href} href={link.href} aria-current={path === link.href ? "page" : undefined}>{link.label}</Link>)}
+    </nav>
+  );
+}
+
+/** Policies remain easy to reach without taking over the page header. */
+export function LegalPolicyNav() {
+  const path = usePathname();
+  const more = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
-    const nav = row.current;
-    const on = nav?.querySelector<HTMLElement>("[aria-current=page]");
-    if (!nav || !on || nav.scrollWidth <= nav.clientWidth) return;
-    // Centre the current page's pill without moving the page itself.
-    nav.scrollLeft = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
+    if (more.current) more.current.open = false;
   }, [path]);
   return (
-    <nav
-      ref={row}
-      aria-label="Pages"
-      className="-mx-5 flex gap-1.5 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
-    >
-      {LEGAL_LINKS.map((l) => {
-        const on = path === l.href;
-        return (
-          <Link
-            key={l.href}
-            href={l.href}
-            aria-current={on ? "page" : undefined}
-            className={cn("h-10 shrink-0 rounded-full px-4 text-sm font-semibold leading-10 transition active:scale-95", on ? "bg-white text-ink-950" : "bg-white/6 text-white/65 hover:bg-white/10 hover:text-white")}
-          >
-            {l.label}
-          </Link>
-        );
-      })}
+    <nav aria-label="Policies and information" className={styles.policies}>
+      {POLICIES.map((link) => <Link key={link.href} href={link.href} aria-current={path === link.href ? "page" : undefined}>{link.label}</Link>)}
+      <details ref={more} className={styles.more}>
+        <summary>More <ChevronDown size={13} strokeWidth={1.7} aria-hidden /></summary>
+        <div>
+          {MORE.map((link) => <Link key={link.href} href={link.href} aria-current={path === link.href ? "page" : undefined}>{link.label}</Link>)}
+        </div>
+      </details>
     </nav>
   );
 }

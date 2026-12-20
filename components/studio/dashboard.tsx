@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import {
-  AlertTriangle, Bell, CalendarClock, Eye, HardDrive, Images, LayoutGrid, MessageCircle, MoreHorizontal, Plus, RefreshCw, ScanLine, Square, Trash2, Wallet,
+  AlertTriangle, Bell, CalendarClock, Eye, HardDrive, Images, LayoutGrid, MessageCircle, MoreHorizontal, Plus, RefreshCw, ScanLine, Search, Square, Trash2, Wallet, X,
 } from "lucide-react";
 import { deleteProject, extendProjectExpiry, markNotificationsRead, whatsappReminder } from "@/app/studio/actions";
 import { PageHeader } from "@/components/app-shell";
@@ -44,7 +44,11 @@ export function StudioDashboard({
   notifications: CreatorNotification[];
   insights: InsightSummary;
 }) {
+  const router = useRouter();
+  const toast = useToast();
+  const [markingRead, startMarkRead] = useTransition();
   const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = useState("");
   const [large, setLarge] = useState(false);
   useEffect(() => setLarge(localStorage.getItem("arl.albums.large") === "1"), []);
   const toggleLarge = () =>
@@ -64,7 +68,12 @@ export function StudioDashboard({
     }
   }, [alerts.length]);
 
-  const shown = projects.filter((p) => filter === "all" || expiryBucket(p.expires_at) === filter);
+  const qNorm = query.trim().toLowerCase();
+  const shown = projects.filter((p) => {
+    if (filter !== "all" && expiryBucket(p.expires_at) !== filter) return false;
+    if (!qNorm) return true;
+    return [p.title, p.client_name, p.sub_client_name].some((v) => v?.toLowerCase().includes(qNorm));
+  });
   const pct = usagePercent(tenant.used, tenant.limit);
   const scans = projects.reduce((s, p) => s + p.total_scans, 0);
   const planDays = daysUntil(tenant.subscriptionEnd);
@@ -112,9 +121,20 @@ export function StudioDashboard({
         <Card className="mt-3">
           <div className="mb-2 flex items-center justify-between">
             <p className="flex items-center gap-2 text-sm font-semibold"><Bell className="h-4 w-4 text-[var(--brand)]" /> {notifications.length} new alert{notifications.length > 1 ? "s" : ""}</p>
-            <form action={async () => { await markNotificationsRead(); }}>
-              <button className="text-xs font-semibold text-white/55 hover:text-white">Mark all read</button>
-            </form>
+            <button
+              type="button"
+              disabled={markingRead}
+              onClick={() =>
+                startMarkRead(async () => {
+                  const r = await markNotificationsRead();
+                  if (!r.ok) return toast(r.error, "error");
+                  router.refresh();
+                })
+              }
+              className="text-xs font-semibold text-white/55 hover:text-white disabled:opacity-50"
+            >
+              {markingRead ? "Clearing…" : "Mark all read"}
+            </button>
           </div>
           <ul className="space-y-1.5">
             {notifications.slice(0, 4).map((n) => (
@@ -124,15 +144,40 @@ export function StudioDashboard({
         </Card>
       ) : null}
 
-      <div className="mb-3 mt-9 flex items-end justify-between gap-3">
+      <div className="mb-3 mt-9 flex flex-wrap items-end justify-between gap-3">
         <h2 className="font-display text-[28px] leading-none md:text-[32px]">Your albums</h2>
-        <button
-          onClick={toggleLarge}
-          aria-pressed={large}
-          className="inline-flex h-10 items-center gap-2 rounded-full bg-white/[0.06] px-3.5 text-sm font-semibold text-white/75 ring-1 ring-inset ring-white/10 transition hover:bg-white/[0.1] active:scale-95"
-        >
-          {large ? <LayoutGrid className="h-4 w-4" /> : <Square className="h-4 w-4" />} {large ? "Compact" : "Bigger photos"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {projects.length >= 4 ? (
+            <label className="relative">
+              <span className="sr-only">Search albums</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/45" aria-hidden />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search albums or clients"
+                className="h-10 w-48 rounded-full bg-white/[0.06] pl-9 pr-8 text-sm text-white placeholder:text-white/45 ring-1 ring-inset ring-white/10 focus:bg-white/[0.1] focus:outline-none sm:w-56"
+              />
+              {query ? (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="Clear album search"
+                  className="absolute right-1.5 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-white/55 hover:bg-white/10 hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              ) : null}
+            </label>
+          ) : null}
+          <button
+            onClick={toggleLarge}
+            aria-pressed={large}
+            className="inline-flex h-10 items-center gap-2 rounded-full bg-white/[0.06] px-3.5 text-sm font-semibold text-white/75 ring-1 ring-inset ring-white/10 transition hover:bg-white/[0.1] active:scale-95"
+          >
+            {large ? <LayoutGrid className="h-4 w-4" /> : <Square className="h-4 w-4" />} {large ? "Compact" : "Bigger photos"}
+          </button>
+        </div>
       </div>
       <div className="no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4">
         {FILTERS.map((f) => {
@@ -155,8 +200,14 @@ export function StudioDashboard({
         <EmptyState
           icon={<Images className="h-7 w-7" />}
           title={projects.length ? "Nothing here" : "Create your first AR album"}
-          text={projects.length ? "No albums match this filter." : "Add photos, attach a video to each, and print the QR."}
-          action={!projects.length ? <ButtonLink href="/studio/projects/new"><Plus className="h-4 w-4" /> New album</ButtonLink> : undefined}
+          text={projects.length ? (qNorm ? "No albums match that search." : "No albums match this filter.") : "Add photos, attach a video to each, and print the QR."}
+          action={
+            !projects.length ? (
+              <ButtonLink href="/studio/projects/new"><Plus className="h-4 w-4" /> New album</ButtonLink>
+            ) : qNorm ? (
+              <Button variant="glass" size="sm" onClick={() => setQuery("")}>Clear search</Button>
+            ) : undefined
+          }
         />
       ) : (
         <div className={cn("grid grid-cols-1 gap-3", large ? "lg:grid-cols-2 min-[1900px]:grid-cols-3" : "sm:grid-cols-2 xl:grid-cols-3 min-[1900px]:grid-cols-4")}>

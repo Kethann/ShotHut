@@ -1,45 +1,85 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw, X, ZoomIn } from "lucide-react";
 import { newEvening, type DemoEvening } from "@/lib/home-demo";
+import { lockScroll } from "@/lib/scroll-lock";
+import styles from "./live-demo.module.css";
 
-/**
- * The hero's live gallery, telling how ShotHut works in one loop: photos arrive live, a guest uploads a selfie, the
- * gallery looks for them, finds their photos and sorts them to the top of their gallery. Every loop is a new
- * celebration: new names, occasion, city, times, photos, and a different guest found in a different number of
- * photos. It is presented as a resin invitation plaque: a wavy edge set with pearls, dried flowers in two corners,
- * names in gold script. It plays only while on screen; with reduced motion the steps change by fading.
- */
-const STEPS = [2900, 2000, 1900, 2100, 3300]; // ms, before a little randomness
-
-/** Resin colours the plaque is poured in (light, middle, deep); a new one after each run of the story. */
+const STEPS = [2900, 2000, 1900, 2100, 3300];
+const CONTROLS = [
+  { label: "Live photos", step: 0 },
+  { label: "Selfie match", step: 3 },
+  { label: "Your gallery", step: 4 },
+] as const;
 const RESINS = [
-  ["#c8657e", "#9d3b59", "#6c203c"], // wine rose
-  ["#4f9c82", "#2a6b56", "#123f33"], // emerald
-  ["#5a74b8", "#334c8c", "#14214a"], // midnight blue
-  ["#9a7bd0", "#6a4aa6", "#3a2462"], // lavender
-  ["#4a9aa3", "#277079", "#0f3a42"], // teal
-  ["#c47a5a", "#9a4a32", "#5a2414"], // terracotta
+  ["#c8657e", "#9d3b59", "#6c203c"],
+  ["#4f9c82", "#2a6b56", "#123f33"],
+  ["#5a74b8", "#334c8c", "#14214a"],
+  ["#9a7bd0", "#6a4aa6", "#3a2462"],
+  ["#4a9aa3", "#277079", "#0f3a42"],
+  ["#c47a5a", "#9a4a32", "#5a2414"],
 ] as const;
 
-export function LiveDemo({ first, left }: { first: DemoEvening; left?: ReactNode }) {
+/** Self-contained invitation card: simulated arrivals, selfie matching, and sorting.
+ * Can be placed in any layout; every instance has independent playback and SVG IDs. */
+export function LiveDemo({ first, className = "" }: { first: DemoEvening; className?: string }) {
+  const prefix = `gallery-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const [evening, setEvening] = useState(first);
-  const [resin, setResin] = useState(0);
+  const [resin, setResin] = useState(1);
   const [step, setStep] = useState(0);
   const [loop, setLoop] = useState(0);
+  const [selection, setSelection] = useState(0);
+  // A complete, shaped card is present in server HTML, before measurement or JS.
+  const [size, setSize] = useState({ w: 400, h: 520 });
+  const shape = useMemo(() => drawPlaque(size.w, size.h, prefix), [size, prefix]);
   const [count, setCount] = useState(first.total);
   const [visible, setVisible] = useState(false);
+  const [tabVisible, setTabVisible] = useState(true);
   const [calm, setCalm] = useState(false);
+  const [paused, setPaused] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [selected, setSelected] = useState<number | null>(null);
   const card = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   const cells = useRef<(HTMLElement | null)[]>([]);
   const before = useRef<DOMRect[] | null>(null);
+  const arrived = useRef(new Set<string>());
+  const playing = visible && tabVisible && !paused && selected === null;
   const found = evening.photos.filter((p) => p.you).length;
 
-  useEffect(() => setCalm(window.matchMedia("(prefers-reduced-motion: reduce)").matches), []);
+  useLayoutEffect(() => {
+    const el = card.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.offsetWidth, h = el.offsetHeight;
+      if (w <= 0 || h <= 0) return;
+      setSize((s) => Math.abs(s.w - w) < 1 && Math.abs(s.h - h) < 1 ? s : { w, h });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
-  // Play only while the card is on screen (on phones it sits below the fold: the story starts when it is seen).
+  useEffect(() => {
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => {
+      setCalm(preference.matches);
+      if (preference.matches) setPaused(true);
+    };
+    sync();
+    preference.addEventListener("change", sync);
+    return () => preference.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    const sync = () => setTabVisible(!document.hidden);
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, []);
+
   useEffect(() => {
     const el = card.current;
     if (!el) return;
@@ -49,156 +89,155 @@ export function LiveDemo({ first, left }: { first: DemoEvening; left?: ReactNode
   }, []);
 
   useEffect(() => {
-    if (!visible || leaving) return;
+    if (!playing || leaving) return;
     const id = window.setTimeout(() => {
       if (step === 3) before.current = cells.current.map((c) => c?.getBoundingClientRect() ?? new DOMRect());
-      if (step === STEPS.length - 1) setLeaving(true); // let this celebration fade before the next one comes in
+      if (step === STEPS.length - 1) setLeaving(true);
       else setStep(step + 1);
-    }, (STEPS[step] ?? 2000) * (0.9 + Math.random() * 0.25));
+    }, STEPS[step] ?? 2000);
     return () => window.clearTimeout(id);
-  }, [step, visible, leaving]);
+  }, [step, playing, leaving, loop, selection]);
 
-  // The hand-over between celebrations: once the old photos and names have faded, the next ones arrive.
   useEffect(() => {
-    if (!leaving) return;
+    if (!leaving || !playing) return;
     const id = window.setTimeout(() => {
       const next = newEvening();
-      setResin((r) => (r + 1 + Math.floor(Math.random() * (RESINS.length - 1))) % RESINS.length); // never the same twice
+      arrived.current.clear();
+      setResin((r) => (r + 1 + Math.floor(Math.random() * (RESINS.length - 1))) % RESINS.length);
       setEvening(next);
       setCount(next.total);
       setStep(0);
       setLoop((n) => n + 1);
       setLeaving(false);
-    }, calm ? 500 : 900);
+    }, calm ? 0 : 900);
     return () => window.clearTimeout(id);
-  }, [leaving, calm]);
+  }, [leaving, calm, playing]);
 
-  // The gallery's photo count ticks up as each new photo lands.
   useEffect(() => {
-    if (!visible) return;
-    const ids = evening.photos.map((p) => window.setTimeout(() => setCount((c) => c + 1 + Math.floor(Math.random() * 3)), 520 + p.arrive * 170));
+    if (!playing) return;
+    const ids = evening.photos.filter((p) => !arrived.current.has(p.id)).map((p) => window.setTimeout(() => {
+      arrived.current.add(p.id);
+      setCount((c) => c + 1);
+    }, 520 + p.arrive * 170));
     return () => ids.forEach((id) => window.clearTimeout(id));
-  }, [evening, visible]);
+  }, [evening, playing, loop]);
 
-  // The sorting slide: each photo starts where it was and glides to its new place.
   useLayoutEffect(() => {
     const was = before.current;
     before.current = null;
     if (!was || calm) return;
-    cells.current.forEach((c, i) => {
+    const animations = cells.current.flatMap((c, i) => {
       const from = was[i];
-      if (!c || !from) return;
+      if (!c || !from) return [];
       const to = c.getBoundingClientRect();
       const dx = from.left - to.left, dy = from.top - to.top;
-      if (Math.abs(dx) + Math.abs(dy) < 1) return;
-      c.animate(
-        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: `translate(${dx * 0.5}px, ${dy * 0.5}px) scale(1.04)`, offset: 0.5 }, { transform: "none" }],
-        { duration: 1100, easing: "cubic-bezier(0.45, 0, 0.2, 1)" },
-      );
+      if (Math.abs(dx) + Math.abs(dy) < 1) return [];
+      return [c.animate(
+        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }],
+        { duration: 850, easing: "cubic-bezier(0.45, 0, 0.2, 1)" },
+      )];
     });
+    return () => animations.forEach((animation) => animation.cancel());
   }, [step, calm]);
 
+  useEffect(() => {
+    if (selected !== null && dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, [selected]);
+
+  const viewingPhoto = selected !== null;
+  useEffect(() => {
+    if (viewingPhoto) return lockScroll();
+  }, [viewingPhoto]);
+
+  const chooseStep = (next: number) => {
+    before.current = cells.current.map((c) => c?.getBoundingClientRect() ?? new DOMRect());
+    setLeaving(false);
+    setStep(next);
+    // Selecting a step restarts its timer, even when it is already selected.
+    // Only an explicit pause (or reduced motion) stops automatic playback.
+    setSelection((n) => n + 1);
+  };
+  const replay = () => {
+    arrived.current.clear();
+    before.current = null;
+    setStep(0);
+    setCount(evening.total);
+    setLeaving(false);
+    setLoop((n) => n + 1);
+    setPaused(false);
+  };
+  const closePhoto = () => dialog.current?.close();
   const photos = evening.photos;
   const order = step === 4 ? [...photos.keys()].sort((a, b) => Number(photos[b]!.you) - Number(photos[a]!.you) || a - b) : [...photos.keys()];
-  const caption = ["New photos arrive live", "A guest uploads a selfie", "Looking for them…", `${found} photos found`, "Sorted to the top of their gallery"][step];
-
-  const yours = photos.filter((p) => p.you).slice(0, 3);
+  const caption = ["New photos arrive live", "A guest adds a selfie", "Finding their moments…", `${found} photos found`, "Your moments, all together"][step];
+  const activeControl = step === 0 ? 0 : step < 4 ? 3 : 4;
+  const selectedPhoto = selected === null ? null : photos[selected];
 
   return (
-    <div className="hero-stage grid gap-10 lg:grid-cols-[minmax(0,1fr)_460px_minmax(0,1fr)] lg:gap-8">
-      {/* left: what a studio gets, then the album card (passed in from the page, so it stays server-rendered) */}
-      <div className="stage-in order-2 lg:order-1" style={{ ["--d" as string]: "420ms" }}>{left}</div>
-
-      <div className="stage-in order-1 lg:order-2" style={{ ["--d" as string]: "160ms" }}>
-    <div className="relative mx-auto w-full max-w-[460px]" aria-hidden>
-      <div ref={card} className="demo plaque" data-step={step} data-leaving={leaving || undefined}>
-        <Plaque resin={RESINS[resin]!} layer="back" />
-        <div className="relative px-8 pb-7 pt-8">
-          <div className="mb-4 min-w-0">
-            <p key={`t${loop}`} className="plaque-names demo-caption truncate pr-12">{evening.title}</p>
-            <div className="mt-0.5 flex items-center justify-between gap-3">
-              <p key={`e${loop}`} className="demo-caption min-w-0 truncate font-display text-[15px] italic text-[#fbe9d8]">{evening.event}</p>
-              <p className="flex shrink-0 flex-col items-end gap-1 text-[11px] text-[#fbe9d8]/85">
-                <span className="live-badge"><span className="live-dot" />Live</span>
-                <span className="tabular-nums">{count.toLocaleString("en-IN")} photos</span>
-              </p>
+    <div className={`${styles.root} ${className}`} role="region" aria-label="Interactive gallery demo" data-paused={!playing || undefined}>
+      <p className="sr-only">A preview with sample photos. Choose a step to explore, or play the whole story. Select any photo to enlarge it.</p>
+      <div ref={card} id={`${prefix}-gallery`} className={`demo plaque ${styles.card}`} data-drawn data-step={step} data-leaving={leaving && playing || undefined}>
+        <Plaque resin={RESINS[resin]!} layer="back" prefix={prefix} size={size} shape={shape} />
+        <div className={styles.content}>
+          <div className={styles.cardHeading}>
+            <p key={`t${loop}`} className={`plaque-names demo-caption ${styles.names}`}>{evening.title}</p>
+            <div className={styles.eventRow}>
+              <p key={`e${loop}`} className={`demo-caption ${styles.event}`}>{evening.event}</p>
+              <div className={styles.liveStatus}>
+                <span className="live-badge"><span className="live-dot" aria-hidden />Live</span>
+                <span>{count.toLocaleString("en-IN")} photos</span>
+              </div>
             </div>
           </div>
-
-          <div className="relative grid grid-cols-3 gap-2" key={loop}>
-            <span className="sheet-scan" />
-            {photos.map((p, i) => (
-              <figure
-                key={p.id}
-                ref={(el) => { cells.current[i] = el; }}
-                className="demo-frame"
-                data-you={p.you || undefined}
-                style={{ order: order.indexOf(i), ["--i" as string]: p.arrive }}
-              >
-                <div className="sheet-photo" style={{ background: p.paint }} />
-                <figcaption className="mt-1 text-[10px] tabular-nums text-[#fbe9d8]/70">{p.t}</figcaption>
-              </figure>
-            ))}
+          <div className={styles.grid} key={loop}>
+            <span className="sheet-scan" aria-hidden />
+            {order.map((i) => {
+              const p = photos[i]!;
+              return (
+                <figure key={p.id} ref={(el) => { cells.current[i] = el; }} className="demo-frame" data-you={p.you || undefined} style={{ ["--i" as string]: p.arrive }}>
+                  <button type="button" className={styles.photoButton} aria-label={`View demo photo taken at ${p.t}`} onClick={() => setSelected(i)}>
+                    <span className="sheet-photo" style={{ background: p.paint }} />
+                    <span className={styles.zoomHint} aria-hidden><ZoomIn size={15} strokeWidth={1.8} /></span>
+                    {p.you && step >= 3 && <span className={styles.youBadge}>You</span>}
+                  </button>
+                  <figcaption className={styles.time}>{p.t}</figcaption>
+                </figure>
+              );
+            })}
           </div>
-
-          <div className="plaque-panel mt-3.5 rounded-2xl px-3.5 py-3">
-            <div className="flex gap-1 lg:hidden">
-              {STEPS.map((_, i) => <span key={i} className="demo-seg" data-on={i <= step || undefined} />)}
-            </div>
-            <div className="mt-2.5 flex h-7 items-center gap-2.5 lg:mt-0">
-              <span className="demo-selfie" style={{ background: evening.selfie }} data-on={step >= 1 || undefined} />
-              <span key={step} className="demo-caption truncate text-[13px] font-medium" data-gold={step >= 3 || undefined}>{caption}</span>
-            </div>
+          <div className={`plaque-panel ${styles.panel}`}>
+            <span className="demo-selfie" style={{ background: evening.selfie }} data-on={step >= 1 || undefined} aria-hidden />
+            <p key={step} className={`demo-caption ${styles.caption}`} data-gold={step >= 3 || undefined} aria-live={paused ? "polite" : "off"}>{caption}</p>
           </div>
         </div>
-        <Plaque resin={RESINS[resin]!} layer="front" />
+        <Plaque resin={RESINS[resin]!} layer="front" prefix={prefix} size={size} shape={shape} />
       </div>
-
-      <div className="demo-toast absolute -bottom-6 -right-2 flex lg:hidden items-center gap-2.5 rounded-2xl bg-[#fff8ec] px-3.5 py-2.5 text-[#2a0a0c] shadow-[0_18px_40px_-12px_rgb(0_0_0/0.6)] sm:-right-6" data-on={step >= 3 || undefined}>
-        <span className="grid h-8 w-8 place-items-center rounded-full text-xs font-bold text-white transition-colors duration-700" style={{ background: RESINS[resin]![1] }}>{found}</span>
-        <span className="text-[13px] leading-tight">
-          <b className="block font-semibold">Photos of you</b>
-          found from one selfie
-        </span>
-      </div>
-    </div>
-      </div>
-
-      {/* right: where the story is, then the photos it found, stacked like contact prints */}
-      <div className="stage-in order-3 hidden flex-col items-start justify-between gap-8 lg:flex" style={{ ["--d" as string]: "560ms" }} aria-hidden>
-        {/* The story's steps, engraved like the distance scale on a lens's focus ring: the ring turns to bring the
-            step playing now to the gold index mark; the rest stay readable, dimmed, above and below it. */}
-        <div className="focus-scale">
-          <span className="focus-grip" />
-          <span className="focus-index" />
-          <ol className="focus-ring" style={{ ["--step" as string]: step }}>
-            {STEP_NAMES.map((name, i) => (
-              <li key={name} data-on={i === step || undefined}>
-                <span className="focus-no">{i + 1}</span>
-                <span className="focus-name">{name}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-        <div className="found-stack flex flex-col items-start gap-2.5 self-end" key={`y${loop}`} data-leaving={leaving || undefined}>
-          <p className="found-label" data-on={step >= 3 || undefined}>Found from one selfie</p>
-          {yours.map((p, i) => (
-            <div key={p.id} className="found-card" data-on={step >= 3 || undefined} style={{ ["--i" as string]: i }}>
-              <span className="found-photo" style={{ background: p.paint }} />
-              <span className="min-w-0 text-[12px] leading-tight">
-                <b className="block font-semibold text-white/90">{p.t}</b>
-                <span className="text-white/55">You, in this one</span>
-              </span>
-              <span className="found-go"><ArrowUpRight className="h-3.5 w-3.5" /></span>
-            </div>
+      <div className={styles.controls}>
+        <div className={styles.steps} role="group" aria-label="Demo steps">
+          {CONTROLS.map(({ label, step: target }) => (
+            <button type="button" key={target} aria-controls={`${prefix}-gallery`} aria-pressed={activeControl === target} onClick={() => chooseStep(target)}>{label}</button>
           ))}
         </div>
+        <div className={styles.playback}>
+          <button type="button" onClick={() => { setLeaving(false); setPaused((p) => !p); }} aria-label={paused ? "Play demo" : "Pause demo"} title={paused ? "Play demo" : "Pause demo"}>{paused ? <Play size={16} strokeWidth={1.8} aria-hidden /> : <Pause size={16} strokeWidth={1.8} aria-hidden />}</button>
+          <button type="button" onClick={replay} aria-label="Replay demo" title="Replay demo"><RotateCcw size={16} strokeWidth={1.8} aria-hidden /></button>
+        </div>
       </div>
+      <dialog ref={dialog} className={styles.viewer} onClose={() => setSelected(null)} onClick={(e) => { if (e.target === e.currentTarget) closePhoto(); }} onKeyDown={(e) => {
+        if (e.key === "ArrowLeft") setSelected((i) => i === null ? null : (i + photos.length - 1) % photos.length);
+        if (e.key === "ArrowRight") setSelected((i) => i === null ? null : (i + 1) % photos.length);
+      }} aria-label="Demo photo preview">
+        <div className={styles.viewerHeader}><span>{evening.title}<small>Sample gallery · {selectedPhoto?.t}</small></span><button type="button" onClick={closePhoto} aria-label="Close photo preview" autoFocus><X size={20} /></button></div>
+        <div className={styles.viewerPhoto} role="img" aria-label={`Celebration scene at ${selectedPhoto?.t ?? ""}`} style={{ background: selectedPhoto?.paint }} />
+        <div className={styles.viewerNav}>
+          <button type="button" aria-label="Previous photo" onClick={() => setSelected((i) => i === null ? null : (i + photos.length - 1) % photos.length)}><ChevronLeft size={19} /></button>
+          <span>{(selected ?? 0) + 1} / {photos.length}</span>
+          <button type="button" aria-label="Next photo" onClick={() => setSelected((i) => i === null ? null : (i + 1) % photos.length)}><ChevronRight size={19} /></button>
+        </div>
+      </dialog>
     </div>
   );
 }
-
-const STEP_NAMES = ["Photos arrive live", "A guest takes a selfie", "Looking for them", "Their photos found", "Sorted to the top"];
 
 /** A small seeded random, so the plaque's edge and flowers are the same piece every time it is drawn. */
 function seeded(seed: number) {
@@ -214,106 +253,93 @@ function seeded(seed: number) {
  * The plaque, drawn to the card's real size: a rounded panel whose edge waves like poured resin, a row of pearls set
  * along that edge, and clusters of dried flowers, leaves, baby's breath and pearls in two opposite corners.
  */
-function Plaque({ resin, layer }: { resin: readonly [string, string, string]; layer: "back" | "front" }) {
-  const box = useRef<SVGSVGElement>(null);
-  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
-
-  useEffect(() => {
-    const el = box.current?.parentElement;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => {
-      const r = e?.contentRect;
-      if (r) setSize((s) => (s && Math.abs(s.w - r.width) < 1 && Math.abs(s.h - r.height) < 1 ? s : { w: r.width, h: r.height }));
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  const shape = size ? drawPlaque(size.w, size.h) : null;
-  // Until it is drawn (before the page's script runs), the card shows a plain resin panel from the CSS instead.
-  useEffect(() => {
-    if (layer === "back") box.current?.parentElement?.toggleAttribute("data-drawn", !!shape);
-  }, [shape, layer]);
+function Plaque({ resin, layer, prefix, size, shape }: {
+  resin: readonly [string, string, string];
+  layer: "back" | "front";
+  prefix: string;
+  size: { w: number; h: number };
+  shape: ReturnType<typeof drawPlaque>;
+}) {
   // The flowers are glued on top of the plaque, over everything in it, with a little shadow beneath them.
   if (layer === "front") {
     return (
-      <svg ref={box} className="plaque-flowers pointer-events-none absolute inset-0 z-10 h-full w-full overflow-visible" aria-hidden>
-        {shape?.flowers}
+      <svg viewBox={`0 0 ${size.w} ${size.h}`} preserveAspectRatio="none" className="plaque-flowers pointer-events-none absolute inset-0 z-10 h-full w-full overflow-visible" aria-hidden>
+        {shape.flowers}
       </svg>
     );
   }
   return (
-    <svg ref={box} className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden>
+    <svg viewBox={`0 0 ${size.w} ${size.h}`} preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden>
       <defs>
-        <linearGradient id="resin" x1="0" y1="0" x2="0.35" y2="1">
+        <linearGradient id={`${prefix}-resin`} x1="0" y1="0" x2="0.35" y2="1">
           {/* the colour blends to the next resin (style, so CSS can transition it) */}
           <stop offset="0" className="resin-stop" style={{ stopColor: resin[0] }} />
           <stop offset="0.5" className="resin-stop" style={{ stopColor: resin[1] }} />
           <stop offset="1" className="resin-stop" style={{ stopColor: resin[2] }} />
         </linearGradient>
-        <radialGradient id="gloss" cx="0.22" cy="0.12" r="0.75">
+        <radialGradient id={`${prefix}-gloss`} cx="0.22" cy="0.12" r="0.75">
           <stop offset="0" stopColor="#fff" stopOpacity="0.3" />
           <stop offset="0.45" stopColor="#fff" stopOpacity="0.06" />
           <stop offset="1" stopColor="#fff" stopOpacity="0" />
         </radialGradient>
-        <radialGradient id="pearl" cx="0.35" cy="0.32" r="0.7">
+        <radialGradient id={`${prefix}-pearl`} cx="0.35" cy="0.32" r="0.7">
           <stop offset="0" stopColor="#ffffff" />
           <stop offset="0.45" stopColor="#f4ece6" />
           <stop offset="1" stopColor="#c9b5ae" />
         </radialGradient>
-        <radialGradient id="glint">
+        <radialGradient id={`${prefix}-glint`}>
           <stop offset="0" stopColor="#fff" />
           <stop offset="0.35" stopColor="#fff6dc" stopOpacity="0.85" />
           <stop offset="1" stopColor="#ffe2a8" stopOpacity="0" />
         </radialGradient>
-        <clipPath id="plaque-clip">{shape && <path d={shape.edge} />}</clipPath>
+        <clipPath id={`${prefix}-plaque-clip`}><path d={shape.edge} /></clipPath>
         {/* marbling: slow white veils drawn through the resin as it was poured */}
-        <filter id="resin-veins" x="0" y="0" width="100%" height="100%">
+        <filter id={`${prefix}-resin-veins`} x="0" y="0" width="100%" height="100%">
           <feTurbulence type="fractalNoise" baseFrequency="0.006 0.018" numOctaves="4" seed="7" />
           <feColorMatrix values="0 0 0 0 1  0 0 0 0 0.95  0 0 0 0 0.92  2.6 0 0 0 -1.25" />
         </filter>
         {/* the fine, uneven surface of cured resin */}
-        <filter id="resin-grain" x="0" y="0" width="100%" height="100%">
+        <filter id={`${prefix}-resin-grain`} x="0" y="0" width="100%" height="100%">
           <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3" />
           <feColorMatrix type="saturate" values="0" />
         </filter>
         {/* gold leaf: a metallic face that catches the light along one side */}
-        <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={`${prefix}-leaf`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#fff3c4" />
           <stop offset="0.35" stopColor="#e9c46a" />
           <stop offset="0.7" stopColor="#b8862f" />
           <stop offset="1" stopColor="#f6dc95" />
         </linearGradient>
-        <filter id="plaque-shadow" x="-10%" y="-10%" width="120%" height="125%">
+        <filter id={`${prefix}-plaque-shadow`} x="-10%" y="-10%" width="120%" height="125%">
           <feDropShadow dx="0" dy="14" stdDeviation="16" floodColor="#12030a" floodOpacity="0.55" />
         </filter>
       </defs>
-      {shape && (
+      {
         <>
-          <path d={shape.edge} fill="url(#resin)" filter="url(#plaque-shadow)" />
-          <g clipPath="url(#plaque-clip)">
-            <rect width={size!.w} height={size!.h} filter="url(#resin-veins)" opacity="0.28" style={{ mixBlendMode: "soft-light" }} />
-            <rect width={size!.w} height={size!.h} filter="url(#resin-grain)" opacity="0.16" style={{ mixBlendMode: "overlay" }} />
+          <path d={shape.edge} fill={`url(#${prefix}-resin)`} filter={`url(#${prefix}-plaque-shadow)`} />
+          <g clipPath={`url(#${prefix}-plaque-clip)`}>
+            <rect width={size.w} height={size.h} filter={`url(#${prefix}-resin-veins)`} opacity="0.28" style={{ mixBlendMode: "soft-light" }} />
+            <rect width={size.w} height={size.h} filter={`url(#${prefix}-resin-grain)`} opacity="0.16" style={{ mixBlendMode: "overlay" }} />
             {shape.flakes.map((f, i) => (
-              <polygon key={i} points={f.points} fill="url(#leaf)" opacity={f.o} />
+              <polygon key={i} points={f.points} fill={`url(#${prefix}-leaf)`} opacity={f.o} />
             ))}
           </g>
-          <path d={shape.edge} fill="url(#gloss)" />
+          <path d={shape.edge} fill={`url(#${prefix}-gloss)`} />
           <path d={shape.edge} fill="none" stroke="#ffe9ef" strokeOpacity="0.35" strokeWidth="1.2" />
           {shape.pearls.map((p, i) => (
             <g key={i}>
               <circle cx={p.x + 0.5} cy={p.y + 1} r={p.r} fill="#3c0a1c" fillOpacity="0.35" />
-              <circle cx={p.x} cy={p.y} r={p.r} fill="url(#pearl)" />
-              {p.glint && <circle className="pearl-glint" cx={p.x} cy={p.y} r={p.r * 3.2} fill="url(#glint)" style={p.glint} />}
+              <circle cx={p.x} cy={p.y} r={p.r} fill={`url(#${prefix}-pearl)`} />
+              {p.glint && <circle className="pearl-glint" cx={p.x} cy={p.y} r={p.r * 3.2} fill={`url(#${prefix}-glint)`} style={p.glint} />}
             </g>
           ))}
         </>
-      )}
+      }
     </svg>
   );
 }
 
-function drawPlaque(w: number, h: number) {
+function drawPlaque(w: number, h: number, prefix: string) {
   const rnd = seeded(20261217);
   const m = 12, r = 30;
   // walk around a rounded rectangle, noting each point and the way out from it
@@ -403,7 +429,7 @@ function drawPlaque(w: number, h: number) {
     }
     for (let i = 0; i < 8; i++) {
       const p = at();
-      items.push(<circle key={`${key}p${i}`} cx={p.x} cy={p.y} r={2.6 + rnd()} fill="url(#pearl)" />);
+      items.push(<circle key={`${key}p${i}`} cx={p.x} cy={p.y} r={2.6 + rnd()} fill={`url(#${prefix}-pearl)`} />);
     }
     return items;
   };

@@ -6,7 +6,7 @@ import { createCornerFrame, createParticles, createVideoMaterial, disposeObject,
 import { reportTelemetry } from "@/lib/telemetry-client";
 import { cachedArrayBuffer, cachedJson, pruneCache } from "@/lib/viewer-cache";
 import { rectify } from "@/lib/vision/image";
-import { loadMindAR, type MindController, type MindUpdate } from "@/lib/vision/mindar";
+import { loadMindAR, type MindController, type MindImageLib, type MindUpdate } from "@/lib/vision/mindar";
 import { prepareReference, RECT_SIDE, verifyExactPhoto, type Reference } from "@/lib/vision/verify";
 import { loadVit, VIT_MODEL } from "@/lib/vision/vit";
 import type { Pt } from "@/lib/vision/homography";
@@ -98,10 +98,22 @@ export class ArEngine {
   private frameCanvas = document.createElement("canvas");
   private raf = 0;
   private lastEmit = 0;
+  private emittedEmpty = true;
+  /** Whether the last frame drew anything; an empty scene is drawn once (to clear) and then skipped. */
+  private drewSomething = true;
   private disposed = false;
   private layout = { vw: 0, vh: 0, cw: 0, ch: 0 };
   private onResize = () => this.resize();
   private clock = new THREE.Clock();
+  private lib: MindImageLib | null = null;
+  private trackerGeneration = 0;
+  private inputSize = { w: 0, h: 0 };
+  private rotateTimer = 0;
+  // The camera picture changes shape a moment after the phone turns; wait for it to settle before rebuilding.
+  private onCameraResize = () => {
+    window.clearTimeout(this.rotateTimer);
+    this.rotateTimer = window.setTimeout(() => this.rebuildTrackerIfRotated(), 250);
+  };
 
   constructor(manifest: ViewerManifest, container: HTMLDivElement, camVideo: HTMLVideoElement, player: HTMLVideoElement, cb: EngineCallbacks) {
     this.manifest = manifest;
@@ -197,13 +209,16 @@ export class ArEngine {
   // ---------------------------------------------------------------------------
   // Start: MindAR controller (maxTrack 3) + Three.js scene
   // ---------------------------------------------------------------------------
-  async start(): Promise<void> {
-    const lib = await loadMindAR();
-    const vw = this.camVideo.videoWidth;
-    const vh = this.camVideo.videoHeight;
+  /**
+   * Builds the tracker for the camera picture's current size. MindAR reads frames at a fixed input size, so when the
+   * phone turns and the picture's width and height swap, it is rebuilt (see rebuildTrackerIfRotated).
+   */
+  private createController(lib: MindImageLib): [number, number][] {
+    const generation = ++this.trackerGeneration;
+    this.inputSize = { w: this.camVideo.videoWidth, h: this.camVideo.videoHeight };
     this.controller = new lib.Controller({
-      inputWidth: vw,
-      inputHeight: vh,
+      inputWidth: this.inputSize.w,
+      inputHeight: this.inputSize.h,
       maxTrack: 3,
       // MindAR's own filter smooths the 16 matrix numbers one by one (skews the rotation):
       // a huge cutoff turns it into a pass-through and StabilizedPoseTracker does the smoothing.
@@ -212,10 +227,46 @@ export class ArEngine {
       warmupTolerance: 5,
       // Lost quickly here; the 450 ms hysteresis hold decides when the page really hides.
       missTolerance: 3,
-      onUpdate: (d) => this.onMindUpdate(d),
+      // Updates still in flight from a tracker that was replaced are ignored.
+      onUpdate: (d) => {
+        if (generation === this.trackerGeneration) this.onMindUpdate(d);
+      },
     });
-    const { dimensions } = this.controller.addImageTargetsFromBuffer(this.mindBuffer!);
-    this.mindBuffer = null; // free RAM; MindAR keeps its own copy
+    // A copy each time: the tracker may hand the buffer to its worker, and a rebuild needs it again.
+    return this.controller.addImageTargetsFromBuffer(this.mindBuffer!.slice(0)).dimensions;
+  }
+
+  /** The phone turned: the camera picture changed shape, so the tracker starts again at the new size. */
+  private rebuildTrackerIfRotated(): void {
+    if (this.disposed || !this.controller || !this.lib) return;
+    const { videoWidth: w, videoHeight: h } = this.camVideo;
+    if (!w || !h || (w === this.inputSize.w && h === this.inputSize.h)) return;
+    try {
+      this.controller.stopProcessVideo();
+      this.controller.dispose?.();
+    } catch {
+      /* already stopped */
+    }
+    this.targets.forEach((t, i) => {
+      if (!t.visible) return;
+      t.visible = false;
+      t.missing = false;
+      t.anchor.visible = false;
+      t.pose.reset();
+      t.glide.reset();
+      t.lock.reset();
+      this.onTargetLost(i); // a playing video docks on screen and keeps playing while the page is found again
+    });
+    this.createController(this.lib);
+    this.resize();
+    this.controller?.processVideo(this.camVideo);
+  }
+
+  async start(): Promise<void> {
+    const lib = await loadMindAR();
+    this.lib = lib;
+    const dimensions = this.createController(lib);
+    this.camVideo.addEventListener("resize", this.onCameraResize);
 
     try {
       this.renderer = new THREE.WebGLRenderer({
@@ -227,7 +278,9 @@ export class ArEngine {
       reportTelemetry("webgl_init_failed", String(e), this.manifest.project.id);
       throw new Error("3D isn't available on this device. You can still watch all moments below.");
     }
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // Sharp on good phones; on budget phones (4 GB or less) a little lower, which keeps frames smooth and the phone cool.
+    const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, memory > 4 ? 2 : 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     const canvas = this.renderer.domElement;
     canvas.style.position = "absolute";
@@ -269,8 +322,8 @@ export class ArEngine {
     this.resize();
     window.addEventListener("resize", this.onResize);
     this.cb.onProgress(0.85, "Warming up AR…");
-    this.controller.dummyRun(this.camVideo);
-    this.controller.processVideo(this.camVideo);
+    this.controller?.dummyRun(this.camVideo);
+    this.controller?.processVideo(this.camVideo);
     this.cb.onProgress(1, "Ready");
 
     // Load the ViT in the background; verification waits for it briefly when needed.
@@ -356,6 +409,7 @@ export class ArEngine {
 
   private onTargetFound(i: number): void {
     const t = this.targets[i]!;
+    this.preloadVideo(i);
     if (t.state === "ok" && performance.now() - t.verifiedAt < VERIFIED_STICKY_MS) {
       if (this.playing.index === i && this.playing.mode === "pip" && !this.pinned) this.attachToAnchor(i, "ar");
       return;
@@ -466,6 +520,15 @@ export class ArEngine {
     const now = performance.now();
     if (now - this.lastEmit < 66) return; // ~15 fps is plenty for overlays
     this.lastEmit = now;
+    // Nothing in view, and the overlay already knows it: skip, so the page doesn't re-render 15 times a second
+    // while the guest is still pointing the camera around.
+    if (!this.targets.some((t) => t.visible)) {
+      if (this.emittedEmpty) return;
+      this.emittedEmpty = true;
+      this.cb.onTargets([]);
+      return;
+    }
+    this.emittedEmpty = false;
     const { cw, ch } = this.layout;
     const out: TargetView[] = [];
     this.targets.forEach((t, i) => {
@@ -484,6 +547,18 @@ export class ArEngine {
       });
     });
     this.cb.onTargets(out);
+  }
+
+  /**
+   * A page was just found: start fetching its video while the photo is still being checked, so playback begins the
+   * moment it is confirmed instead of waiting for the network then. Never interrupts a video that is playing.
+   */
+  private preloadVideo(i: number): void {
+    const url = this.sceneTargets[i]?.video_url;
+    if (!url || this.playing.playing || this.player.currentSrc.endsWith(url)) return;
+    this.player.preload = "auto";
+    this.player.src = url;
+    this.player.load();
   }
 
   private autoPlayIfSingle(): void {
@@ -509,11 +584,13 @@ export class ArEngine {
       this.videoMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.videoMaterial);
       this.videoMesh.renderOrder = 1;
     }
-    if (this.playing.index !== i || !this.player.currentSrc.endsWith(target.video_url)) {
+    // Already loading or loaded (preloaded when the page was found): keep it, so playback starts at once.
+    if (!this.player.currentSrc.endsWith(target.video_url)) {
+      this.player.preload = "auto";
       this.player.src = target.video_url;
-      this.player.loop = true;
       this.player.load();
     }
+    this.player.loop = true;
     const tr = this.targets[i];
     const mode: PlayMode = tr?.visible && tr.state === "ok" && !this.pinned ? "ar" : "pip";
     this.attachToAnchor(i, mode);
@@ -633,13 +710,20 @@ export class ArEngine {
       m.uniforms.fade!.value = Math.min(1, (m.uniforms.fade!.value as number) + dt * 1.5);
     }
     this.renderMultiPhotoSpreadSelector();
-    this.renderer?.render(this.scene, this.camera);
+    // While no page is in view the 3D layer is empty: clear it once, then leave the GPU free (cooler phone, steadier
+    // tracking) until a page is found again.
+    const anything = this.targets.some((t) => t.visible);
+    if (anything || this.drewSomething) this.renderer?.render(this.scene, this.camera);
+    this.drewSomething = anything;
   };
 
   dispose(): void {
     this.disposed = true;
     cancelAnimationFrame(this.raf);
+    window.clearTimeout(this.rotateTimer);
     window.removeEventListener("resize", this.onResize);
+    this.camVideo.removeEventListener("resize", this.onCameraResize);
+    this.mindBuffer = null;
     try {
       this.controller?.stopProcessVideo();
       this.controller?.dispose?.();

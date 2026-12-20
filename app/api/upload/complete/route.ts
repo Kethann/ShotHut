@@ -10,7 +10,7 @@ import { clearUploadReservation } from "@/lib/upload-reservations";
 export const runtime = "nodejs";
 
 /**
- * AR videos must fit the album limits (lib/ar-video-rules.ts): H.264, up to 1080p, moderate bitrate.
+ * AR videos must fit the album limits (lib/ar-video-rules.ts): H.264, up to 1080p (720p by default, Full HD if the uploader chooses it), moderate bitrate.
  * The album builder compresses to fit; this stops anything that skipped it. Reads only the header.
  */
 async function checkArVideo(store: Awaited<ReturnType<typeof storage>>, key: string, size: number): Promise<string | null> {

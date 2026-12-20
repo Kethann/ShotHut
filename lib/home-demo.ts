@@ -23,7 +23,8 @@ const shuffle = <T,>(list: readonly T[]): T[] => {
   return a;
 };
 const clock = (minutes: number) => {
-  const h = Math.floor(minutes / 60) % 24, m = Math.round(minutes % 60);
+  const whole = Math.round(minutes);
+  const h = Math.floor(whole / 60) % 24, m = whole % 60;
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
 };
 

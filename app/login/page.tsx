@@ -10,7 +10,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const brand = (await resolveHostBrand((await headers()).get("host")).catch(() => null)) ?? (await brandBySlug(sp.studio).catch(() => null));
   const accounts = IS_LOCAL ? (await import("@/lib/seed")).TEST_ACCOUNTS.map(({ email, password, label }) => ({ email, password, label })) : [];
-  const next = sp.next && sp.next.startsWith("/") && !sp.next.startsWith("//") ? sp.next : null;
+  const next = sp.next && sp.next.startsWith("/") && !/^\/[\/\\]/.test(sp.next) ? sp.next : null;
   return (
     <LoginForm
       next={next}

@@ -1,0 +1,53 @@
+.backdrop {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  height: 100lvh;
+  overflow: hidden;
+  pointer-events: none;
+  background: #100719;
+  contain: strict;
+}
+.still, .canvas, .veil { position: absolute; inset: 0; width: 100%; height: 100%; }
+.still { background: #100719 url('/backgrounds/glass-plum.webp') center / cover no-repeat; }
+.canvas { display: block; opacity: 0; transition: opacity 700ms ease; }
+.canvas[data-ready] { opacity: 1; }
+.veil {
+  background: radial-gradient(ellipse 65% 58% at 12% 44%, #0d06152e, transparent 80%), linear-gradient(180deg, #0c06131a, transparent 22%, #0c06131a);
+}
+.motion {
+  position: fixed;
+  z-index: 19;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 15px;
+  border: 1px solid #dfc8ed26;
+  border-radius: 999px;
+  color: #e0cde0;
+  background: #170d20e6;
+  box-shadow: 0 4px 20px #05020826;
+  font-size: 10px;
+  cursor: pointer;
+  transition: border-color 180ms, color 180ms;
+}
+@media (hover: hover) and (pointer: fine) { .motion:hover { color: #f3d3a2; border-color: #edcf9970; } }
+.motion:active { color: #f3d3a2; border-color: #edcf9970; }
+.motion:focus-visible { outline: 2px solid #edcf99; outline-offset: 4px; }
+.backdrop:not(:has(.canvas[data-ready])) + .motion { display: none; }
+@media (max-aspect-ratio: 4/5) {
+  .still { background-image: url('/backgrounds/glass-plum-tall.webp'); }
+}
+@media (max-width: 599px) {
+  .motion { width: 44px; padding: 0; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); }
+  .motion span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .canvas { transition: none; }
+  .motion { display: none; }
+}
+@media (forced-colors: active) { .backdrop, .motion { display: none; } }

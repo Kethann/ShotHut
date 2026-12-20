@@ -221,10 +221,14 @@ test("AR: still page barely moves, moving page follows", () => {
 });
 
 // ---------- AR video rules + MP4 reader ----------
-test("AR videos: 1080p up to 3 minutes, 720p after", () => {
-  assert.equal(rules.videoTargetFor(120).maxShortSide, 1080);
+test("AR videos: HD 720p by default, Full HD 1080p when chosen, lighter for long clips", () => {
+  assert.equal(rules.videoTargetFor(120).maxShortSide, 720);
   assert.equal(rules.videoTargetFor(181).maxShortSide, 720);
   assert.ok(rules.videoTargetFor(400).bitrate < rules.videoTargetFor(60).bitrate);
+  assert.equal(rules.videoTargetFor(120, "full_hd").maxShortSide, 1080);
+  assert.equal(rules.videoTargetFor(400, "full_hd").maxShortSide, 1080);
+  assert.ok(rules.videoTargetFor(400, "full_hd").bitrate < rules.videoTargetFor(60, "full_hd").bitrate);
+  assert.ok(rules.videoTargetFor(60, "full_hd").bitrate <= rules.AR_VIDEO.maxBitrate);
 });
 
 test("MP4 header reader: size, length, codec; header at start or end", () => {

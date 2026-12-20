@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { CalendarDays, Download, Sparkles, Users } from "lucide-react";
+import { CalendarDays, Download, Layers, Users } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
 import { formatBytes } from "@/lib/billing";
 import type { BackupMode } from "@/lib/backup-plan";
@@ -13,8 +13,8 @@ interface BackupInfo {
   parts: { part: number; files: number; bytes: number }[];
 }
 
-const LAYOUTS: { mode: BackupMode; icon: typeof Sparkles; title: string; hint: string }[] = [
-  { mode: "moments", icon: Sparkles, title: "By moment", hint: "A folder per part of the day. Blurry and duplicate shots go in a Review folder." },
+const LAYOUTS: { mode: BackupMode; icon: typeof Layers; title: string; hint: string }[] = [
+  { mode: "moments", icon: Layers, title: "By moment", hint: "A folder per part of the day. Blurry and duplicate shots go in a Review folder." },
   { mode: "people", icon: Users, title: "By person", hint: "A folder per person, bride and groom first." },
   { mode: "date", icon: CalendarDays, title: "By date", hint: "One folder per day, nothing else." },
 ];

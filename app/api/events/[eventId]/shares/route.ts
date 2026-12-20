@@ -5,6 +5,7 @@ import { one, pgRaised, q } from "@/lib/db";
 import { isUuid } from "@/lib/live";
 import { eventStudioById } from "@/lib/photo-download";
 import { studioPublicBase } from "@/lib/public-url";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
@@ -16,6 +17,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ eventId: strin
   try {
     const { eventId } = await ctx.params;
     if (!isUuid(eventId)) throw new HttpError(404, "Event not found.");
+    if (!(await rateLimit(`shares:${clientIp(req)}`, 30, 10 * 60_000)))
+      throw new HttpError(429, "Too many share links created. Wait a few minutes and try again.");
     const studio = await eventStudioById(eventId);
     if (!studio) throw new HttpError(404, "Event not found.");
     const session = await getSession();

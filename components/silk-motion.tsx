@@ -26,6 +26,8 @@ export function SilkBackdrop() {
 
   // The backdrop that fills the screen on this page: the deepest .app-bg as wide as the window.
   useEffect(() => {
+    // The homepage owns its glass scene. Other routes keep their existing silk.
+    if (pathname === "/") return;
     const frame = requestAnimationFrame(() => {
       const all = Array.from(document.querySelectorAll<HTMLElement>(".app-bg"));
       const full = all.filter((el) => el.getBoundingClientRect().width >= window.innerWidth * 0.9 && !el.closest(".theme-clean_light"));
@@ -34,7 +36,7 @@ export function SilkBackdrop() {
     return () => cancelAnimationFrame(frame);
   }, [pathname]);
 
-  return host ? createPortal(<Layers key={pathname} host={host} />, host) : null;
+  return pathname !== "/" && host ? createPortal(<Layers key={pathname} host={host} />, host) : null;
 }
 
 /**
@@ -67,8 +69,15 @@ function Layers({ host }: { host: HTMLElement }) {
   // colour that fades in as the page reaches it, so the cloth changes colour gradually, never at a line.
   const [sections] = useState(() => Array.from(document.querySelectorAll<HTMLElement>("[data-mood]")));
   const moods = useRef<(HTMLDivElement | null)[]>([]);
-  const [calm] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [calm, setCalm] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [fine] = useState(() => window.matchMedia("(pointer: fine)").matches);
+
+  useEffect(() => {
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setCalm(preference.matches);
+    preference.addEventListener("change", sync);
+    return () => preference.removeEventListener("change", sync);
+  }, []);
 
   useEffect(() => {
     if (!folds || !shine || !gold || !far || !near) return;
@@ -115,6 +124,9 @@ function Layers({ host }: { host: HTMLElement }) {
       // scroll, so the cloth seems to sit between them, as in a photograph taken wide open.
       far.style.transform = `translate3d(${(x * 0.5).toFixed(2)}px, ${(-p * farTravel + behind * 0.6).toFixed(2)}px, 0)`;
       near.style.transform = `translate3d(${(-x * 0.8).toFixed(2)}px, ${(-p * nearTravel + behind * 1.7).toFixed(2)}px, 0)`;
+      if (calm) {
+        for (const layer of [folds, gold, shine, far, near]) layer.style.transform = "none";
+      }
       // Colour: a reading line that runs from mid-screen at the top of the page to the very bottom at its end, so
       // the last section (often the footer) still gets its turn. Each section's colour fades in over about two thirds of a
       // screen of scrolling as it arrives, following the cloth's own smoothed scroll.
@@ -133,6 +145,7 @@ function Layers({ host }: { host: HTMLElement }) {
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
       const target = window.scrollY;
+      if (calm) { at = target; speed = 0; draw(); return; }
       // A damped spring, in small steps so it stays steady even when a frame runs late.
       const n = Math.ceil(dt / 0.008);
       const h = dt / n;

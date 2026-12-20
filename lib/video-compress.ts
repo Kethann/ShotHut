@@ -2,12 +2,13 @@
 /**
  * In-browser video preparation with FFmpeg.wasm (single-thread core: no special headers needed).
  * Every AR video ends up within lib/ar-video-rules.ts (the upload check refuses anything else):
- *  - Already H.264 MP4, ≤1080p, moderate bitrate → fast remux with `-movflags +faststart` (seconds).
- *  - Otherwise (HEVC / MOV, 4K, 60 fps heavy files…) → H.264 ≤1080p, ≤30 fps, capped bitrate, AAC,
+ * The uploader picks the quality: HD 720p (default, best for phones) or Full HD 1080p.
+ *  - Already H.264 MP4 within that size, moderate bitrate → fast remux with `-movflags +faststart` (seconds).
+ *  - Otherwise (HEVC / MOV, 4K, 60 fps heavy files…) → H.264 at that size, ≤30 fps, capped bitrate, AAC,
  *    `+faststart` so playback starts before the file has finished downloading.
  */
 import type { FFmpeg } from "@ffmpeg/ffmpeg";
-import { AR_VIDEO, videoTargetFor, type VideoTarget } from "@/lib/ar-video-rules";
+import { AR_VIDEO, videoTargetFor, type ArVideoQuality, type VideoTarget } from "@/lib/ar-video-rules";
 import { mp4InfoFromFile } from "@/lib/mp4-info";
 
 const CORE = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm";
@@ -66,12 +67,12 @@ const MAX_INPUT_BYTES = 1.5 * 1024 ** 3;
 
 export async function prepareVideo(
   file: File,
-  opts: { onProgress?: (f: number, label: string) => void } = {},
+  opts: { quality?: ArVideoQuality; onProgress?: (f: number, label: string) => void } = {},
 ): Promise<PreparedVideo> {
-  if (file.size > MAX_INPUT_BYTES) throw new Error("Video is larger than 1.5 GB. Please export a shorter or 1080p version first.");
+  if (file.size > MAX_INPUT_BYTES) throw new Error("Video is larger than 1.5 GB. Please export a shorter or smaller version first.");
   const info = await probeVideo(file);
   if (info.duration > AR_VIDEO.maxSeconds) throw new Error(`Videos can be up to ${AR_VIDEO.maxSeconds / 60} minutes long. Please trim it first.`);
-  const target = videoTargetFor(info.duration);
+  const target = videoTargetFor(info.duration, opts.quality);
   const maxH = target.maxShortSide;
   const shortSide = Math.min(info.width, info.height);
   const isMp4 = file.type === "video/mp4" || /\.mp4$/i.test(file.name);
@@ -103,6 +104,8 @@ export async function prepareVideo(
           "-i", inName,
           "-vf", `scale='if(gt(iw,ih),-2,min(${maxH},iw))':'if(gt(iw,ih),min(${maxH},ih),-2)'`,
           "-fpsmax", String(AR_VIDEO.maxFps),
+          // A keyframe every 2 s: playback starts and loops instantly when a page is found, with no stall.
+          "-g", "60", "-keyint_min", "30",
           "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
           "-maxrate", String(target.bitrate), "-bufsize", String(target.bitrate * 2),
           // High profile, level 4.0, 4:2:0: plays in hardware on practically every phone made since 2013
@@ -113,7 +116,7 @@ export async function prepareVideo(
         ]
       : ["-i", inName, "-c", "copy", "-movflags", "+faststart", outName];
     const code = await ff.exec(args);
-    if (code !== 0) throw new Error("Video processing failed. Try exporting the video as MP4 (H.264) at 1080p.");
+    if (code !== 0) throw new Error("Video processing failed. Try exporting the video as MP4 (H.264) first.");
     const data = await ff.readFile(outName);
     const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
     return { blob: new Blob([bytes.slice().buffer], { type: "video/mp4" }), mode: needsTranscode ? "transcode" : "remux", target };

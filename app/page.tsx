@@ -1,178 +1,161 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Play, ScanLine } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, Camera, Check, Fingerprint, LogIn, MessageCircle, Play, QrCode, ScanLine } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { LiveDemo } from "@/components/home/live-demo";
-import { OccasionWall } from "@/components/home/occasion-wall";
+import { MobileMenu } from "@/components/home/mobile-menu";
+import { GlassBackdrop } from "@/components/home/glass-backdrop";
 import { RecentAlbums } from "@/components/recent-albums";
 import { SiteFooter } from "@/components/site-footer";
-import { ButtonLink } from "@/components/ui/button";
-import { newEvening, paint } from "@/lib/home-demo";
+import { newEvening } from "@/lib/home-demo";
+import styles from "./home.module.css";
 
 export const metadata: Metadata = {
-  title: { absolute: "ShotHut: live galleries and AR albums for photo studios" },
-  description: "Share event photos, help guests find their moments, and bring printed albums to life. Live galleries and AR albums under your studio's name.",
+  title: { absolute: "ShotHut — every moment, beautifully shared" },
+  description: "Live photo galleries, selfie photo discovery, and printed albums that play video. A beautiful home for every moment, under your studio’s name.",
 };
 export const dynamic = "force-dynamic";
 
-/** What a studio gets, read down the hero's left edge like the specification of a lens. */
-const FACTS = [
-  { big: "Live", small: "Photos reach guests during the event" },
-  { big: "No app", small: "Guests join from one QR code" },
-  { big: "Your brand", small: "Your studio's name on every gallery" },
-  { big: "AR albums", small: "Printed pages that play video" },
-];
-
-// The life of one event's photos, in order: this is a real sequence, so it is numbered.
-const MOMENTS = [
-  { when: "On the night", title: "Share the moment", text: "One QR opens your live event gallery. Guests need no account." },
-  { when: "The morning after", title: "Find your people", text: "A selfie finds every photo a guest is in, and sorts them to the top." },
-  { when: "Years later", title: "Bring prints to life", text: "Scan a printed album page to play the video behind it." },
-];
-
-/**
- * The collage's prints: [column, row, columns spanned, rows spanned] on a 4 × 4 grid that is laid at an angle. The
- * first is the guest's own photo, lifted out of the sheet in the middle.
- */
-const TILES = [
-  [2, 2, 2, 2], [1, 1, 1, 1], [2, 1, 2, 1], [4, 1, 1, 2], [1, 2, 1, 2], [4, 3, 1, 2], [1, 4, 2, 1], [3, 4, 1, 1],
+const FEATURES = [
+  { icon: QrCode, number: "01", title: "One scan. Everyone’s in.", text: "Share a QR. Guests open the gallery in their browser, right at the event.", className: "share" },
+  { icon: Fingerprint, number: "02", title: "Their photos find them.", text: "One selfie brings a guest’s moments to the top. Less searching, more keeping.", className: "find" },
+  { icon: Camera, number: "03", title: "Your work. Your name.", text: "Your logo, colours, and studio identity. A gallery that feels like you.", className: "brand" },
 ] as const;
 
 export default function Home() {
-  const tiles = TILES.map(() => paint());
+  const first = newEvening();
 
   return (
-    <div className="relative min-h-dvh overflow-x-clip safe-top">
-      <header className="home-bar sticky top-0 z-30">
-        <div className="mx-auto grid max-w-[1240px] grid-cols-[1fr_auto] items-center gap-3 px-5 py-3 sm:px-8 md:grid-cols-[1fr_auto_1fr]">
-          <Link href="/" className="flex items-center gap-2.5 justify-self-start" aria-label="ShotHut home">
-            <BrandMark className="h-9 w-9" />
-            <span className="font-display text-2xl leading-none">ShotHut</span>
+    <div className={`${styles.home} safe-top`}>
+      <GlassBackdrop />
+      <a href="#main" className={styles.skipLink}>Skip to content</a>
+      <header className={styles.header}>
+        <div className={styles.headerInner}>
+          <Link href="/" className={styles.wordmark} aria-label="ShotHut home">
+            <BrandMark className="h-8 w-8" />
+            <span>ShotHut<span className={styles.brandPeriod}>.</span></span>
           </Link>
-          <nav aria-label="Main navigation" className="nav-pill hidden md:flex">
-            <a href="#features">How it works</a>
-            <a href="#occasions">Occasions</a>
+          <nav className={styles.nav} aria-label="Main navigation">
+            <a href="#experience">Experience</a>
+            <a href="#albums">AR albums</a>
             <Link href="/pricing">Pricing</Link>
-            <Link href="/scan">Scan</Link>
+            <Link href="/contact">Contact</Link>
           </nav>
-          <div className="flex items-center gap-1.5 justify-self-end">
-            <Link href="/scan" aria-label="Scan an album" className="grid h-10 w-10 place-items-center rounded-full text-white/75 transition-colors hover:bg-white/[0.07] hover:text-white md:hidden"><ScanLine className="h-[18px] w-[18px]" aria-hidden /></Link>
-            <Link href="/login" className="inline-flex items-center gap-1.5 rounded-full bg-[#fbf3e6] px-4 py-2.5 text-sm font-semibold text-[#24082c] transition-colors hover:bg-white">Studio login <ArrowRight className="h-3.5 w-3.5" aria-hidden /></Link>
+          <div className={styles.headerActions}>
+            <Link href="/scan" className={styles.headerScan}><ScanLine size={17} strokeWidth={1.7} aria-hidden /> Scan</Link>
+            <Link href="/login" className={styles.login}><LogIn size={17} strokeWidth={1.7} aria-hidden /> Studio login</Link>
+            <MobileMenu className={styles.mobileMenu} />
           </div>
         </div>
       </header>
 
-      <main>
-        {/* The hero is one framed stage, like a camera's screen: the title above, the live plaque as the subject. */}
-        <section aria-labelledby="home-title" data-mood="plum" className="pt-2 sm:px-5 md:px-6 md:pt-4">
-          <div className="hero-frame mx-auto max-w-[1240px] px-5 pb-14 pt-8 sm:px-8 md:pb-12 md:pt-14">
-            <div className="ink-pool stage-in mx-auto max-w-3xl text-center" style={{ ["--d" as string]: "0ms" }}>
-              <p className="mb-5 text-sm font-medium tracking-[0.04em] text-[var(--gold)]">For the studios behind the moments</p>
-              <h1 id="home-title" className="hero-title font-display mx-auto">
-                <span className="block">Beautiful moments.</span>
-                <span className="block italic text-[var(--gold)]">Made to be shared.</span>
-              </h1>
-              <p className="mx-auto mt-5 max-w-md text-base leading-relaxed text-white/70 sm:text-lg">
-                Live photo galleries and printed albums that play video, under your studio&rsquo;s name.
-              </p>
-              <div className="mt-7 flex flex-wrap justify-center gap-3">
-                <ButtonLink href="/pricing" size="lg">Explore plans <ArrowRight className="h-4 w-4" aria-hidden /></ButtonLink>
-                <ButtonLink href="/scan" size="lg" variant="glass"><ScanLine className="h-4 w-4" aria-hidden /> Scan an album</ButtonLink>
-              </div>
+      <main id="main" tabIndex={-1}>
+        <section className={styles.hero} aria-labelledby="home-title" data-mood="plum">
+          <div className={styles.heroCopy}>
+            <p className={styles.eyebrow}>A little closer to the moment</p>
+            <h1 id="home-title"><span>Every moment.</span><em>Beautifully</em><span>shared.</span></h1>
+            <p className={styles.intro}>Live galleries, effortless photo discovery, and albums that come alive.</p>
+            <div className={styles.heroActions}>
+              <Link href="/pricing" className={styles.primaryButton}>Make it yours <ArrowRight size={18} strokeWidth={1.7} aria-hidden /></Link>
+              <Link href="/scan" className={styles.textButton}><ScanLine size={19} strokeWidth={1.7} aria-hidden /> Scan</Link>
             </div>
+            <p className={styles.heroNote}><Check size={14} aria-hidden /> For photo studios. No app for guests.</p>
+            <a href="#experience" className={styles.discover}><span><ArrowDown size={15} aria-hidden /></span> Discover the experience</a>
+          </div>
 
-            <div className="mt-12 md:mt-14">
-              <LiveDemo
-                first={newEvening()}
-                left={
-                  <div className="flex h-full flex-col justify-between gap-10">
-                    <dl className="grid grid-cols-2 gap-x-6 gap-y-6 lg:grid-cols-1 lg:gap-0">
-                      {FACTS.map((f) => (
-                        <div key={f.big} className="hero-fact">
-                          <dt className="font-display text-[1.6rem] leading-none">{f.big}</dt>
-                          <dd className="mt-1.5 max-w-[13rem] text-[13px] leading-snug text-white/60">{f.small}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                    <Link href="/scan" className="album-card group">
-                      <span className="album-thumb" style={{ background: paint() }}>
-                        <span className="album-play"><Play className="h-3.5 w-3.5 translate-x-px fill-current" aria-hidden /></span>
-                      </span>
-                      <span className="flex items-end justify-between gap-3 px-3.5 pb-3 pt-2.5">
-                        <span className="text-[13px] leading-tight"><b className="block font-semibold">Scan a printed album</b><span className="text-white/60">Watch a page play its video</span></span>
-                        <span className="found-go transition-transform group-hover:translate-x-0.5"><ArrowUpRight className="h-3.5 w-3.5" aria-hidden /></span>
-                      </span>
-                    </Link>
-                  </div>
-                }
-              />
+          <div className={styles.heroVisual}>
+            <div className={styles.previewHeading}><span className={styles.previewDot} /> The celebration, as it happens <span>LIVE PREVIEW</span></div>
+            <div className={styles.cardStage}>
+              <div className={`${styles.photoEcho} ${styles.photoEchoLeft}`} aria-hidden><span /><small>the little things</small></div>
+              <div className={`${styles.photoEcho} ${styles.photoEchoRight}`} aria-hidden><span /><small>worth keeping.</small></div>
+              <span className={styles.stageNote} aria-hidden>your people.<br /><em>your moments.</em></span>
+              <LiveDemo first={first} className={styles.liveCard} />
             </div>
           </div>
         </section>
 
-        {/* How it works: a contact sheet of the night with the found guest pinned across it, and the three moments. */}
-        <section id="features" aria-labelledby="moments-title" data-mood="night" className="scroll-mt-20">
-          <div className="mx-auto grid max-w-6xl items-center gap-14 px-5 py-20 sm:px-8 md:grid-cols-[1.05fr_1fr] md:gap-16 md:py-28">
-            <div className="relative pb-8" aria-hidden>
-              <div className="collage">
-                <div className="mosaic">
-                  {TILES.map(([c, r, cs, rs], i) => (
-                    <span key={i} className="mosaic-tile" data-you={i === 0 || undefined} style={{ gridArea: `${r} / ${c} / span ${rs} / span ${cs}`, background: tiles[i] }}>
-                      {i === 0 && <span className="you-tag">You</span>}
-                    </span>
-                  ))}
-                </div>
-                <span className="collage-arrow left-3"><ChevronLeft className="h-4 w-4" /></span>
-                <span className="collage-arrow right-3"><ChevronRight className="h-4 w-4" /></span>
-              </div>
-              <div className="pinned-card">
-                <span className="demo-selfie pinned-selfie" data-on />
-                <span className="text-[13px] leading-tight">
-                  <b className="block font-display text-xl font-semibold leading-none">Found you</b>
-                  <span className="mt-1 block text-[#5b3a46]">in 14 photos, from one selfie</span>
-                </span>
-              </div>
-            </div>
+        <div className={styles.occasionStrip} aria-label="Made for every celebration">
+          <span>Made for the moments that matter</span>
+          <ul className={styles.occasionList} role="list">
+            <li>Weddings</li>
+            <li>Birthdays</li>
+            <li>Celebrations</li>
+            <li>Everything in between</li>
+          </ul>
+        </div>
+
+        <section id="experience" className={styles.experience} aria-labelledby="experience-title" data-mood="night" tabIndex={-1}>
+          <div className={styles.sectionHeading}>
             <div>
-              <h2 id="moments-title" className="max-w-md font-display text-4xl leading-[1.05] sm:text-5xl">From the first photo to the printed album.</h2>
-              <ol className="mt-10">
-                {MOMENTS.map(({ when, title, text }, i) => (
-                  <li key={title} className="moment-row">
-                    <span className="font-display text-2xl leading-none tabular-nums text-[var(--gold)]">{String(i + 1).padStart(2, "0")}</span>
-                    <div>
-                      <p className="text-sm text-[var(--gold)]">{when}</p>
-                      <h3 className="mt-1 font-display text-[1.7rem] leading-tight">{title}</h3>
-                      <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-white/65">{text}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
+              <p className={styles.eyebrow}>Less admin. More memories.</p>
+              <h2 id="experience-title">You capture it.<br /><em>We bring it together.</em></h2>
+            </div>
+            <p>One thoughtful experience.<br />From your camera to their camera roll.</p>
+          </div>
+          <div className={styles.features}>
+            {FEATURES.map(({ icon: Icon, number, title, text, className }) => (
+              <article key={number} className={`${styles.feature} ${styles[className]}`}>
+                <div className={styles.featureTop}><span className={styles.featureIcon}><Icon size={19} strokeWidth={1.7} aria-hidden /></span><span>{number}</span></div>
+                <div className={styles.featureArt} aria-hidden>
+                  {className === "share" && <div className={styles.qrArt}><span className={styles.qrOrbit} /><span className={styles.qrCard}><QrCode size={66} strokeWidth={1.3} /><small>BE PART OF THE MOMENT</small></span><span className={styles.qrSpark}>✦</span></div>}
+                  {className === "find" && <div className={styles.matchArt}><span /><span><i>You</i></span><span /><span className={styles.matchCaption}><Fingerprint size={13} /> A familiar face. Found.</span></div>}
+                  {className === "brand" && <div className={styles.brandArt}><span className={styles.brandCrest}>✳</span><span>Your Studio</span><small>BEAUTIFULLY, UNMISTAKABLY YOU.</small><div><i /><i /><i /></div></div>}
+                </div>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section id="albums" className={styles.albums} aria-labelledby="album-title" data-mood="wine" tabIndex={-1}>
+          <div className={styles.albumArt} aria-hidden>
+            <span className={styles.albumArtLabel}>THE NEXT CHAPTER</span>
+            <span className={styles.albumOrbit} />
+            <div className={styles.book}>
+              <div className={styles.bookLeft}><span>A day<br />to remember.</span><i /><small>THE WEDDING COLLECTION</small><span className={styles.bookFlower}>✳</span></div>
+              <div className={styles.bookRight}><div className={styles.bookPhoto} /><small>Some moments deserve a replay.</small></div>
+            </div>
+            <div className={styles.albumPhone}><span /><div><ScanLine size={22} strokeWidth={1.2} /><span className={styles.phonePlay}><Play size={19} fill="currentColor" /></span></div><small>THE MEMORY PLAYS ON</small></div>
+            <div className={styles.filmChip}><span><Play size={15} fill="currentColor" /></span><div>Still a photo. Now a feeling.<small>Scan the print. Relive the moment.</small></div></div>
+          </div>
+          <div className={styles.albumCopy}>
+            <p className={styles.eyebrow}>Meet the living album</p>
+            <h2 id="album-title">A photograph.<br /><em>With a little more life.</em></h2>
+            <p>Point your phone at a printed photo. Watch the video behind it come alive, right on the page.</p>
+            <Link href="/scan" className={styles.primaryButton}>Scan <ScanLine size={19} strokeWidth={1.7} aria-hidden /></Link>
+            <span className={styles.albumNote}>For albums created with ShotHut.</span>
+          </div>
+        </section>
+
+        <section className={styles.closing} aria-labelledby="studio-heading" data-mood="plum">
+          <div className={styles.closingMain}>
+            <div className={styles.closingCopy}>
+              <p className={styles.eyebrow}><Camera size={16} strokeWidth={1.7} aria-hidden /> For the people behind the camera</p>
+              <h2 id="studio-heading">Your next event.<em>Beautifully shared.</em></h2>
+              <p className={styles.closingDescription}>A home for your photos. An effortless way for guests to find theirs. All under your studio’s name.</p>
+              <div className={styles.closingActions}>
+                <Link href="/pricing" className={styles.primaryButton}>Explore plans <ArrowRight size={18} strokeWidth={1.7} aria-hidden /></Link>
+                <Link href="/contact" className={styles.textButton}><MessageCircle size={17} strokeWidth={1.7} aria-hidden /> Talk to us</Link>
+              </div>
+            </div>
+            <div className={styles.closingArt} aria-hidden>
+              <div className={styles.closingPrintBack}><span /></div>
+              <div className={styles.closingPrint}>
+                <div className={styles.closingPrintPhoto}><span>THE WEDDING COLLECTION</span></div>
+                <span className={styles.closingPrintCaption}>Worth keeping.</span>
+              </div>
+              <div className={styles.closingMiniPrint}><span /></div>
+              <span className={styles.closingSeal}><Check size={14} strokeWidth={1.8} /> Your moments, together</span>
             </div>
           </div>
-        </section>
-
-        {/* Every occasion: a wall of words with photos set between them, framed by a viewfinder. */}
-        <section id="occasions" aria-labelledby="occasions-title" className="scroll-mt-20 px-5 sm:px-8">
-          <div className="viewfinder mx-auto max-w-6xl px-3 py-14 text-center sm:px-10 md:py-20">
-            <h2 id="occasions-title" className="sr-only">Every occasion you shoot</h2>
-            <OccasionWall />
-            <p className="mx-auto mt-8 max-w-md text-base leading-relaxed text-white/70">Every occasion gets its own live gallery, its own QR code and its own album, under your name.</p>
+          <div className={styles.closingBottom}>
+            <p><Check size={14} strokeWidth={1.8} aria-hidden /> No app for guests. Just the moments.</p>
+            <Link href="/login" className={styles.closingLogin}>Already with us? <span>Studio login <ArrowUpRight size={14} strokeWidth={1.7} aria-hidden /></span></Link>
           </div>
         </section>
-
-        <section aria-labelledby="studio-heading" data-mood="wine" className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-20 sm:px-8 md:grid-cols-[1fr_auto] md:py-28">
-          <div>
-            <h2 id="studio-heading" className="max-w-xl font-display text-4xl leading-[1.05] sm:text-5xl">Make every gallery feel like your studio.</h2>
-            <p className="mt-4 max-w-md text-base leading-relaxed text-white/70">Plans for one photographer or a whole studio, with your name, colours and logo on everything guests see.</p>
-          </div>
-          <Link href="/pricing" className="plan-orb justify-self-start md:justify-self-end">
-            <span>Find your<br />plan</span>
-            <ArrowUpRight className="h-5 w-5" aria-hidden />
-          </Link>
-        </section>
-        <div className="mx-auto max-w-6xl px-5 sm:px-8"><RecentAlbums /></div>
+        <div className={styles.recent}><RecentAlbums /></div>
       </main>
-
       <SiteFooter />
     </div>
   );

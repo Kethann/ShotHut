@@ -14,7 +14,8 @@ const MockBody = z.object({ mock_order_id: z.string().min(10).max(2000) });
 
 export async function POST(req: Request) {
   try {
-    const { tenant } = await requireCreator();
+    const { tenant, profile } = await requireCreator();
+    if (profile && profile.role !== "creator_admin") throw new HttpError(403, "Only the studio owner can make payments.");
     const json: unknown = await req.json().catch(() => null);
 
     if (PAYMENTS_MODE === "mock") {

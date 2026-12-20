@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-16",
+ "generated": "2026-12-20",
  "extras": [
   {
    "name": "YuNet face detector (face_detection_yunet_2023mar.onnx)",
@@ -240,6 +240,13 @@
    "url": "https://github.com/ionic-team/capacitor-plugins"
   },
   {
+   "name": "@capacitor/share",
+   "version": "7.0.4",
+   "license": "MIT",
+   "author": "Ionic",
+   "url": "https://github.com/ionic-team/capacitor-plugins"
+  },
+  {
    "name": "@capacitor/synapse",
    "version": "1.0.4",
    "license": "ISC",
@@ -353,14 +360,14 @@
   },
   {
    "name": "@supabase/auth-js",
-   "version": "2.120.0",
+   "version": "2.120.1",
    "license": "MIT",
    "author": "Supabase",
    "url": "https://github.com/supabase/supabase-js"
   },
   {
    "name": "@supabase/functions-js",
-   "version": "2.120.0",
+   "version": "2.120.1",
    "license": "MIT",
    "author": "Supabase",
    "url": "https://github.com/supabase/supabase-js"
@@ -374,14 +381,14 @@
   },
   {
    "name": "@supabase/postgrest-js",
-   "version": "2.120.0",
+   "version": "2.120.1",
    "license": "MIT",
    "author": "Supabase",
    "url": "https://github.com/supabase/supabase-js"
   },
   {
    "name": "@supabase/realtime-js",
-   "version": "2.120.0",
+   "version": "2.120.1",
    "license": "MIT",
    "author": "Supabase",
    "url": "https://github.com/supabase/supabase-js"
@@ -395,14 +402,14 @@
   },
   {
    "name": "@supabase/storage-js",
-   "version": "2.120.0",
+   "version": "2.120.1",
    "license": "MIT",
    "author": "Supabase",
    "url": "https://github.com/supabase/supabase-js"
   },
   {
    "name": "@supabase/supabase-js",
-   "version": "2.120.0",
+   "version": "2.120.1",
    "license": "MIT",
    "author": "Supabase",
    "url": "https://github.com/supabase/supabase-js"
