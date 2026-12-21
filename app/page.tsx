@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
 const FEATURES = [
   { icon: QrCode, number: "01", title: "One little scan.", accent: "Everyone’s in.", text: "A QR on the table. A whole celebration on their phones. Guests open the gallery right in their browser.", className: "share" },
   { icon: Fingerprint, number: "02", title: "A familiar face.", accent: "A lovely find.", text: "One selfie brings their photos to the top. Less scrolling through the crowd. More moments to keep.", className: "find" },
-  { icon: Camera, number: "03", title: "Your signature.", accent: "On every story.", text: "Your logo, your colours, your name. Give every gallery the same care you give every photograph.", className: "brand" },
+  { icon: Camera, number: "03", title: "Your", accent: "custom studio portal.", text: "Your logo, your colours, your name. Give every gallery the same care you give every photograph.", className: "brand" },
 ] as const;
 
 export default function Home() {
