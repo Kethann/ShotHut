@@ -12,13 +12,16 @@ export const DEFAULT_BRANDING: BrandingConfig = {
   support_whatsapp: null,
 };
 
+// Each look is taken from something a photo studio already works with: silk, sindoor and brass, an onyx album box,
+// ivory print paper, a royal invitation, a printer's ink. Ids are stored on studios, so they never change.
+// Every brand colour keeps its button text at 5:1 or better (white or dark, picked by onBrandColor).
 export const THEME_PRESETS: { id: ThemePreset; label: string; primary: string; accent: string }[] = [
   { id: "plum_gold", label: "Plum & Soft Gold", primary: "#9A48C8", accent: "#F2D89B" },
-  { id: "ruby_gold", label: "Ruby & Soft Gold", primary: "#E0112B", accent: "#F2D89B" },
-  { id: "luxury_dark", label: "Luxury Dark & Gold", primary: "#E8C07A", accent: "#6B4F2A" },
-  { id: "clean_light", label: "Clean Studio Light", primary: "#E11D48", accent: "#94A3B8" },
-  { id: "royal_editorial", label: "Royal Editorial", primary: "#C9A227", accent: "#6D28D9" },
-  { id: "modern_print", label: "Modern Print", primary: "#0EA5E9", accent: "#F43F5E" },
+  { id: "ruby_gold", label: "Sindoor Ruby & Brass", primary: "#D02C44", accent: "#E9C98A" },
+  { id: "luxury_dark", label: "Onyx & Champagne", primary: "#D8B46E", accent: "#8C6B3E" },
+  { id: "clean_light", label: "Ivory & Rosewood", primary: "#A23B52", accent: "#C9A77A" },
+  { id: "royal_editorial", label: "Royal Aubergine & Gold", primary: "#CFA54A", accent: "#6B3A8E" },
+  { id: "modern_print", label: "Ink & Cobalt", primary: "#5B7CFF", accent: "#F0E4CF" },
 ];
 
 const HEX = /^#[0-9a-fA-F]{6}$/;

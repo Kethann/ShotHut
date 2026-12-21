@@ -5,6 +5,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { LiveDemo } from "@/components/home/live-demo";
 import { MobileMenu } from "@/components/home/mobile-menu";
 import { GlassBackdrop } from "@/components/home/glass-backdrop";
+import { ScrollProgress } from "@/components/scroll-progress";
 import { RecentAlbums } from "@/components/recent-albums";
 import { SiteFooter } from "@/components/site-footer";
 import { newEvening } from "@/lib/home-demo";
@@ -30,6 +31,7 @@ export default function Home() {
   return (
     <div className={`${editorialFont.variable} ${homeHeadlineFont.variable} ${styles.home} safe-top`}>
       <GlassBackdrop />
+      <ScrollProgress />
       <a href="#main" className={styles.skipLink}>Skip to content</a>
       <header className={styles.header}>
         <div className={styles.headerInner}>

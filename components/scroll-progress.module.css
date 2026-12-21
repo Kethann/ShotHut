@@ -1,0 +1,59 @@
+/* The side scrollbar is replaced by the gold thread while ScrollProgress is mounted. */
+:global(html).hideScrollbar { scrollbar-width: none; }
+:global(html).hideScrollbar::-webkit-scrollbar { display: none; }
+
+.track {
+  --p: 0;
+  position: fixed;
+  z-index: 60;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 400ms ease;
+}
+.track[data-on] { opacity: 1; }
+
+/* Opens from the centre: one element scaled about its middle, so both ends travel out together. */
+.line, .glow {
+  position: absolute;
+  inset: 0;
+  transform: scaleX(var(--p));
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+.line {
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: linear-gradient(90deg, #8c6b3e00 0%, #b98a4a 9%, #e2bd78 30%, #fff1cf 50%, #e2bd78 70%, #b98a4a 91%, #8c6b3e00 100%);
+  box-shadow: 0 0 6px #f3d9a066;
+}
+/* soft bloom under the thread, brightest at the centre */
+.glow {
+  top: -6px;
+  height: 14px;
+  background: radial-gradient(50% 100% at 50% 0%, #f3d9a05c, #e2bd7814 55%, transparent 80%);
+  filter: blur(4px);
+}
+/* a quiet point of light that marks the centre the thread grows from */
+.spark {
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 26px;
+  height: 8px;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fffaf0e6, #f3d9a033 70%, transparent);
+  filter: blur(1.5px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .line, .glow { transition: transform 120ms linear; }
+}
+@media (forced-colors: active) {
+  .line { background: Highlight; }
+  .glow, .spark { display: none; }
+}

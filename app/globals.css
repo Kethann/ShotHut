@@ -40,7 +40,7 @@
   color-scheme: dark;
 }
 
-/* Ruby & Soft Gold, taken from the wedding-album world: oxblood velvet covers (surfaces), ivory print paper
+/* Sindoor Ruby & Brass, taken from the wedding-album world: oxblood velvet covers (surfaces), ivory print paper
    (text), sindoor ruby (actions) and brass (counts, highlights). Velvet, not black, so ruby reads rich, not neon. */
 .theme-ruby_gold {
   --color-white: #f6eee2;
@@ -48,7 +48,7 @@
   --color-ink-900: #24131a;
   --color-ink-800: #2f1b22;
   --color-ink-700: #42272f;
-  --glow-3: #e0112b;
+  --glow-3: #d02c44;
   --gold: #e2bd78;
 }
 /* ShotHut's own workspace (studio app, super admin, platform login) and the Plum & Soft Gold studio preset:
@@ -72,39 +72,46 @@
 
 /* ---------- Theme presets (per studio) ----------
    Utilities read --color-white / --color-ink-*, so swapping them re-themes everything. */
+/* Onyx & Champagne: a black album box lined in warm brown, champagne foil. */
 .theme-luxury_dark {
-  --color-ink-950: #0d0b08;
-  --color-ink-900: #17130d;
-  --color-ink-800: #221c13;
-  --color-ink-700: #33291b;
-  --glow-3: #b8860b;
+  --color-white: #f5eee2;
+  --color-ink-950: #0d0b09;
+  --color-ink-900: #17140f;
+  --color-ink-800: #221d16;
+  --color-ink-700: #342c21;
+  --glow-3: #c79a52;
 }
+/* Royal Aubergine & Gold: an invitation card, aubergine board with antique gold. */
 .theme-royal_editorial {
+  --color-white: #f6efe4;
   --color-ink-950: #140a1c;
   --color-ink-900: #1e1029;
   --color-ink-800: #2a1838;
   --color-ink-700: #3b2250;
-  --glow-3: #c9a227;
+  --glow-3: #b98a2e;
 }
 .theme-royal_editorial h1,
 .theme-royal_editorial h2 {
   font-family: var(--font-display);
   letter-spacing: -0.01em;
 }
+/* Ink & Cobalt: a print studio, near-black ink with a cool cast, cobalt for actions, paper for highlights. */
 .theme-modern_print {
-  --color-ink-950: #0a0a0b;
-  --color-ink-900: #141416;
-  --color-ink-800: #1f1f23;
-  --color-ink-700: #2d2d33;
-  --glow-3: #00b3ff;
+  --color-white: #f2efe9;
+  --color-ink-950: #0a0b0e;
+  --color-ink-900: #13151a;
+  --color-ink-800: #1d2027;
+  --color-ink-700: #2b2f39;
+  --glow-3: #4566e6;
 }
+/* Ivory & Rosewood: the light look, warm print paper with rosewood ink (not a cold blue-grey white). */
 .theme-clean_light {
-  --color-white: #16122b;
-  --color-ink-950: #f6f4fb;
-  --color-ink-900: #ffffff;
-  --color-ink-800: #efebf7;
-  --color-ink-700: #e2dcef;
-  --glow-3: #9ec5ff;
+  --color-white: #241a1c;
+  --color-ink-950: #f7f2ea;
+  --color-ink-900: #fffdf8;
+  --color-ink-800: #efe7dc;
+  --color-ink-700: #e2d6c6;
+  --glow-3: #e7b9a6;
   --color-ok: #1b7a4b;
   --color-ok-soft: #14583a;
   --color-warn: #a35c00;
@@ -1197,7 +1204,7 @@ body.app-bg:has(.app-bg)::after {
   inset: 12px;
   z-index: -1;
   border-radius: 30px;
-  background: radial-gradient(75% 60% at 22% 12%, rgb(255 255 255 / 0.22), transparent), linear-gradient(170deg, #c8657e, #9d3b59 50%, #6c203c);
+  background: radial-gradient(75% 60% at 22% 12%, rgb(255 255 255 / 0.22), transparent), linear-gradient(170deg, #b35d74, #842f4f 50%, #4a1429);
   box-shadow: 0 0 0 3px #f4ece6, 0 24px 40px -18px rgb(18 3 10 / 0.6);
   transition: opacity 300ms ease;
 }

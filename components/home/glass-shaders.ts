@@ -141,6 +141,8 @@ export const GLASS_FRAGMENT_SHADER = `
 precision highp float;
 ${SCENE}
 uniform vec2 uPointer;
+// 0..1: how strongly a finger or the mouse is pressing into the dot field (eased in and out by the renderer).
+uniform float uPress;
 varying vec2 vShow;
 varying vec2 vFarShift;
 
@@ -217,6 +219,34 @@ vec3 droplet(vec3 ro, vec3 behind, vec2 at, float radius, float phase, float amo
   return mix(behind, piece, amount);
 }
 
+// A halftone ribbon, like a printed screen of dots bent into a wave: each dot sits on a fine grid, and its size
+// follows a double wave that rolls with the scroll, so dots swell to full size along the crest and shrink to nothing
+// away from it. The grid itself flows a little, like cloth. Where a finger or the mouse rests, the dots bulge as if
+// under a lens and warm to gold. Fast scrolling (the lean in uRotation) stretches them along the motion. It is laid
+// on the background before the glass, so the glass pieces dim and tint the dots behind them.
+vec2 halftone(vec2 p, float s) {
+  float unit = 6.0 / uResolution.y;
+  float cell = max(14.0 * unit, 0.07);
+  vec2 pointerAt = uPointer * vec2(uResolution.x / uResolution.y, 1.0) * 3.0;
+  vec2 toPointer = p - pointerAt;
+  float lens = exp(-dot(toPointer, toPointer) * 0.8) * uPress;
+  vec2 q = p - toPointer * 0.24 * lens;
+  q.y += sin(q.x * 0.9 + s * 1.4 + uTime * 0.12) * 0.2;
+  q.x += sin(q.y * 0.7 - s * 0.9 + uTime * 0.07) * 0.1;
+  vec2 grid = q / cell;
+  vec2 id = floor(grid) + 0.5;
+  vec2 f = grid - id;
+  vec2 c = id * cell;
+  float crest = sin(c.x * 0.5 + s * 1.1 + uTime * 0.04) * 1.05 + sin(c.x * 1.25 - s * 0.65) * 0.36 + sin(s * 0.55 + 0.6) * 1.3;
+  float d = c.y - crest;
+  float band = exp(-d * d * 0.32) * (0.6 + 0.4 * sin(c.x * 0.33 + s * 0.8 + 1.0));
+  float r = 0.46 * clamp(band, 0.0, 1.0) * (1.0 + 0.45 * lens);
+  f.y *= 1.0 + min(abs(uRotation.x), 0.7) * 0.9;
+  float edge = unit / cell * 1.3;
+  float dotv = (1.0 - smoothstep(r - edge, r + edge, length(f))) * smoothstep(0.05, 0.12, r);
+  return vec2(dotv * (0.45 + 0.55 * band), lens);
+}
+
 void main() {
   vec2 uv = gl_FragCoord.xy / uResolution;
   float aspect = uResolution.x / uResolution.y;
@@ -228,6 +258,9 @@ void main() {
   vec3 color = vec3(0.0022, 0.0007, 0.0045);
   color += vec3(0.022, 0.0035, 0.038) * exp(-length(p - vec2(2.4, -0.2)) * 0.58);
   color += vec3(0.012, 0.002, 0.017) * exp(-length(p - vec2(-2.0, -3.1)) * 0.6);
+  vec2 dots = halftone(p, s);
+  vec3 ink = mix(LILAC * 0.55, GOLD * 0.8, smoothstep(0.0, 0.9, dots.y + smoothstep(1.0, 4.0, p.x - p.y) * 0.35));
+  color += ink * dots.x * (0.024 + 0.04 * dots.y);
 
   // Farthest first: the two small pieces, then the large far piece, then the near one with the glare.
   color = droplet(ro, color, midAt(s, w), midRadius(w), s, 0.82 * vShow.x);

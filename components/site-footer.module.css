@@ -1,22 +1,22 @@
 .footer { padding: 0 54px; border-top: 1px solid #edcf993b; background: linear-gradient(125deg, #271629, #302038 50%, #211629); color: #d1bfce; }
-.inner { display: flex; justify-content: space-between; align-items: center; gap: 28px; max-width: 1256px; margin: auto; padding: 32px 0 82px; }
+.inner { display: flex; justify-content: space-between; align-items: center; gap: 28px; max-width: 1256px; margin: auto; padding: 22px 0 calc(22px + env(safe-area-inset-bottom)); }
 .brand { display: flex; align-items: center; flex-wrap: wrap; gap: 26px; }
-.wordmark { display: inline-flex; align-items: center; gap: 10px; color: #fff4e6; font-size: 27px; }
+.wordmark { display: inline-flex; align-items: center; gap: 10px; color: #fff4e6; font-size: 25px; }
 .wordmark i { color: #edcf99; font-style: normal; }
-.brand p { font-size: 10px; color: #ac97b1; }
+.brand p { font-size: 12px; color: #b9a5bd; }
 .links, .links nav { display: flex; align-items: center; flex-wrap: wrap; gap: 24px; }
-.links a { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; font-size: 11px; text-underline-offset: 5px; text-decoration-thickness: 1px; transition: color 180ms; }
+.links a { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; font-size: 13px; text-underline-offset: 5px; text-decoration-thickness: 1px; transition: color 180ms; }
 .links a:active { color: #ffe4b5; }
 @media (hover: hover) and (pointer: fine) { .links a:hover { color: #ffe4b5; text-decoration: underline; } }
 .contact { color: #eed6b2; }
 .links nav { padding-left: 24px; border-left: 1px solid #edcf9926; }
 @media (max-width: 1023px) {
   .footer { padding-inline: 28px; }
-  .brand { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .brand { gap: 18px; }
 }
 @media (max-width: 599px) {
   .footer { padding-inline: 24px; }
-  .inner { align-items: flex-start; flex-direction: column; gap: 20px; padding-top: 28px; padding-bottom: 80px; }
+  .inner { align-items: flex-start; flex-direction: column; gap: 8px; padding-top: 18px; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
   .brand { width: 100%; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; }
   .links { column-gap: 20px; row-gap: 6px; }
   .links nav { gap: 19px; padding-left: 20px; }

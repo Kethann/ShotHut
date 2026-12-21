@@ -2,7 +2,7 @@ import { GLASS_FRAGMENT_SHADER, GLASS_VERTEX_SHADER } from "./glass-shaders";
 
 type Scene = {
   resize: (width: number, height: number) => void;
-  draw: (scroll: number, time: number, x: number, y: number, spin: number, tilt: number) => void;
+  draw: (scroll: number, time: number, x: number, y: number, spin: number, tilt: number, press: number) => void;
   dispose: () => void;
 };
 
@@ -54,6 +54,7 @@ function createScene(canvas: HTMLCanvasElement): Scene | null {
     const time = gl.getUniformLocation(program, "uTime");
     const pointer = gl.getUniformLocation(program, "uPointer");
     const rotation = gl.getUniformLocation(program, "uRotation");
+    const pressure = gl.getUniformLocation(program, "uPress");
     return {
       resize(width, height) {
         // Bound GPU work even on Retina/4K displays. The analytic edges remain smooth.
@@ -69,11 +70,12 @@ function createScene(canvas: HTMLCanvasElement): Scene | null {
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.uniform2f(resolution, canvas.width, canvas.height);
       },
-      draw(at, elapsed, x, y, spin, tilt) {
+      draw(at, elapsed, x, y, spin, tilt, press) {
         gl.uniform1f(scroll, at);
         gl.uniform1f(time, elapsed);
         gl.uniform2f(pointer, x, y);
         gl.uniform2f(rotation, spin, tilt);
+        gl.uniform1f(pressure, press);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       },
       dispose,
@@ -97,6 +99,9 @@ export function mountGlassBackdrop(canvas: HTMLCanvasElement) {
   let at = 0;
   let target = 0;
   let px = 0, py = 0, tx = 0, ty = 0;
+  // How strongly the dot field is being pressed: 1 while the mouse moves over the page or a finger touches it,
+  // easing back to 0 once the mouse leaves or the finger lifts.
+  let press = 0, tpress = 0;
   let width = 1, height = 1, maxScroll = 0;
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const pointer = window.matchMedia("(pointer: fine)");
@@ -113,7 +118,7 @@ export function mountGlassBackdrop(canvas: HTMLCanvasElement) {
   // settles back onto the path as soon as the page stops, so nothing builds up and nothing depends on chance.
   const draw = () => {
     const lag = calm() ? 0 : target - at;
-    scene?.draw(at, elapsed, px, py, Math.tanh(lag * 1.6) * 0.72, Math.tanh(lag * 1.1) * 0.48);
+    scene?.draw(at, elapsed, px, py, Math.tanh(lag * 1.6) * 0.72, Math.tanh(lag * 1.1) * 0.48, press);
   };
   const stop = () => { cancelAnimationFrame(raf); raf = 0; };
   const tick = (now: number) => {
@@ -124,11 +129,14 @@ export function mountGlassBackdrop(canvas: HTMLCanvasElement) {
     const still = calm();
     if (!still) elapsed += dt;
     const ease = 1 - Math.exp(-dt / (still ? 0.3 : 0.18));
-    const moving = Math.abs(target - at) > 0.0005 || Math.abs(tx - px) + Math.abs(ty - py) > 0.005;
+    const moving = Math.abs(target - at) > 0.0005 || Math.abs(tx - px) + Math.abs(ty - py) > 0.005 || Math.abs(tpress - press) > 0.004;
     at += (target - at) * ease;
     if (Math.abs(target - at) < 0.0002) at = target;
     px += (tx - px) * ease;
     py += (ty - py) * ease;
+    // the lens settles in quickly and lets go slowly, like a fingertip lifting off a soft surface
+    press += (tpress - press) * (1 - Math.exp(-dt / (tpress > press ? 0.12 : 0.5)));
+    if (Math.abs(tpress - press) < 0.002) press = tpress;
     if (still) {
       // Follows the scroll, then rests: the last frame lands exactly on the scroll position and the loop ends.
       draw();
@@ -153,7 +161,7 @@ export function mountGlassBackdrop(canvas: HTMLCanvasElement) {
     maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
     readScroll();
     scene?.resize(width, height);
-    if (calm()) { px = 0; py = 0; tx = 0; ty = 0; }
+    if (calm()) { px = 0; py = 0; tx = 0; ty = 0; press = 0; tpress = 0; }
     draw();
     wake();
   };
@@ -170,13 +178,27 @@ export function mountGlassBackdrop(canvas: HTMLCanvasElement) {
     readScroll();
     wake();
   };
-  const onPointer = (e: PointerEvent) => {
-    if (!pointer.matches || paused() || calm() || e.pointerType === "touch") return;
-    tx = Math.max(-1, Math.min(1, e.clientX / width * 2 - 1));
-    ty = Math.max(-1, Math.min(1, 1 - e.clientY / height * 2));
+  const aim = (x: number, y: number) => {
+    tx = Math.max(-1, Math.min(1, x / width * 2 - 1));
+    ty = Math.max(-1, Math.min(1, 1 - y / height * 2));
+    tpress = 1;
     wake();
   };
-  const resetPointer = () => { tx = 0; ty = 0; };
+  // A mouse lights and presses the dots wherever it moves.
+  const onPointer = (e: PointerEvent) => {
+    if (e.pointerType === "touch" || !pointer.matches || paused() || calm()) return;
+    aim(e.clientX, e.clientY);
+  };
+  // A finger presses while it is down, and the lens follows it as it swipes the page. Touch events (unlike pointer
+  // events, which the browser cancels once a swipe becomes a scroll) keep coming during the scroll. Passive: they
+  // never hold the scroll up.
+  const onTouch = (e: TouchEvent) => {
+    const t = e.touches[0];
+    if (!t || paused() || calm()) return;
+    aim(t.clientX, t.clientY);
+  };
+  const onTouchEnd = (e: TouchEvent) => { if (e.touches.length === 0) { tpress = 0; wake(); } };
+  const resetPointer = () => { tx = 0; ty = 0; tpress = 0; wake(); };
   const onVisibility = () => { if (document.hidden) stop(); else { readScroll(); wake(); } };
   const onMotion = () => {
     stop();
@@ -200,6 +222,10 @@ export function mountGlassBackdrop(canvas: HTMLCanvasElement) {
   window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", measure, { passive: true });
   window.addEventListener("pointermove", onPointer, { passive: true });
+  window.addEventListener("touchstart", onTouch, { passive: true });
+  window.addEventListener("touchmove", onTouch, { passive: true });
+  window.addEventListener("touchend", onTouchEnd, { passive: true });
+  window.addEventListener("touchcancel", onTouchEnd, { passive: true });
   window.addEventListener("blur", resetPointer);
   document.documentElement.addEventListener("pointerleave", resetPointer);
   document.addEventListener("visibilitychange", onVisibility);
@@ -219,6 +245,10 @@ export function mountGlassBackdrop(canvas: HTMLCanvasElement) {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", measure);
       window.removeEventListener("pointermove", onPointer);
+      window.removeEventListener("touchstart", onTouch);
+      window.removeEventListener("touchmove", onTouch);
+      window.removeEventListener("touchend", onTouchEnd);
+      window.removeEventListener("touchcancel", onTouchEnd);
       window.removeEventListener("blur", resetPointer);
       document.documentElement.removeEventListener("pointerleave", resetPointer);
       document.removeEventListener("visibilitychange", onVisibility);

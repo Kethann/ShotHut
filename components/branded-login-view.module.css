@@ -1,0 +1,18 @@
+/* ShotHut's own sign-in: the home page's champagne pill instead of the workspace's flat brand button. */
+.glassCard button[type="submit"] {
+  min-height: 52px;
+  border: 1px solid #ffe8ba;
+  border-radius: 999px;
+  background: linear-gradient(112deg, #f8e6c3, #dfb97c);
+  color: #301733;
+  font-weight: 700;
+  box-shadow: inset 0 1px #fff8e8, 0 7px 30px #d1a15b20;
+  transition: transform 200ms, box-shadow 200ms, filter 200ms;
+}
+@media (hover: hover) and (pointer: fine) {
+  .glassCard button[type="submit"]:hover:not(:disabled) { transform: translateY(-2px); box-shadow: inset 0 1px #fff8e8, 0 9px 34px #d1a15b42; filter: none; }
+}
+.glassCard button[type="submit"]:active:not(:disabled) { transform: scale(.98); }
+.glassCard button[type="submit"]:focus-visible { outline: 2px solid #edcf99; outline-offset: 3px; }
+.glassCard input[type="checkbox"] { accent-color: #dfb97c; }
+.glassCard input:focus-visible { border-color: #e2bd7866; }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft, LogIn } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { LegalNav, LegalPolicyNav } from "@/components/legal/legal-nav";
+import { ScrollProgress } from "@/components/scroll-progress";
 import { COMPANY, shown } from "@/lib/company";
 import { editorialFont } from "@/lib/editorial-font";
 import styles from "@/components/legal/legal-layout.module.css";
@@ -9,6 +10,7 @@ import styles from "@/components/legal/legal-layout.module.css";
 export default function LegalLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className={`${editorialFont.variable} ${styles.layout} safe-top`}>
+      <ScrollProgress />
       <a href="#information-content" className={styles.skipLink}>Skip to content</a>
       <header className={styles.header}>
         <Link href="/" className={`font-wordmark ${styles.wordmark}`} aria-label={`${COMPANY.brand} home`}>

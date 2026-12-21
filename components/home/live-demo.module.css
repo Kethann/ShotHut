@@ -2,11 +2,21 @@
 .card { width: 100%; }
 .card::before { display: none; }
 .content { position: relative; padding: 31px 29px 30px; }
-.cardHeading { min-width: 0; margin-bottom: 16px; }
-.names { font-size: clamp(24px, 8.1cqw, 34px); line-height: 1.3; min-height: 1.45em; padding: .08em 18px .12em .04em; overflow: visible; overflow-wrap: break-word; }
+/* The nameplate is lacquer of the card's own colour, not black: the resin's deepest shade, lit from the top left
+   with its lighter shade, so it reads as part of the same piece. Dark enough under the names for gold to read. */
+.cardHeading { position: relative; isolation: isolate; min-width: 0; margin: -6px -8px 14px; padding: 10px 14px 12px; overflow: hidden; border-radius: 14px;
+  background:
+    radial-gradient(140% 120% at 0% 0%, color-mix(in srgb, var(--band-light, #842f4f) 38%, transparent), transparent 60%),
+    linear-gradient(115deg, color-mix(in srgb, var(--band, #4a1429) 72%, #000) 0%, color-mix(in srgb, var(--band, #4a1429) 88%, #000) 55%, color-mix(in srgb, var(--band-light, #842f4f) 62%, #000) 100%);
+  box-shadow: inset 0 0 0 1px #f1d08a4d, inset 0 1px #fff3d21f, inset 0 -10px 24px -14px #0009, 0 8px 18px -10px #0009; transition: background 1.4s ease; }
+.cardHeading > * { position: relative; z-index: 1; }
+.cardHeading > .foil { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(-1px 1px 2px #0007); }
+/* Gold script on coloured resin: a tight dark edge and a soft halo keep the names crisp on every resin colour. */
+.names { max-width: 80%; font-size: clamp(24px, 8.1cqw, 34px); line-height: 1.3; min-height: 1.45em; padding: .08em 18px .12em .04em; overflow: visible; overflow-wrap: break-word; filter: drop-shadow(0 1px 0 rgb(38 6 22 / .7)) drop-shadow(0 2px 5px rgb(22 3 14 / .55)) drop-shadow(0 0 14px rgb(22 3 14 / .35)) !important; }
+.event { color: #f3e4d2; text-shadow: 0 1px 2px rgb(0 0 0 / .6) !important; }
 .eventRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 7px; }
 .event { flex: 1; min-width: 0; font-family: var(--font-cormorant), Georgia, serif; font-size: clamp(12px, 3.7cqw, 15px); font-style: italic; line-height: 1.25; }
-.liveStatus { display: flex; flex: none; align-items: flex-end; flex-direction: column; gap: 5px; font-size: 9px; color: #fbe9d8; font-variant-numeric: tabular-nums; }
+.liveStatus { display: flex; flex: none; align-items: flex-end; flex-direction: column; gap: 5px; font-size: 9px; color: #fbe9d8; text-shadow: 0 1px 3px #000c; font-variant-numeric: tabular-nums; }
 .liveStatus :global(.live-dot) { animation: livePulse 1.2s ease-in-out infinite; }
 @keyframes livePulse { 0%, 20%, 100% { opacity: 1; } 60% { opacity: .22; } }
 .grid { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -17,8 +27,24 @@
 .photoButton:focus-visible .zoomHint { opacity: 1; transform: none; }
 .youBadge { position: absolute; bottom: 6px; left: 6px; padding: 2px 6px; border-radius: 4px; background: #ffe7ae; color: #503b2d; font-size: 8px; font-weight: 700; }
 .time { margin-top: 4px; font-size: 9px; line-height: 1.4; font-variant-numeric: tabular-nums; color: #fbe9d8cf; }
-.panel { display: flex; align-items: center; gap: 9px; min-height: 47px; margin-top: 13px; padding: 9px 13px; border-radius: 12px; }
-.caption { font-size: clamp(10px, 3cqw, 12px); line-height: 1.35; font-weight: 500; }
+.panel { position: relative; display: flex; align-items: center; gap: 9px; min-height: 47px; margin-top: 13px; padding: 9px 13px 12px; border-radius: 12px; overflow: hidden; }
+.progress { position: absolute; left: 13px; right: 13px; bottom: 6px; display: flex; gap: 4px; }
+.progress i { position: relative; flex: 1; height: 2px; overflow: hidden; border-radius: 2px; background: rgb(255 240 230 / .18); }
+.progress i[data-done] { background: #f1d08a; }
+.progress b { position: absolute; inset: 0; border-radius: inherit; background: #f1d08a; transform-origin: left; animation: progressFill linear both; }
+@keyframes progressFill { from { transform: scaleX(0); } to { transform: none; } }
+.root[data-paused] .progress b { animation-play-state: paused; }
+/* The story, step by step: the selfie lands with a ring, the scan line lights each matching photo as it passes, and
+   the matches keep their gold edge once found. */
+.card[data-step="1"] :global(.demo-selfie) { animation: selfieRing 1.2s ease-out 300ms both; }
+@keyframes selfieRing { 0% { box-shadow: 0 0 0 1.5px #f1d08a, 0 0 0 0 #f1d08a99; } 70% { box-shadow: 0 0 0 1.5px #f1d08a, 0 0 0 9px #f1d08a00; } 100% { box-shadow: 0 0 0 1.5px #f1d08a, 0 0 0 0 #f1d08a00; } }
+.card[data-step="2"] :global(.demo-frame[data-you] .sheet-photo) { animation: matchLight 900ms ease-out both; animation-delay: calc(380ms + var(--row, 0) * 760ms); }
+@keyframes matchLight { 0% { box-shadow: 0 0 0 0 #f1d08a00; } 35% { box-shadow: 0 0 0 3px #ffe3a3, 0 0 22px 4px #f1d08a80; } 100% { box-shadow: 0 0 0 2px #f1d08a, 0 8px 20px -8px #f1d08a8c; } }
+.youBadge { animation: badgeIn 420ms cubic-bezier(.34, 1.56, .64, 1) both; }
+@keyframes badgeIn { from { opacity: 0; transform: translateY(4px) scale(.8); } to { opacity: 1; transform: none; } }
+.caption { flex: 1; min-width: 0; font-size: clamp(10px, 3cqw, 12px); line-height: 1.35; font-weight: 500; }
+.stepNo { flex: none; color: #f1d08a; font-family: var(--font-cormorant), Georgia, serif; font-size: 17px; font-style: italic; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.stepNo small { color: #fbe9d899; font-size: 12px; }
 .panel > :global(.demo-selfie) { width: 25px; height: 25px; }
 .controls { display: flex; justify-content: center; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 17px; color: #e9d8e5; }
 .steps { display: flex; align-items: center; padding: 3px; border: 1px solid #edcf9940; border-radius: 999px; background: #23132fbd; box-shadow: inset 0 1px #fff3d611, 0 5px 20px #08020e30; backdrop-filter: blur(16px); }
@@ -50,7 +76,7 @@
 .root :is(button):focus-visible { outline: 2px solid #ffe4b5; outline-offset: 4px; }
 @container (max-width: 320px) {
   .content { padding: 28px 24px 29px; }
-  .cardHeading { margin-bottom: 12px; }
+  .cardHeading { margin: -4px -6px 12px; padding: 9px 12px 11px; }
   .names { padding-right: 6px; font-size: 26px; }
   .grid { gap: 6px; }
   .panel { gap: 7px; padding-inline: 10px; }
@@ -59,6 +85,7 @@
 @media (prefers-reduced-motion: reduce) {
   .root :global(.demo-frame), .root :global(.demo-caption), .root :global(.pearl-glint), .root :global(.live-dot), .root :global(.live-dot)::after { animation: none !important; }
   .root :global(.sheet-scan) { display: none; }
+  .progress b, .youBadge, .card :global(.demo-selfie), .card :global(.sheet-photo) { animation: none !important; }
   .root *, .root *::after { transition: none !important; }
   .photoButton:hover, .photoButton:active, .steps button:active, .playback button:active, .viewer button:active { transform: none; }
 }

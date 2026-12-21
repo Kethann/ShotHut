@@ -1,24 +1,25 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw, X, ZoomIn } from "lucide-react";
+import { ChevronLeft, ChevronRight, RotateCcw, X, ZoomIn } from "lucide-react";
 import { newEvening, type DemoEvening } from "@/lib/home-demo";
 import { lockScroll } from "@/lib/scroll-lock";
 import styles from "./live-demo.module.css";
 
-const STEPS = [2900, 2000, 1900, 2100, 3300];
+// arrive, selfie, search, found, sorted: each long enough to read its caption and see what changed
+const STEPS = [3000, 2100, 2200, 2300, 3400];
 const CONTROLS = [
   { label: "Live photos", step: 0 },
   { label: "Selfie match", step: 3 },
   { label: "Your gallery", step: 4 },
 ] as const;
+// Jewel-toned resins that sit with the site's plum and gold: rosewood, burgundy, midnight ink, aubergine, mulberry.
 const RESINS = [
-  ["#c8657e", "#9d3b59", "#6c203c"],
-  ["#4f9c82", "#2a6b56", "#123f33"],
-  ["#5a74b8", "#334c8c", "#14214a"],
-  ["#9a7bd0", "#6a4aa6", "#3a2462"],
-  ["#4a9aa3", "#277079", "#0f3a42"],
-  ["#c47a5a", "#9a4a32", "#5a2414"],
+  ["#b35d74", "#842f4f", "#4a1429"],
+  ["#a34052", "#702036", "#3b0b1b"],
+  ["#565c98", "#33366c", "#17183a"],
+  ["#7a559c", "#4f2d74", "#271240"],
+  ["#9b4a7c", "#6a2556", "#36102e"],
 ] as const;
 
 /** Self-contained invitation card: simulated arrivals, selfie matching, and sorting.
@@ -26,7 +27,7 @@ const RESINS = [
 export function LiveDemo({ first, className = "" }: { first: DemoEvening; className?: string }) {
   const prefix = `gallery-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const [evening, setEvening] = useState(first);
-  const [resin, setResin] = useState(1);
+  const [resin, setResin] = useState(0);
   const [step, setStep] = useState(0);
   const [loop, setLoop] = useState(0);
   const [selection, setSelection] = useState(0);
@@ -169,17 +170,31 @@ export function LiveDemo({ first, className = "" }: { first: DemoEvening; classN
   const closePhoto = () => dialog.current?.close();
   const photos = evening.photos;
   const order = step === 4 ? [...photos.keys()].sort((a, b) => Number(photos[b]!.you) - Number(photos[a]!.you) || a - b) : [...photos.keys()];
-  const caption = ["New photos arrive live", "A guest adds a selfie", "Finding their moments…", `${found} photos found`, "Your moments, all together"][step];
+  const caption = ["New photos arriving live", "A guest takes a selfie", "Looking for their face…", `${found} photos of them, found`, "Their photos, first in line"][step];
   const activeControl = step === 0 ? 0 : step < 4 ? 3 : 4;
   const selectedPhoto = selected === null ? null : photos[selected];
 
   return (
     <div className={`${styles.root} ${className}`} role="region" aria-label="Interactive gallery demo" data-paused={!playing || undefined}>
       <p className="sr-only">A preview with sample photos. Choose a step to explore, or play the whole story. Select any photo to enlarge it.</p>
-      <div ref={card} id={`${prefix}-gallery`} className={`demo plaque ${styles.card}`} data-drawn data-step={step} data-leaving={leaving && playing || undefined}>
+      <div ref={card} id={`${prefix}-gallery`} className={`demo plaque ${styles.card}`} data-drawn data-step={step} data-leaving={leaving && playing || undefined} style={{ ["--band" as string]: RESINS[resin]![2], ["--band-light" as string]: RESINS[resin]![1] }}>
         <Plaque resin={RESINS[resin]!} layer="back" prefix={prefix} size={size} shape={shape} />
         <div className={styles.content}>
           <div className={styles.cardHeading}>
+            {/* A lacquered nameplate: near-black, tinted by the resin, with a sweep of gold foil like a pressed card. */}
+            <svg className={styles.foil} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+              <defs>
+                <linearGradient id={`${prefix}-foil`} x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stopColor="#fff2c6" />
+                  <stop offset="0.3" stopColor="#e6bd5c" />
+                  <stop offset="0.62" stopColor="#a8761f" />
+                  <stop offset="0.85" stopColor="#f2d38a" />
+                  <stop offset="1" stopColor="#c08f34" />
+                </linearGradient>
+              </defs>
+              <path d="M74,0 C80,20 88,36 100,46 L100,52 C86,42 77,24 70,0 Z" fill={`url(#${prefix}-foil)`} opacity="0.92" />
+              <path d="M82,0 C87,12 93,20 100,25 L100,26.6 C92,21.6 86,13 80.6,0 Z" fill={`url(#${prefix}-foil)`} opacity="0.7" />
+            </svg>
             <p key={`t${loop}`} className={`plaque-names text-gold demo-caption ${styles.names}`}>{evening.title}</p>
             <div className={styles.eventRow}>
               <p key={`e${loop}`} className={`demo-caption ${styles.event}`}>{evening.event}</p>
@@ -191,10 +206,10 @@ export function LiveDemo({ first, className = "" }: { first: DemoEvening; classN
           </div>
           <div className={styles.grid} key={loop}>
             <span className="sheet-scan" aria-hidden />
-            {order.map((i) => {
+            {order.map((i, at) => {
               const p = photos[i]!;
               return (
-                <figure key={p.id} ref={(el) => { cells.current[i] = el; }} className="demo-frame" data-you={p.you || undefined} style={{ ["--i" as string]: p.arrive }}>
+                <figure key={p.id} ref={(el) => { cells.current[i] = el; }} className="demo-frame" data-you={p.you || undefined} style={{ ["--i" as string]: p.arrive, ["--row" as string]: Math.floor(at / 3) }}>
                   <button type="button" className={styles.photoButton} aria-label={`View demo photo taken at ${p.t}`} onClick={() => setSelected(i)}>
                     <span className="sheet-photo" style={{ background: p.paint }} />
                     <span className={styles.zoomHint} aria-hidden><ZoomIn size={15} strokeWidth={1.8} /></span>
@@ -208,6 +223,15 @@ export function LiveDemo({ first, className = "" }: { first: DemoEvening; classN
           <div className={`plaque-panel ${styles.panel}`}>
             <span className="demo-selfie" style={{ background: evening.selfie }} data-on={step >= 1 || undefined} aria-hidden />
             <p key={step} className={`demo-caption ${styles.caption}`} data-gold={step >= 3 || undefined} aria-live={paused ? "polite" : "off"}>{caption}</p>
+            <span className={styles.stepNo} aria-hidden>{step + 1}<small> / {STEPS.length}</small></span>
+            {/* Like a short film's scrubber: done steps full, the current one filling over its own length. */}
+            <span className={styles.progress} aria-hidden>
+              {STEPS.map((ms, i) => (
+                <i key={i} data-done={i < step || undefined} data-now={i === step || undefined}>
+                  {i === step && <b key={`${loop}-${selection}`} style={{ animationDuration: `${ms}ms` }} />}
+                </i>
+              ))}
+            </span>
           </div>
         </div>
         <Plaque resin={RESINS[resin]!} layer="front" prefix={prefix} size={size} shape={shape} />
@@ -219,7 +243,6 @@ export function LiveDemo({ first, className = "" }: { first: DemoEvening; classN
           ))}
         </div>
         <div className={styles.playback}>
-          <button type="button" onClick={() => { setLeaving(false); setPaused((p) => !p); }} aria-label={paused ? "Play demo" : "Pause demo"} title={paused ? "Play demo" : "Pause demo"}>{paused ? <Play size={16} strokeWidth={1.8} aria-hidden /> : <Pause size={16} strokeWidth={1.8} aria-hidden />}</button>
           <button type="button" onClick={replay} aria-label="Replay demo" title="Replay demo"><RotateCcw size={16} strokeWidth={1.8} aria-hidden /></button>
         </div>
       </div>
