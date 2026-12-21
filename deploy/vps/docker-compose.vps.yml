@@ -1,10 +1,11 @@
-# One small VPS (1 vCPU, 4 GB) behind shothut.pages.dev. Use it together with the main file:
+# One small VPS (1 vCPU, 4 GB) for camera sync, the AI filter and the daily jobs. Used together with the main file:
 #
-#   docker compose -f docker-compose.yml -f deploy/vps/docker-compose.vps.yml up -d --build
+#   docker compose -f docker-compose.yml -f deploy/vps/docker-compose.vps.yml up -d
 #
-# Visitors reach the app through the Cloudflare Pages project (deploy/cloudflare-pages), which forwards each
-# request here with the shared PROXY_SECRET. Caddy serves HTTPS for the server's own host name (VPS_HOST).
-# One web container runs the site and the photo indexer together, to fit in the memory.
+# The website runs on Cloudflare. The Pages project (deploy/cloudflare-pages) forwards only selfie search and the
+# watermarked/ZIP/backup downloads here, with the shared PROXY_SECRET; Caddy serves HTTPS for VPS_HOST.
+# The server updates itself from GitHub with update.sh (see README.md). One web container runs those requests, the
+# FTP bridge's uploads and the photo indexer together, to fit in the memory.
 services:
   web:
     environment:

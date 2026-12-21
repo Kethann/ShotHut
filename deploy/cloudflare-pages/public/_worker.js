@@ -1,22 +1,31 @@
 // ShotHut at shothut.pages.dev.
 //
-// This Pages project only gives the app its pages.dev address; the app itself runs elsewhere:
-//   ORIGIN_URL + PROXY_SECRET (variable + secret) → the VPS (deploy/vps), by host name over HTTPS, e.g.
-//                https://srv123456.hstgr.cloud. It runs everything, including face search and watermarking.
-//   APP          (service binding, set in wrangler.toml) → the "shothut" Worker in the same account. Used on its own
-//                when ORIGIN_URL isn't set, and as the stand-in while the VPS can't be reached.
+// The website runs on Cloudflare: every request goes to the "shothut" Worker (APP service binding in wrangler.toml).
+// The VPS (deploy/vps) does the work a Worker can't: camera sync, the AI filter (photo indexer) and the daily jobs.
+// Only the few requests that need its face model or image processing are sent to it:
+//   ORIGIN_URL + PROXY_SECRET (variable + secret) → the VPS, by host name over HTTPS, e.g. https://srv123456.hstgr.cloud.
+// If the VPS can't be reached, those requests go to the Worker too, so the rest of the site never depends on it.
+
+// Selfie search (face model), watermarked photo downloads, share ZIPs and event backups (sharp).
+const VPS_ROUTES = [
+  /^\/api\/events\/[^/]+\/selfie\/?$/,
+  /^\/api\/events\/[^/]+\/photos\/[^/]+\/download\/?$/,
+  /^\/api\/shares\/[^/]+\/zip\/?$/,
+  /^\/api\/events\/[^/]+\/backup\/?$/,
+];
 
 const FALLBACK_BODY_LIMIT = 8 * 1024 * 1024; // requests up to this size can be retried on the Worker
 
 const worker = {
   async fetch(request, env) {
     const origin = (env.ORIGIN_URL || "").replace(/\/$/, "");
-    if (!origin || !env.PROXY_SECRET) {
+    const incoming = new URL(request.url);
+    const toVps = origin && env.PROXY_SECRET && VPS_ROUTES.some((route) => route.test(incoming.pathname));
+    if (!toVps) {
       if (env.APP) return env.APP.fetch(request);
       return new Response("ShotHut is being set up.", { status: 503 });
     }
 
-    const incoming = new URL(request.url);
     const hasBody = request.method !== "GET" && request.method !== "HEAD";
     const size = Number(request.headers.get("Content-Length") || NaN);
     // A copy for the Worker, in case the VPS is down. Large uploads aren't copied (they'd sit in memory).

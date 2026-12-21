@@ -1,0 +1,11 @@
+# Installed to /etc/systemd/system/. Checks GitHub every 5 minutes.
+[Unit]
+Description=ShotHut: check GitHub for updates every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

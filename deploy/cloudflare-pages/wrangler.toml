@@ -4,12 +4,12 @@ name = "shothut"
 pages_build_output_dir = "./public"
 compatibility_date = "2026-12-16"
 
-# The VPS that runs the app (deploy/vps). It also needs the secret PROXY_SECRET (same value as on the VPS):
+# The VPS (deploy/vps): only selfie search, watermarked downloads, ZIPs and backups go there. It also needs the secret PROXY_SECRET (same value as on the VPS):
 #   npx wrangler pages secret put PROXY_SECRET --project-name shothut
 [vars]
 ORIGIN_URL = "https://srv1215714.hstgr.cloud"
 
-# Stand-in while the VPS can't be reached (and the app on its own if ORIGIN_URL is removed): the "shothut" Worker.
+# The website itself, and the stand-in for those four while the VPS can't be reached: the "shothut" Worker.
 [[services]]
 binding = "APP"
 service = "shothut"

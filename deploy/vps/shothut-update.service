@@ -1,0 +1,10 @@
+# Installed to /etc/systemd/system/. Runs a copy of update.sh, so the update can replace the file safely.
+[Unit]
+Description=ShotHut: update to the newest main that passed GitHub CI
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'install -m 755 /opt/shothut/deploy/vps/update.sh /run/shothut-update.sh && exec /run/shothut-update.sh'
+TimeoutStartSec=45min

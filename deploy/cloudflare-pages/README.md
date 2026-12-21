@@ -1,7 +1,7 @@
 # ShotHut at shothut.pages.dev
 
 `https://shothut.pages.dev` is a small Cloudflare Pages project (this folder). It gives the app its pages.dev
-address and passes every request to the app itself, the `shothut` Worker in the same Cloudflare account (built from
+address and passes requests to the app itself, the `shothut` Worker in the same Cloudflare account (built from
 the repo root with OpenNext, see `wrangler.jsonc`). The phone app is separate.
 
 ## Deploy
@@ -23,12 +23,12 @@ Address (this folder, only when `_worker.js` or `wrangler.toml` change):
 npx wrangler pages deploy --branch main
 ```
 
-## What doesn't run on Cloudflare Workers
+## What runs on the VPS
 
-Workers can't load native programs, so these fail there: event photo processing and watermarks (sharp), selfie
-search and face indexing (onnxruntime). Everything else works. To run those too, host the app on a server (the VPS,
-with the Docker image) and point this project at it: remove the `[[services]]` block from `wrangler.toml` and set
-`ORIGIN_URL` (the server's host name, port 80, 8080 or 443) in the Pages project's settings.
+Workers can't load native programs, so selfie search (onnxruntime) and watermarked downloads, share ZIPs and event
+backups (sharp) can't run there. `_worker.js` sends only those four requests to the VPS (`ORIGIN_URL`, see
+`deploy/vps/README.md`); everything else, including photo uploads (Cloudflare Images makes the previews), stays on
+the Worker. Without `ORIGIN_URL`, or while the VPS is down, every request goes to the Worker.
 
 ## Test logins
 
