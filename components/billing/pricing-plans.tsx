@@ -55,7 +55,7 @@ export function PricingPlans({ plans, terms, best, whatsapp, multiYear = true, c
                 {...external}
                 className={cn(
                   "flex h-11 items-center justify-center rounded-2xl text-sm font-semibold",
-                  popular ? "bg-brand-gradient text-on-brand" : "bg-white/8 ring-1 ring-inset ring-edge hover:bg-white/12",
+                  popular ? "rounded-full bg-[linear-gradient(112deg,#f8e6c3,#dfb97c)] text-[#301733] shadow-[inset_0_1px_#fff8e8,0_7px_24px_#d1a15b26] transition-transform hover:-translate-y-0.5" : "rounded-full bg-white/8 ring-1 ring-inset ring-edge hover:bg-white/12",
                 )}
               >
                 Start with {s.label}
@@ -77,7 +77,7 @@ export function PricingPlans({ plans, terms, best, whatsapp, multiYear = true, c
           <a
             href={wa(`Hi, I'd like a custom plan: ${customLabel(spec).replace(/^Custom · /, "")}, for ${customYears} years (${formatInr(customQuote(spec, customYears, terms).totalInr)}).`)}
             {...external}
-            className="mt-4 flex h-11 items-center justify-center rounded-2xl bg-white/8 text-sm font-semibold ring-1 ring-inset ring-edge hover:bg-white/12"
+            className="mt-4 flex h-11 items-center justify-center rounded-full bg-white/8 text-sm font-semibold ring-1 ring-inset ring-edge hover:bg-white/12"
           >
             Ask for this plan
           </a>
@@ -91,7 +91,7 @@ export function PricingPlans({ plans, terms, best, whatsapp, multiYear = true, c
           <a
             href={wa("Hi, I'd like a custom plan for my studio.")}
             {...external}
-            className="flex h-11 shrink-0 items-center justify-center rounded-2xl bg-white/8 px-5 text-sm font-semibold ring-1 ring-inset ring-edge hover:bg-white/12"
+            className="flex h-11 shrink-0 items-center justify-center rounded-full bg-white/8 px-5 text-sm font-semibold ring-1 ring-inset ring-edge hover:bg-white/12"
           >
             Ask for a custom plan
           </a>

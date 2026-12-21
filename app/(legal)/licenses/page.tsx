@@ -3,6 +3,7 @@ import { FileText } from "lucide-react";
 import { Doc, Section } from "@/components/legal/doc";
 import { COMPANY } from "@/lib/company";
 import data from "@/lib/generated/licenses.json";
+import photos from "@/lib/sample-photo-credits.json";
 
 export const metadata: Metadata = { title: "Open-source licences" };
 
@@ -61,6 +62,21 @@ export default function LicensesPage() {
                 {e.kind} · © {e.author}
               </p>
               {e.note ? <p className="mt-1.5 text-sm text-white/60">{e.note}</p> : null}
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section title="Sample photographs">
+        <p className="text-sm leading-7 text-white/60">
+          The photographs in the home page’s demo gallery and album are public-domain images (CC0), free to use without
+          conditions. We credit them anyway, with thanks.
+        </p>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+          {photos.map((p) => (
+            <li key={p.file} className="surface rounded-2xl px-4 py-3 text-sm">
+              <a href={p.link} target="_blank" rel="noopener" className="hit relative font-semibold !no-underline hover:!underline">{p.title}</a>
+              <span className="block text-xs text-white/45">{p.creator} · {p.license}</span>
             </li>
           ))}
         </ul>

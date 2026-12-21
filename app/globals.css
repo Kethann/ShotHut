@@ -1485,3 +1485,10 @@ body.app-bg:has(.app-bg)::after {
 @keyframes hs-rise-frame { from { opacity: 0; transform: translateY(2.4cqw) rotate(var(--r)); } to { transform: rotate(var(--r)); } }
 @keyframes hs-pop { from { opacity: 0; transform: translateY(1cqw) scale(0.9); } }
 @keyframes hs-film { from { width: 0; } to { width: 100%; } }
+
+/* Lite devices (set by the home backdrop when the device is modest or frames run slow): keep every layout and every
+   state change, drop only the costly decoration - live background blurs, layered drop-shadow filters and the
+   endless ambient loops. */
+html[data-perf="lite"] :is(header, nav, section, article, div, span, p, em, a, button) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html[data-perf="lite"] .pearl-glint { animation: none !important; opacity: 0; }
+html[data-perf="lite"] .text-gold { filter: none !important; }

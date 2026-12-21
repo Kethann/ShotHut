@@ -1,7 +1,7 @@
 import { GLASS_FRAGMENT_SHADER, GLASS_VERTEX_SHADER } from "./glass-shaders";
 
 type Scene = {
-  resize: (width: number, height: number) => void;
+  resize: (width: number, height: number, quality: number) => void;
   draw: (scroll: number, time: number, x: number, y: number, spin: number, tilt: number, press: number) => void;
   dispose: () => void;
 };
@@ -56,9 +56,10 @@ function createScene(canvas: HTMLCanvasElement): Scene | null {
     const rotation = gl.getUniformLocation(program, "uRotation");
     const pressure = gl.getUniformLocation(program, "uPress");
     return {
-      resize(width, height) {
-        // Bound GPU work even on Retina/4K displays. The analytic edges remain smooth.
-        const budget = width / height < 0.9 ? 750_000 : 1_650_000;
+      resize(width, height, quality) {
+        // Bound GPU work even on Retina/4K displays. The analytic edges remain smooth. `quality` scales the pixel
+        // budget down on slower devices (the image is soft glass, so a lower resolution barely shows).
+        const budget = (width / height < 0.9 ? 750_000 : 1_650_000) * quality * quality;
         const ratio = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(budget / (width * height)));
         const w = Math.max(1, Math.round(width * ratio));
         const h = Math.max(1, Math.round(height * ratio));
@@ -97,6 +98,29 @@ export function mountGlassBackdrop(canvas: HTMLCanvasElement) {
   let last = 0;
   let lastDraw = -Infinity;
   let at = 0;
+  // Device-aware quality. Start from what the device says about itself (few cores, little memory, Data Saver), then
+  // keep watching real frame times: if drawing runs slow, step the resolution down (at most three times) and mark the
+  // page "lite" so CSS drops its heavier effects too. Fast devices keep everything; slow ones stay smooth.
+  const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+  const modest = (nav.hardwareConcurrency || 8) <= 4 || (nav.deviceMemory || 8) <= 4 || !!nav.connection?.saveData;
+  let quality = modest ? 0.7 : 1;
+  let slowFrames = 0, sampledFrames = 0, steps = 0;
+  const root = document.documentElement;
+  root.dataset.perf = modest ? "lite" : "full";
+  const judge = (dt: number) => {
+    // a frame is "slow" when it misses ~40 fps; judge in windows of 90 drawn frames
+    sampledFrames++;
+    if (dt > 0.025) slowFrames++;
+    if (sampledFrames < 90) return;
+    if (slowFrames / sampledFrames > 0.3 && steps < 3) {
+      steps++;
+      quality = Math.max(0.45, quality * 0.78);
+      root.dataset.perf = "lite";
+      scene?.resize(width, height, quality);
+    }
+    slowFrames = 0;
+    sampledFrames = 0;
+  };
   let target = 0;
   let px = 0, py = 0, tx = 0, ty = 0;
   // How strongly the dot field is being pressed: 1 while the mouse moves over the page or a finger touches it,
@@ -144,8 +168,8 @@ export function mountGlassBackdrop(canvas: HTMLCanvasElement) {
       if (moving) raf = requestAnimationFrame(tick);
       return;
     }
-    // Scroll runs at display speed; the subtle idle movement needs only 30 fps.
-    if (moving || now - lastDraw >= 32) { draw(); lastDraw = now; }
+    // Scroll runs at display speed; the subtle idle movement needs only 30 fps (24 on a lite device).
+    if (moving || now - lastDraw >= (root.dataset.perf === "lite" ? 42 : 32)) { draw(); lastDraw = now; if (moving) judge(dt); }
     raf = requestAnimationFrame(tick);
   };
   const wake = () => {
@@ -160,7 +184,7 @@ export function mountGlassBackdrop(canvas: HTMLCanvasElement) {
     height = Math.max(1, canvas.clientHeight);
     maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
     readScroll();
-    scene?.resize(width, height);
+    scene?.resize(width, height, quality);
     if (calm()) { px = 0; py = 0; tx = 0; ty = 0; press = 0; tpress = 0; }
     draw();
     wake();
@@ -258,6 +282,7 @@ export function mountGlassBackdrop(canvas: HTMLCanvasElement) {
       scene?.dispose();
       scene = null;
       delete canvas.dataset.ready;
+      delete root.dataset.perf;
     },
   };
 }

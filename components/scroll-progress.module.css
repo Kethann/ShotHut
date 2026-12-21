@@ -27,33 +27,22 @@
 .line {
   height: 2px;
   border-radius: 0 0 2px 2px;
-  background: linear-gradient(90deg, #8c6b3e00 0%, #b98a4a 9%, #e2bd78 30%, #fff1cf 50%, #e2bd78 70%, #b98a4a 91%, #8c6b3e00 100%);
-  box-shadow: 0 0 6px #f3d9a066;
+  background: linear-gradient(90deg, #8c6b3e00 0%, #a97d44 10%, #d6ad6a 32%, #ecd39e 50%, #d6ad6a 68%, #a97d44 90%, #8c6b3e00 100%);
+  box-shadow: 0 0 3px #e2bd7833;
 }
 /* soft bloom under the thread, brightest at the centre */
 .glow {
   top: -6px;
   height: 14px;
-  background: radial-gradient(50% 100% at 50% 0%, #f3d9a05c, #e2bd7814 55%, transparent 80%);
+  background: radial-gradient(50% 100% at 50% 0%, #e2bd7822, transparent 70%);
   filter: blur(4px);
 }
-/* a quiet point of light that marks the centre the thread grows from */
-.spark {
-  position: absolute;
-  top: -3px;
-  left: 50%;
-  width: 26px;
-  height: 8px;
-  translate: -50% 0;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, #fffaf0e6, #f3d9a033 70%, transparent);
-  filter: blur(1.5px);
-}
+
 
 @media (prefers-reduced-motion: no-preference) {
   .line, .glow { transition: transform 120ms linear; }
 }
 @media (forced-colors: active) {
   .line { background: Highlight; }
-  .glow, .spark { display: none; }
+  .glow { display: none; }
 }

@@ -30,7 +30,7 @@ export function GlassBackdrop({ control = true }: { control?: boolean }) {
 
   return (
     <>
-      <div className={styles.backdrop} aria-hidden="true">
+      <div className={styles.backdrop} data-glass-backdrop="" aria-hidden="true">
         <div className={styles.still} />
         <canvas ref={canvas} className={styles.canvas} />
         <div className={styles.veil} />

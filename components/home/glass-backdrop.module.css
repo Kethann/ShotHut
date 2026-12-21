@@ -44,7 +44,8 @@
   .still { background-image: url('/backgrounds/glass-plum-tall.webp'); }
 }
 @media (max-width: 599px) {
-  .motion { width: 44px; padding: 0; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); }
+  .motion { width: 36px; min-height: 36px; padding: 0; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); opacity: .55; background: #170d20b3; }
+  .motion:focus-visible, .motion:active { opacity: 1; }
   .motion span { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

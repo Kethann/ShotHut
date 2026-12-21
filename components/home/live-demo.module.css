@@ -60,15 +60,21 @@
 .stepNo { flex: none; color: #f1d08a; font-family: var(--font-cormorant), Georgia, serif; font-size: 17px; font-style: italic; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 .stepNo small { color: #fbe9d899; font-size: 12px; }
 .panel > :global(.demo-selfie) { width: 25px; height: 25px; }
+/* Chapters: three jewel-like icon buttons. The one that's playing opens out into a pill and its name slides in
+   beside the icon, the way a logo unfolds into a wordmark; its gold thread fills along the bottom as it plays.
+   The others stay icons, a finished one keeping a small gold mark beneath it. */
 .chapters {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  width: min(100%, 372px);
+  --ease-soft: cubic-bezier(.22, 1, .36, 1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
   margin: 18px auto 0;
   padding: 5px;
   border: 1px solid #edcf9929;
-  border-radius: 18px;
+  border-radius: 999px;
   background: linear-gradient(180deg, #2a1636c4, #1a0d24c4);
   box-shadow: inset 0 1px #fff3d612, 0 10px 28px -12px #08020e80;
   backdrop-filter: blur(16px);
@@ -77,35 +83,36 @@
 .chapters[data-leaving] { opacity: .72; }
 .chapters button {
   position: relative;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: baseline;
-  column-gap: 6px;
-  row-gap: 7px;
-  min-height: 48px;
-  padding: 9px 10px 10px;
-  border-radius: 13px;
-  color: #cbb6c8;
-  text-align: left;
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  min-width: 44px;
+  padding: 0 13px;
+  border-radius: 999px;
+  overflow: hidden;
+  color: #c9b3c6;
   cursor: pointer;
   touch-action: manipulation;
-  transition: background 220ms, color 220ms, transform 150ms;
+  isolation: isolate;
+  transition: color 420ms var(--ease-soft), box-shadow 620ms var(--ease-soft), background 300ms ease, transform 160ms ease;
 }
-.chapters button[aria-current] { color: #fbeedd; background: #f3dfb90d; box-shadow: inset 0 0 0 1px #edcf9924; }
-.chapterNo { font-family: var(--home-display, Georgia), serif; font-size: 11px; font-style: italic; color: #b99a76; letter-spacing: .02em; }
-.chapters button[aria-current] .chapterNo { color: #e9c98a; }
-.chapterLabel { font-size: 11px; font-weight: 600; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.thread { grid-column: 1 / -1; position: relative; height: 2px; overflow: hidden; border-radius: 2px; background: #f3dfb91f; }
-.thread b, .chapters button[data-done] .thread::after {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #b98a4a, #f3d9a0 70%, #fff4d6);
-  box-shadow: 0 0 6px #f3d9a080;
-  transform-origin: 0 50%;
-}
-.chapters button[data-done] .thread::after { content: ""; opacity: .55; }
-.thread b { transform: scaleX(var(--to)); animation: threadFill linear both; }
+/* the gold pill is its own layer that fades and settles in, so choosing a chapter glides instead of snapping */
+.chapters button::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: linear-gradient(112deg, #f8e6c3, #dfb97c); box-shadow: inset 0 1px #fff8e8; opacity: 0; transform: scale(.86); transition: opacity 520ms var(--ease-soft), transform 620ms var(--ease-soft); }
+.chapters button[aria-current]::before { opacity: 1; transform: none; }
+.chapterIcon { flex: none; transition: transform 620ms var(--ease-soft); }
+/* the name: collapsed to nothing, then unfolds to its own width (grid 0fr -> 1fr animates to the text's real size) */
+.chapterLabel { display: grid; grid-template-columns: 0fr; opacity: 0; transition: grid-template-columns 640ms var(--ease-soft), opacity 220ms ease, margin 640ms var(--ease-soft); }
+.chapterLabel > span { min-width: 0; overflow: hidden; font-size: 11.5px; font-weight: 600; letter-spacing: .01em; white-space: nowrap; }
+.chapters button[aria-current] { color: #2f1a33; box-shadow: 0 6px 18px -6px #d1a15b66; }
+.chapters button[aria-current] .chapterIcon { transform: rotate(-8deg) scale(1.04); }
+.chapters button[aria-current] .chapterLabel { grid-template-columns: 1fr; opacity: 1; margin-left: 8px; transition: grid-template-columns 640ms var(--ease-soft), opacity 420ms ease 180ms, margin 640ms var(--ease-soft); }
+.chapters button[data-done] { color: #e2c48f; }
+.chapters button::after { content: ""; position: absolute; left: 50%; bottom: 6px; width: 3px; height: 3px; translate: -50% 0; border-radius: 50%; background: #e2bd78; box-shadow: 0 0 5px #e2bd78aa; opacity: 0; scale: .3; transition: opacity 400ms ease, scale 500ms var(--ease-soft); }
+.chapters button[data-done]::after { opacity: 1; scale: 1; }
+/* the playing chapter's thread, inside the pill along its lower edge */
+.thread { position: absolute; left: 14px; right: 14px; bottom: 5px; height: 2px; overflow: hidden; border-radius: 2px; background: #4a263c26; }
+.thread:empty { display: none; }
+.thread b { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, #8a5a2b, #5a2d3e); transform-origin: 0 50%; transform: scaleX(var(--to)); animation: threadFill linear both; }
 @keyframes threadFill { from { transform: scaleX(var(--from)); } to { transform: scaleX(var(--to)); } }
 .root[data-paused] .thread b { animation-play-state: paused; }
 .root[data-paused] :global(.demo-frame), .root[data-paused] :global(.demo-caption) { animation: none; }
@@ -123,7 +130,8 @@
 @media (hover: hover) and (pointer: fine) {
   .photoButton:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px #ffe4bca6, 0 8px 18px #0b021b55; }
   .photoButton:hover .zoomHint { opacity: 1; transform: none; }
-  .chapters button:hover:not([aria-current]) { background: #f1d7ee0f; color: #efdcea; }
+  .chapters button:hover:not([aria-current]) { background: #f1d7ee14; color: #f6e2bd; }
+  .chapters button:hover:not([aria-current]) .chapterIcon { transform: translateY(-1px) scale(1.08); }
   .viewer button:hover { background: #ffffff12; }
 }
 .photoButton:active { transform: scale(.97); }
@@ -135,13 +143,17 @@
   .names { padding-right: 6px; font-size: 26px; }
   .grid { gap: 6px; }
   .panel { gap: 7px; padding-inline: 10px; }
-  .chapters button { padding-inline: 8px; }
-  .chapterLabel { font-size: 10px; }
+  .chapters button { padding-inline: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .chapters button, .chapters button::before, .chapters button::after, .chapterIcon, .chapterLabel { transition: none !important; }
   .root :global(.demo-frame), .root :global(.demo-caption), .root :global(.pearl-glint), .root :global(.live-dot), .root :global(.live-dot)::after { animation: none !important; }
   .root :global(.sheet-scan) { display: none; }
   .progress b, .youBadge, .card :global(.demo-selfie), .card :global(.sheet-photo) { animation: none !important; }
   .root *, .root *::after { transition: none !important; }
   .photoButton:hover, .photoButton:active, .chapters button:active, .viewer button:active { transform: none; }
 }
+
+/* Lite devices: the nameplate keeps its tint and texture but not the live blur behind it */
+:global(html[data-perf="lite"]) .cardHeading { -webkit-backdrop-filter: none; backdrop-filter: none; }
+:global(html[data-perf="lite"]) .names { filter: drop-shadow(0 1px 2px rgb(22 3 14 / .7)) !important; }

@@ -47,7 +47,7 @@
 .heroLead::after { content: ""; flex: 1; min-width: 1em; height: 1px; background: linear-gradient(90deg, #e2bd78b3, #e2bd7800); }
 /* The italic's overhang is pulled back with a relative offset, not a negative margin: a negative margin would make
    the grid size the line 0.05em too narrow and the full stop would wrap onto a line of its own. */
-.hero .heroMoment { position: relative; left: -.05em; display: block; width: fit-content; max-width: 100%; margin: -.1em 0 0; padding: 0 .12em .04em 0; white-space: nowrap; font-size: 1em; font-weight: 640; font-style: italic; line-height: .98; }
+.hero .heroMoment { position: relative; left: -.05em; display: block; width: fit-content; max-width: 100%; margin: -.17em 0 0; padding: 0 .1em .04em 0; white-space: nowrap; font-size: 1em; font-weight: 640; font-style: italic; line-height: .98; }
 /* "moments." gets a lower optical size than its pixel size would choose: the hairlines stay sturdy (the t no longer
    thins into an l) and the gold has more surface to catch light. Polished-metal gradient plus a warm, low glow. */
 .hero .heroMoment {
@@ -57,11 +57,14 @@
   background-image: linear-gradient(176deg, #fff4d6 0%, #f3d699 26%, #d9a85c 48%, #b9853f 56%, #e8c47f 72%, #fbe7b8 88%, #d4a35b 100%);
   filter: drop-shadow(0 .02em .015em #2a0f1e99) drop-shadow(0 0 .2em #e2bd782e);
 }
-.heroSignature { display: block; justify-self: end; width: fit-content; max-width: 100%; margin: -.46em .2em 0 0; padding: .1em .14em .16em; font-family: var(--font-script), "Snell Roundhand", cursive; font-size: clamp(30px, 8.6cqi, 50px); font-style: normal; font-weight: 400; line-height: 1.3; letter-spacing: 0; color: #f6e7cf; transform: rotate(-4deg); transform-origin: 100% 50%; }
+.heroSignature { display: block; justify-self: end; width: fit-content; max-width: 100%; margin: -.6em .1em 0 0; padding: .1em .14em .16em; font-family: var(--font-script), "Snell Roundhand", cursive; font-size: clamp(30px, 8.6cqi, 50px); font-style: normal; font-weight: 400; line-height: 1.3; letter-spacing: 0; color: #f6e7cf; transform: rotate(-4deg); transform-origin: 100% 50%; }
 .heroDetails { max-width: 460px; margin: 30px 0 0; padding-left: 22px; border-left: 1px solid #edcf9940; }
 .intro { max-width: 40ch; font-size: 16px; font-weight: 400; line-height: 1.65; color: #ddcddc; text-wrap: pretty; }
 .heroDetails .intro { margin: 0; }
-.heroActions { display: flex; align-items: center; flex-wrap: wrap; gap: 25px; margin-top: 29px; }
+.heroActions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.heroActions > a { min-height: 46px; gap: 12px; padding: 0 7px 0 20px; font-size: 13.5px; font-weight: 650; letter-spacing: .005em; }
+.heroActions > a > svg { box-sizing: content-box; width: 16px; height: 16px; padding: 7px; border-radius: 50%; }
+.heroActions > .textButton > svg { background: #e8c89414; }
 .primaryButton { position: relative; display: inline-flex; justify-content: center; align-items: center; gap: 24px; min-height: 52px; padding: 0 22px 0 26px; border: 1px solid #ffe8ba; border-radius: 999px; background: linear-gradient(112deg, #f8e6c3, #dfb97c); color: #301733; font-size: 14px; font-weight: 700; box-shadow: inset 0 1px #fff8e8, 0 7px 30px #d1a15b20; transition: transform 200ms, box-shadow 200ms; }
 .primaryButton > svg { box-sizing: content-box; padding: 5px; border-radius: 50%; background: #49263c0d; transition: transform 200ms, background 200ms; }
 .textButton { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 0 16px; border: 1px solid #e8d4ee32; border-radius: 999px; background: #20102759; color: #ecdfed; font-size: 14px; transition: color 180ms, border-color 180ms, background 180ms, transform 180ms; }
@@ -121,6 +124,36 @@
 .feature:is(:hover, [data-touched]) .brandArt i:nth-child(2) { transition-delay: 60ms; }
 .feature:is(:hover, [data-touched]) .brandArt i:nth-child(3) { transition-delay: 120ms; }
 .featureIcon { transition: color 300ms, border-color 300ms; }
+/* Laid out like the fanned prints in the selfie card: the outer two lean away, the middle one stands a little taller,
+   all pivoting from their bottom edge. Pointing at one straightens it, lifts it to the front and lets the other two
+   settle back, so the eye goes where the hand is. */
+.features { perspective: 1600px; }
+.feature { transform-origin: 50% 100%; }
+.features > .share { transform: rotate(-1.5deg) translate(3px, 10px); }
+.features > .find { z-index: 1; transform: translateY(-6px); }
+.features > .brand { transform: rotate(1.5deg) translate(-3px, 10px); }
+.features > .feature:is(:hover, [data-touched], :focus-within) { z-index: 2; transform: translateY(-12px) scale(1.015); }
+.features:has(> .feature:is(:hover, [data-touched])) > .feature:not(:hover, [data-touched]) { opacity: .74; filter: saturate(.8); }
+.feature { transition: transform 620ms cubic-bezier(.22, 1, .36, 1), border-color 300ms, box-shadow 620ms, opacity 500ms ease, filter 500ms ease; }
+/* what's in each card comes alive while it's in hand */
+.qrCard { overflow: hidden; }
+.qrCard::after { content: ""; position: absolute; left: 12%; right: 12%; top: 16%; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, #c8963f, #fff1cf, #c8963f, transparent); box-shadow: 0 0 10px #e2bd78cc; opacity: 0; }
+.matchArt > span:nth-child(2)::after { content: ""; position: absolute; inset: -5px; border: 1.5px solid #f6d9a5; border-radius: 10px; opacity: 0; pointer-events: none; }
+.brandArt > span:nth-child(2) { background-size: 220% 100%; background-position: 0% 50%; }
+@media (prefers-reduced-motion: no-preference) {
+  .feature:is(:hover, [data-touched]) .qrCard::after { animation: qrScan 1.8s cubic-bezier(.45, 0, .55, 1) infinite; }
+  .feature:is(:hover, [data-touched]) .matchArt > span:nth-child(2)::after { animation: foundRing 1.6s ease-out infinite; }
+  .feature:is(:hover, [data-touched]) .matchArt i { animation: youPop 1.6s ease-in-out infinite; }
+  .feature:is(:hover, [data-touched]) .brandArt > span:nth-child(2) { animation: goldSheen 2.4s ease-in-out infinite alternate; }
+  .feature:is(:hover, [data-touched]) .brandArt i { animation: swatch 1.8s ease-in-out infinite; }
+  .feature:is(:hover, [data-touched]) .brandArt i:nth-child(2) { animation-delay: .2s; }
+  .feature:is(:hover, [data-touched]) .brandArt i:nth-child(3) { animation-delay: .4s; }
+}
+@keyframes qrScan { 0% { top: 14%; opacity: 0; } 12% { opacity: 1; } 50% { top: 64%; opacity: 1; } 62% { opacity: 0; } 100% { top: 64%; opacity: 0; } }
+@keyframes foundRing { 0% { opacity: .9; transform: scale(.96); } 100% { opacity: 0; transform: scale(1.14); } }
+@keyframes youPop { 0%, 100% { transform: translateX(-50%) scale(1); } 45% { transform: translateX(-50%) scale(1.12); } }
+@keyframes goldSheen { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+@keyframes swatch { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-4px) scale(1.12); } }
 .feature::after { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; border-radius: inherit; background: radial-gradient(ellipse at 50% 15%, #ead2f40c, transparent 65%); }
 .share { background: linear-gradient(155deg, #4a2a4885, #1e112bcc); }
 .find { background: linear-gradient(155deg, #30274a99, #19112bcc); }
@@ -196,7 +229,7 @@
 .closingDescription { max-width: 40ch; color: #dccbdb; font-size: 16px; line-height: 1.65; text-wrap: pretty; }
 .closingActions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 25px; }
 .closingActions .textButton { min-height: 52px; }
-.closingArt { position: relative; container-type: inline-size; width: min(100%, 360px); aspect-ratio: 1.12; margin: 0 auto; pointer-events: none; }
+.closingArt { position: relative; container-type: inline-size; width: min(100%, 360px); aspect-ratio: 1.12; margin: 0 auto; }
 .closingArt::before { content: ""; position: absolute; inset: 8% -5%; border-radius: 50%; background: radial-gradient(ellipse, #f0c38b18, transparent 70%); }
 .closingPrintBack, .closingPrint, .closingMiniPrint { position: absolute; border: 1px solid #fff2dc70; border-radius: 5px; background: #f1dfc9; box-shadow: 0 14px 30px #12071d66; }
 .closingPrintBack { top: 9%; left: 3%; width: 49%; height: 72%; padding: 7px; transform: rotate(-14deg); background: #dfc5b3; }
@@ -259,6 +292,52 @@
 .albumPhone > div::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(115deg, #ffffff26 0%, #ffffff08 34%, transparent 35%); }
 .albumPhone small { position: absolute; bottom: 14px; left: 0; right: 0; z-index: 2; color: #f3dfc0; text-shadow: 0 1px 3px #000a; }
 
+/* ---- The album, alive ---------------------------------------------------------------------------------------------
+   Scrolled into view, the album arrives closed, its cover swings open about the spine (heavy board: slow to start,
+   a small overswing, then it settles flat), the title rises line by line onto the page, the print develops, and the
+   phone glides in to play it. Afterwards it breathes: the phone's film drifts, its play button pulses, and the book
+   tilts toward the pointer like an object held in the hand. */
+.book { transform-style: preserve-3d; transform: rotate(-10deg) rotateY(calc(-12deg + var(--px, 0) * 9deg)) rotateX(calc(var(--py, 0) * -7deg)); transition: transform 900ms cubic-bezier(.22, 1, .36, 1); }
+.bookLeft > span:first-child > b { display: block; font-weight: inherit; }
+.bookCover { position: absolute; z-index: 3; top: 0; bottom: 0; left: 50%; width: 50%; display: grid; place-items: center; border-radius: 0 4px 4px 0; transform-origin: 0 50%; transform: rotateY(-180deg); backface-visibility: hidden; pointer-events: none;
+  background: radial-gradient(120% 90% at 30% 20%, #6a3157, transparent 60%), linear-gradient(135deg, #4a1d3e, #2a0f26 70%, #3a1532);
+  box-shadow: inset 6px 0 10px -4px #0009, inset 0 0 0 1px #e2bd7833; }
+.bookCover > span { color: #e7c88f; font-size: 7px; font-weight: 600; letter-spacing: .22em; line-height: 1.8; text-align: center; padding: 10px 8px; border-top: 1px solid #e2bd7866; border-bottom: 1px solid #e2bd7866; }
+.albumPhone > div { background-size: auto, 135%; background-position: 0 0, 30% 50%; }
+.albumArt:hover .albumPhone, .albumArt[data-touched] .albumPhone { transform: rotate(9deg) translate(calc(var(--px, 0) * -10px), calc(-6px + var(--py, 0) * -8px)); }
+.albumPhone { transition: transform 900ms cubic-bezier(.22, 1, .36, 1); }
+@media (prefers-reduced-motion: no-preference) {
+  /* held in the starting pose until the piece is in view */
+  .albumArt[data-armed]:not([data-inview]) :is(.book, .albumPhone, .filmChip, .bookLeft > span > b, .bookLeft > i, .bookLeft > small, .bookFlower, .bookRight > small) { opacity: 0; }
+  .albumArt[data-armed]:not([data-inview]) .bookCover { transform: rotateY(0deg); }
+  .albumArt[data-inview] .book { animation: bookArrive 1100ms cubic-bezier(.22, 1, .36, 1) backwards; }
+  .albumArt[data-inview] .bookCover { animation: coverOpen 1700ms cubic-bezier(.55, 0, .25, 1) 450ms both; }
+  .albumArt[data-inview] .bookLeft > span > b { animation: inkRise 900ms cubic-bezier(.22, 1, .36, 1) both; animation-delay: 1500ms; }
+  .albumArt[data-inview] .bookLeft > span > b + b { animation-delay: 1700ms; }
+  .albumArt[data-inview] .bookLeft > i { animation: ruleDraw 700ms cubic-bezier(.22, 1, .36, 1) 1950ms both; }
+  .albumArt[data-inview] .bookLeft > small { animation: trackIn 900ms ease 2100ms both; }
+  .albumArt[data-inview] .bookFlower { animation: flowerIn 1100ms cubic-bezier(.22, 1, .36, 1) 2200ms both; }
+  .albumArt[data-inview] .bookPhoto { animation: printDevelop 2200ms ease 1400ms both; }
+  .albumArt[data-inview] .bookRight > small { animation: trackIn 900ms ease 2300ms both; }
+  .albumArt[data-inview] .albumPhone { animation: phoneIn 1200ms cubic-bezier(.22, 1, .36, 1) 2300ms backwards; }
+  .albumArt[data-inview] .filmChip { animation: chipIn 900ms cubic-bezier(.22, 1, .36, 1) 2800ms backwards; }
+  /* the film keeps playing on the phone */
+  .albumPhone > div { animation: filmDrift 14s ease-in-out infinite alternate; }
+  .phonePlay { animation: playPulse 2.4s ease-out infinite; }
+}
+@keyframes bookArrive { from { opacity: 0; transform: rotate(-16deg) rotateY(-26deg) translateY(30px) scale(.9); } to { opacity: 1; } }
+/* the cover: closed over the right-hand page, swung about the spine, overswinging a touch before it lies flat */
+@keyframes coverOpen { 0% { transform: rotateY(0deg); } 78% { transform: rotateY(-186deg); } 90% { transform: rotateY(-178deg); } 100% { transform: rotateY(-180deg); } }
+@keyframes inkRise { from { opacity: 0; filter: blur(5px); transform: translateY(8px); } to { opacity: 1; filter: none; transform: none; } }
+@keyframes ruleDraw { from { opacity: 0; transform: scaleX(0); } to { opacity: 1; transform: scaleX(1); } }
+@keyframes trackIn { from { opacity: 0; letter-spacing: 3px; } to { opacity: 1; } }
+@keyframes flowerIn { from { opacity: 0; transform: rotate(-90deg) scale(.5); } to { opacity: 1; transform: none; } }
+@keyframes printDevelop { 0% { filter: brightness(1.9) saturate(0) sepia(.5) contrast(.6); } 60% { filter: brightness(1.15) saturate(.7) sepia(.2); } 100% { filter: none; } }
+@keyframes phoneIn { from { opacity: 0; transform: rotate(26deg) translate(70px, 40px); } to { opacity: 1; } }
+@keyframes chipIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes filmDrift { from { background-position: 0 0, 20% 40%; } to { background-position: 0 0, 80% 60%; } }
+@keyframes playPulse { 0% { box-shadow: 0 0 0 0 #f3dfb099; } 70%, 100% { box-shadow: 0 0 0 14px #f3dfb000; } }
+
 @media (hover: hover) and (pointer: fine) {
   .nav a:hover, .headerScan:hover { color: #fff4e6; background: #e7cff114; box-shadow: inset 0 0 0 1px #edd7ef17; }
   .login:hover { background: #e8c99817; border-color: #e8c998; }
@@ -314,7 +393,7 @@
   .nav a { padding-inline: 13px; font-size: 12.5px; }
   .hero { gap: 20px; padding: 28px 28px 40px; }
   .intro { font-size: 15.5px; }
-  .heroActions { gap: 17px; }
+  .heroActions { gap: 12px; }
   .primaryButton { padding-inline: 20px; gap: 20px; font-size: 13.5px; }
   .textButton { font-size: 13.5px; }
   .discover { margin-top: 30px; }
@@ -343,6 +422,11 @@
   .filmChip { padding: 11px 13px; right: 20px; bottom: 24px; }
 }
 @media (max-width: 899px) {
+  .features > .share { transform: rotate(-.7deg); }
+  .features > .find { transform: rotate(.6deg); }
+  .features > .brand { transform: rotate(-.5deg); }
+  .features > .feature:is(:hover, [data-touched], :focus-within) { transform: translateY(-6px); }
+  .features:has(> .feature:is(:hover, [data-touched])) > .feature:not(:hover, [data-touched]) { opacity: 1; filter: none; }
   .headerInner { min-height: 64px; padding-inline: 20px; gap: 12px; }
   .wordmark { font-size: 25px; gap: 8px; }
   .wordmark svg { width: 28px; height: 28px; }
@@ -366,7 +450,7 @@
   .hero .heroTitle { margin-top: 18px; }
   .heroDetails { max-width: 430px; margin-top: 22px; }
   .intro { margin: 0; font-size: 16px; }
-  .heroActions { justify-content: flex-start; margin-top: 24px; gap: 20px; }
+  .heroActions { justify-content: flex-start; margin-top: 24px; gap: 12px; }
   .primaryButton { min-height: 50px; padding-inline: 22px; font-size: 14px; }
   .textButton { font-size: 14px; }
   .heroNote { justify-content: flex-start; margin-top: 16px; }
@@ -498,6 +582,7 @@
   .home h2 { font-size: 30px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .features > .feature, .features > .feature:is(:hover, [data-touched], :focus-within) { transform: none; }
   .home *, .home *::before, .home *::after { scroll-behavior: auto; transition: none; animation: none !important; }
   .home :is(.primaryButton, .login, .headerScan, .textButton):active,
   .primaryButton:hover, .primaryButton:hover > svg, .textButton:hover > svg, .discover:hover > span { transform: none; }
@@ -506,3 +591,94 @@
   .hero h1 em { background: none; color: CanvasText; -webkit-text-fill-color: CanvasText; }
   .primaryButton { background: ButtonFace; color: ButtonText; border-color: ButtonText; }
 }
+
+/* The phone is held over the album's photo page, as if it has just scanned the print, and the print's film plays on
+   its screen: three moments cross-fading with a slow push-in, a thin progress line running along the bottom. */
+.albumPhone { right: auto; left: 54%; top: 70px; z-index: 4; transform: rotate(5deg); filter: drop-shadow(-14px 26px 22px #07020c99); }
+.albumArt:hover .albumPhone, .albumArt[data-touched] .albumPhone { transform: rotate(3deg) translate(calc(var(--px, 0) * -10px), calc(-8px + var(--py, 0) * -8px)); }
+.film { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+.film > i { position: absolute; inset: 0; background: center / cover; opacity: 0; }
+.film > i:nth-child(1) { background-image: url('/demo/photo-03.webp'); opacity: 1; }
+.film > i:nth-child(2) { background-image: url('/demo/photo-07.webp'); }
+.film > i:nth-child(3) { background-image: url('/demo/photo-12.webp'); }
+.filmBar { position: absolute; z-index: 2; left: 12px; right: 12px; bottom: 30px; height: 2px; border-radius: 2px; background: #ffffff2e; overflow: hidden; }
+.filmBar::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #e2bd78, #fff1cf); transform-origin: 0 50%; transform: scaleX(.35); }
+.albumPhone > div > svg, .phonePlay { z-index: 2; }
+@media (prefers-reduced-motion: no-preference) {
+  .film > i { animation: filmFrame 9s ease-in-out infinite; }
+  .film > i:nth-child(1) { opacity: 0; }
+  .film > i:nth-child(2) { animation-delay: 3s; }
+  .film > i:nth-child(3) { animation-delay: 6s; }
+  .filmBar::after { animation: filmProgress 9s linear infinite; }
+  /* once it's playing the play button steps aside, and the scan corners lock on, then rest */
+  .albumArt[data-inview] .phonePlay { animation: playPulse 1.2s ease-out 2.9s 2 both, playOut 500ms ease 5.2s forwards; }
+  .albumArt:not([data-armed]) .phonePlay { animation: playOut 1ms linear forwards; }
+  .albumArt[data-inview] .albumPhone > div > svg { animation: scanLock 900ms cubic-bezier(.22, 1, .36, 1) 3.2s both; }
+}
+@keyframes filmFrame { 0% { opacity: 0; transform: scale(1.02); } 8%, 33% { opacity: 1; } 42%, 100% { opacity: 0; transform: scale(1.16) translate(-3%, -2%); } }
+@keyframes filmProgress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes playOut { to { opacity: 0; transform: scale(.6); } }
+@keyframes scanLock { 0% { transform: scale(1.6); opacity: 0; } 60% { transform: scale(.92); opacity: 1; } 100% { transform: none; } }
+
+/* ---- The closing prints, alive --------------------------------------------------------------------------------------
+   Scrolled into view they land on the table one after another, the way prints are dropped from a hand: each falls,
+   turns as it comes, overshoots a little and settles. The caption is then written across the big print, a slow sheen
+   crosses its gloss now and then, and in the hand (hover or tap) the three spread apart and lean toward the pointer. */
+.closingPrintBack, .closingPrint, .closingMiniPrint { transition: transform 750ms cubic-bezier(.22, 1, .36, 1), box-shadow 750ms; }
+.closingArt:is(:hover, [data-touched]) .closingPrintBack { transform: rotate(-19deg) translate(calc(-14px + var(--px, 0) * 8px), calc(4px + var(--py, 0) * 6px)); }
+.closingArt:is(:hover, [data-touched]) .closingPrint { transform: rotate(3deg) translate(calc(var(--px, 0) * 12px), calc(-10px + var(--py, 0) * 8px)) scale(1.03); box-shadow: 0 26px 44px #12071d80, 0 0 34px #f0c38b1c; }
+.closingArt:is(:hover, [data-touched]) .closingMiniPrint { transform: rotate(-13deg) translate(calc(14px + var(--px, 0) * 16px), calc(6px + var(--py, 0) * 10px)); }
+.closingPrintPhoto { overflow: hidden; }
+.closingPrintPhoto::before { content: ""; position: absolute; inset: -20% auto -20% -60%; width: 45%; pointer-events: none; background: linear-gradient(100deg, transparent, #fff3dc2e, transparent); transform: skewX(-12deg); opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .closingArt[data-armed]:not([data-inview]) :is(.closingPrintBack, .closingPrint, .closingMiniPrint, .closingSeal) { opacity: 0; }
+  .closingArt[data-inview] .closingPrintBack { animation: dropBack 1000ms cubic-bezier(.3, 1.35, .5, 1) 100ms backwards; }
+  .closingArt[data-inview] .closingPrint { animation: dropMain 1100ms cubic-bezier(.3, 1.3, .5, 1) 380ms backwards; }
+  .closingArt[data-inview] .closingMiniPrint { animation: dropMini 950ms cubic-bezier(.3, 1.4, .5, 1) 720ms backwards; }
+  .closingArt[data-inview] .closingPrintCaption { animation: writeIn 1500ms cubic-bezier(.45, 0, .3, 1) 1300ms backwards; }
+  .closingArt[data-inview] .closingSeal { animation: chipIn 800ms cubic-bezier(.22, 1, .36, 1) 1900ms backwards; }
+  .closingPrintPhoto::before { animation: glossSweep 7s ease-in-out 3s infinite; }
+  .closingArt:is(:hover, [data-touched]) .closingPrintPhoto::before { animation-duration: 2.4s; animation-delay: 0s; }
+}
+@keyframes dropBack { from { opacity: 0; transform: rotate(-38deg) translate(-40px, -70px) scale(1.08); } }
+@keyframes dropMain { from { opacity: 0; transform: rotate(24deg) translate(30px, -90px) scale(1.1); } }
+@keyframes dropMini { from { opacity: 0; transform: rotate(-30deg) translate(60px, -40px) scale(1.12); } }
+@keyframes writeIn { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes glossSweep { 0% { left: -60%; opacity: 0; } 15% { opacity: 1; } 45%, 100% { left: 120%; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .closingPrintBack, .closingPrint, .closingMiniPrint, .book, .albumPhone { transition: none; }
+}
+
+/* Lite devices: still, simpler versions of the ambient effects */
+:global(html[data-perf="lite"]) .home :is(h2 em, .heroMoment, .feature) { filter: none !important; }
+:global(html[data-perf="lite"]) .albumPhone { filter: none; }
+:global(html[data-perf="lite"]) :is(.albumPhone > div, .film > i:nth-child(n+2)) { animation: none !important; }
+:global(html[data-perf="lite"]) .closingPrintPhoto::before { animation: none !important; }
+:global(html[data-perf="lite"]) .film > i:nth-child(1) { animation: none !important; opacity: 1; }
+:global(html[data-perf="lite"]) .filmBar::after { animation-duration: 9s; }
+
+/* ---- Realism: paper, light and contact ------------------------------------------------------------------------------
+   Every sheet of paper gets a fine tooth and faint fibres (multiplied in, so the colour underneath stays its own),
+   edges that fall a little darker than the middle, and a lit corner where a print lifts off the table. The open
+   album gets a real gutter, where the pages curve down into the spine and the light falls off. Decoration only. */
+.home { --paper-tooth: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); --paper-fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .09' numOctaves='2' seed='4'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"); }
+.bookLeft { position: relative; }
+:is(.bookLeft, .bookRight, .photoEcho, .closingPrintBack, .closingPrint, .closingMiniPrint)::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit;
+  background: var(--paper-tooth), var(--paper-fibre), radial-gradient(130% 120% at 50% 45%, transparent 55%, #6b4f3324 100%);
+  background-size: 140px 140px, 260px 260px, 100% 100%;
+  mix-blend-mode: multiply; opacity: .22;
+}
+/* the gutter: both pages bend down into the spine, darkest right at the fold, with a hairline where they meet */
+.book::after {
+  content: ""; position: absolute; z-index: 2; top: 0; bottom: 0; left: 50%; width: 22%; translate: -50% 0; pointer-events: none;
+  background: linear-gradient(90deg, transparent, #4a32201f 30%, #3a241455 47%, #2a180c80 50%, #3a241455 53%, #4a32201f 70%, transparent);
+}
+/* light on the print: a soft sheen from the top left and a corner just lifting at the bottom right */
+:is(.closingPrint, .closingPrintBack, .closingMiniPrint, .photoEcho)::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(28% 22% at 100% 100%, #fffaf0aa, transparent 70%), linear-gradient(140deg, #ffffff30, transparent 42%, transparent 70%, #5a3c2214);
+}
+/* the phone: a thin bright rim where its glass edge catches the light */
+.albumPhone { box-shadow: 10px 14px 30px #07020c80, inset 0 0 0 3px #211426, inset 1px 1px 0 4px #ffffff14; }
+@media (forced-colors: active) { :is(.bookLeft, .bookRight, .photoEcho, .closingPrintBack, .closingPrint, .closingMiniPrint, .book)::after { display: none; } }

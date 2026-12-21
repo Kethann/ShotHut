@@ -60,14 +60,14 @@ export default function Home() {
             <p className={styles.eyebrow}>For the moments worth keeping</p>
             <h1 id="home-title" className={styles.heroTitle}>
               <span className={styles.heroLead}>Made of</span>{" "}
-              <em className={`text-gold ${styles.heroMoment}`}>moments.</em>{" "}
+              <em className={`text-gold ${styles.heroMoment}`}>moments</em>{" "}
               <span className={styles.heroSignature}>Meant to be shared</span>
             </h1>
             <div className={styles.heroDetails}>
               <p className={styles.intro}>Live galleries, photos found with a selfie and printed albums that play your films, all under your studio’s name.</p>
               <div className={styles.heroActions}>
                 <Link href="/pricing" className={styles.primaryButton}>Explore plans <ArrowRight size={18} strokeWidth={1.7} aria-hidden /></Link>
-                <Link href="/scan" className={styles.textButton}><ScanLine size={19} strokeWidth={1.7} aria-hidden /> Scan</Link>
+                <Link href="/scan" className={styles.textButton}>Scan <ScanLine size={18} strokeWidth={1.7} aria-hidden /></Link>
               </div>
               <p className={styles.heroNote}><Check size={14} aria-hidden /> For photo studios, with no app for guests</p>
             </div>
@@ -120,14 +120,15 @@ export default function Home() {
         </section>
 
         <section id="albums" className={styles.albums} aria-labelledby="album-title" data-mood="wine" tabIndex={-1}>
-          <div className={styles.albumArt} aria-hidden>
+          <div className={styles.albumArt} aria-hidden data-light data-reveal>
             <span className={styles.albumArtLabel}>THE NEXT CHAPTER</span>
             <span className={styles.albumOrbit} />
             <div className={styles.book}>
-              <div className={styles.bookLeft}><span>A day<br />to remember</span><i /><small>THE WEDDING COLLECTION</small><span className={styles.bookFlower}>✳</span></div>
+              <div className={styles.bookLeft}><span><b>A day</b> <b>to remember</b></span><i /><small>THE WEDDING COLLECTION</small><span className={styles.bookFlower}>✳</span></div>
               <div className={styles.bookRight}><div className={styles.bookPhoto} /><small>Some moments deserve a replay</small></div>
+              <div className={styles.bookCover}><span>THE WEDDING<br />COLLECTION</span></div>
             </div>
-            <div className={styles.albumPhone}><span /><div><ScanLine size={22} strokeWidth={1.2} /><span className={styles.phonePlay}><Play size={19} fill="currentColor" /></span></div><small>THE MEMORY PLAYS ON</small></div>
+            <div className={styles.albumPhone}><span /><div><span className={styles.film}><i /><i /><i /></span><b className={styles.filmBar} /><ScanLine size={22} strokeWidth={1.2} /><span className={styles.phonePlay}><Play size={19} fill="currentColor" /></span></div><small>THE MEMORY PLAYS ON</small></div>
             <div className={styles.filmChip}><span><Play size={15} fill="currentColor" /></span><div>Still a photo, now a feeling<small>Scan the print to relive the moment</small></div></div>
           </div>
           <div className={styles.albumCopy}>
@@ -150,7 +151,7 @@ export default function Home() {
                 <Link href="/contact" className={styles.textButton}><MessageCircle size={17} strokeWidth={1.7} aria-hidden /> Talk to us</Link>
               </div>
             </div>
-            <div className={styles.closingArt} aria-hidden>
+            <div className={styles.closingArt} aria-hidden data-light data-reveal>
               <div className={styles.closingPrintBack}><span /></div>
               <div className={styles.closingPrint}>
                 <div className={styles.closingPrintPhoto}><span>THE WEDDING COLLECTION</span></div>

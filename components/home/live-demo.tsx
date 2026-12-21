@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, X, ZoomIn } from "lucide-react";
+import { ChevronLeft, ChevronRight, GalleryVerticalEnd, Images, ScanFace, X, ZoomIn } from "lucide-react";
 import { newEvening, type DemoEvening } from "@/lib/home-demo";
 import { lockScroll } from "@/lib/scroll-lock";
 import styles from "./live-demo.module.css";
@@ -10,9 +10,9 @@ import styles from "./live-demo.module.css";
 const STEPS = [3000, 2100, 2200, 2300, 3400];
 // The story in three chapters; each owns a run of steps, and its thread fills across them as they play.
 const CHAPTERS = [
-  { label: "Live photos", from: 0, to: 0 },
-  { label: "Selfie match", from: 1, to: 3 },
-  { label: "Your gallery", from: 4, to: 4 },
+  { label: "Live photos", icon: Images, from: 0, to: 0 },
+  { label: "Selfie match", icon: ScanFace, from: 1, to: 3 },
+  { label: "Your gallery", icon: GalleryVerticalEnd, from: 4, to: 4 },
 ] as const;
 const chapterOf = (step: number) => CHAPTERS.findIndex((c) => step >= c.from && step <= c.to);
 /** How far through its chapter the story is at the start (and end) of a step, 0 to 1. */
@@ -242,17 +242,19 @@ export function LiveDemo({ first, className = "" }: { first: DemoEvening; classN
           couple in a new colour. Each chapter's gold thread fills while it plays; choosing one jumps there and the
           story carries on from it. */}
       <nav className={styles.chapters} aria-label="Demo chapters" data-leaving={leaving && playing || undefined}>
-        {CHAPTERS.map(({ label, from }, i) => (
+        {CHAPTERS.map(({ label, icon: Icon, from }, i) => (
           <button
             type="button"
             key={label}
             aria-controls={`${prefix}-gallery`}
             aria-current={chapter === i ? "step" : undefined}
             data-done={i < chapter || undefined}
+            title={chapter === i ? undefined : label}
             onClick={() => chooseChapter(from)}
           >
-            <span className={styles.chapterNo}>{String(i + 1).padStart(2, "0")}</span>
-            <span className={styles.chapterLabel}>{label}</span>
+            <Icon className={styles.chapterIcon} size={17} strokeWidth={1.6} aria-hidden />
+            {/* the label is always there for screen readers; on screen it opens out only for the chapter that's playing */}
+            <span className={styles.chapterLabel}><span>{label}</span></span>
             <span className={styles.thread} aria-hidden>
               {i === chapter && (
                 <b

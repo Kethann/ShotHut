@@ -29,6 +29,8 @@ export function SilkBackdrop() {
     // The homepage owns its glass scene. Other routes keep their existing silk.
     if (pathname === "/") return;
     const frame = requestAnimationFrame(() => {
+      // Pages that mount the glass backdrop get its light, not the old silk and bokeh on top of it.
+      if (document.querySelector("[data-glass-backdrop]")) return setHost(null);
       const all = Array.from(document.querySelectorAll<HTMLElement>(".app-bg"));
       const full = all.filter((el) => el.getBoundingClientRect().width >= window.innerWidth * 0.9 && !el.closest(".theme-clean_light"));
       setHost(full[full.length - 1] ?? null);

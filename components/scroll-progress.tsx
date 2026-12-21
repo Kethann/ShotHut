@@ -45,7 +45,6 @@ export function ScrollProgress() {
     <div ref={bar} className={styles.track} aria-hidden="true">
       <div className={styles.glow} />
       <div className={styles.line} />
-      <div className={styles.spark} />
     </div>
   );
 }

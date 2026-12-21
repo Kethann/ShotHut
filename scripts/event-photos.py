@@ -126,7 +126,7 @@ class Frame:
     def rng_noise(self):
         return np.asarray(np.random.default_rng(self.rng.randrange(1 << 30)).standard_normal((self.h, self.w)), np.float32)
 
-    def develop(self, warmth, exposure):
+    def develop(self, warmth, exposure, shadow=(0.012, 0.004, 0.022), vignette=0.75):
         """Bloom, filmic tone curve, grade, vignette, grain; then reduce to the final size."""
         img = self.img * exposure
         hi = np.clip(img - 0.9, 0, None)
@@ -134,10 +134,10 @@ class Frame:
         a, b, c, d, e = 2.51, 0.03, 2.43, 0.59, 0.14  # ACES-like film curve
         img = np.clip((img * (a * img + b)) / (img * (c * img + d) + e), 0, 1)
         img = img * np.array([1 + 0.04 * warmth, 1.0, 1 - 0.06 * warmth])  # grade: warm highlights
-        img += np.array([0.012, 0.004, 0.022]) * (1 - img)  # lifted plum shadows, like a night print
+        img += np.array(shadow) * (1 - img)  # lifted shadows in the scene's own tint (plum for night prints)
         ys, xs = np.ogrid[: self.h, : self.w]
         v = ((xs / self.w - 0.5) ** 2 + (ys / self.h - 0.5) ** 2 * 0.8) * 1.6
-        img *= (1 - np.clip(v, 0, 1) ** 1.3 * 0.75)[..., None]
+        img *= (1 - np.clip(v, 0, 1) ** 1.3 * vignette)[..., None]
         img = np.clip(img, 0, 1) ** (1 / 2.2)
         small = np.asarray(Image.fromarray((img * 255).astype(np.uint8)).resize((W, H), Image.LANCZOS), np.float32) / 255
         lum = small.mean(axis=2, keepdims=True)
@@ -150,7 +150,7 @@ def warm(rng):
     return kelvin(rng.uniform(2200, 3100))
 
 
-def string_lights(f, rng, rows, size, power, y_range):
+def string_lights(f, rng, rows, size, power, y_range, colour=None):
     """Strings of fairy lights hung in loose curves, all out of focus at one depth."""
     for _ in range(rows):
         y0 = rng.uniform(*y_range) * f.h
@@ -161,7 +161,7 @@ def string_lights(f, rng, rows, size, power, y_range):
             t = k / n + rng.uniform(-0.02, 0.02)
             x = (t * 1.2 - 0.1) * f.w
             y = y0 + tilt * (t - 0.5) + sag * 4 * t * (1 - t) + rng.uniform(-6, 6) * SS
-            f.disc(x, y, size * SS * rng.uniform(0.85, 1.15), warm(rng), power * rng.uniform(0.6, 1.3))
+            f.disc(x, y, size * SS * rng.uniform(0.85, 1.15), (colour or warm)(rng), power * rng.uniform(0.6, 1.3))
 
 
 def scene_fairy(rng):
@@ -244,7 +244,76 @@ def scene_canopy(rng):
     return f.develop(0.9, rng.uniform(0.9, 1.1))
 
 
-SCENES = [scene_fairy, scene_candles, scene_sparklers, scene_stage, scene_canopy]
+# ---- Brighter, more varied moments, so the gallery reads as a whole celebration and not one dark room ----------------
+
+def scene_golden_hour(rng):
+    """Late sun through trees at an outdoor ceremony: an amber-to-rose sky, a soft flare, leaves turned to discs."""
+    f = Frame(rng)
+    f.ambient([0.9, 0.38, 0.1], [0.32, 0.08, 0.1], 0.075)
+    sx, sy = rng.uniform(0.55, 0.85) * f.w, rng.uniform(0.15, 0.32) * f.h
+    f.glow(sx, sy, f.w * 0.36, f.h * 0.26, [1.0, 0.62, 0.3], 0.32)
+    f.point(sx, sy, 14 * SS, [1.0, 0.88, 0.65], 2.2)
+    for _ in range(rng.randint(26, 40)):  # sunlit leaves, out of focus
+        c = np.array([1.0, rng.uniform(0.55, 0.8), rng.uniform(0.18, 0.4)])
+        f.disc(rng.uniform(0, f.w), rng.uniform(0, f.h * 0.7), rng.uniform(16, 38) * SS, c, rng.uniform(0.3, 0.8))
+    for k in range(4):  # a lens flare running away from the sun
+        t = 0.35 + k * 0.28
+        f.disc(sx + (f.w / 2 - sx) * t * 2, sy + (f.h * 0.7 - sy) * t * 2, (10 + k * 7) * SS, [1.0, 0.6, 0.45], 0.25)
+    f.glow(f.w / 2, f.h * 1.05, f.w * 0.9, f.h * 0.25, [0.3, 0.08, 0.1], 0.06)
+    return f.develop(1.3, rng.uniform(0.9, 1.0), shadow=(0.02, 0.006, 0.008), vignette=0.62)
+
+
+def scene_blue_hour(rng):
+    """Just after sunset on a terrace: deep teal sky, warm lamps strung across it - the evening's colour contrast."""
+    f = Frame(rng)
+    f.ambient([0.012, 0.04, 0.085], [0.006, 0.012, 0.03], 1)
+    f.glow(f.w * rng.uniform(0.3, 0.7), f.h * 0.8, f.w * 0.9, f.h * 0.1, [0.7, 0.32, 0.25], 0.06)  # the last light low down
+    string_lights(f, rng, rng.randint(2, 4), rng.uniform(16, 26), 1.7, (0.05, 0.6))
+    for _ in range(rng.randint(8, 14)):
+        f.disc(rng.uniform(0, f.w), rng.uniform(f.h * 0.55, f.h), rng.uniform(8, 16) * SS, warm(rng), rng.uniform(0.5, 1.2))
+    return f.develop(0.6, rng.uniform(0.95, 1.05), shadow=(0.003, 0.008, 0.016), vignette=0.7)
+
+
+def scene_blush(rng):
+    """Bright reception hall in soft daylight: blush and cream, a pearly haze of out-of-focus florals and lamps."""
+    f = Frame(rng)
+    f.ambient([0.55, 0.16, 0.24], [0.42, 0.18, 0.16], 0.085)
+    for _ in range(rng.randint(22, 34)):
+        c = rng.choice([[1.0, 0.5, 0.62], [1.0, 0.8, 0.62], [0.92, 0.32, 0.5], [1.0, 0.9, 0.8]])
+        f.disc(rng.uniform(0, f.w), rng.uniform(0, f.h), rng.uniform(22, 52) * SS, c, rng.uniform(0.35, 0.75))
+    f.glow(f.w * 0.3, f.h * 0.2, f.w * 0.5, f.h * 0.35, [1.0, 0.85, 0.75], 0.1)
+    return f.develop(0.7, rng.uniform(0.9, 1.0), shadow=(0.03, 0.014, 0.018), vignette=0.5)
+
+
+def scene_marigold(rng):
+    """A mandap hung with marigolds and roses: saffron, yellow and magenta garlands in warm afternoon light."""
+    f = Frame(rng)
+    f.ambient([0.12, 0.035, 0.012], [0.05, 0.012, 0.025], 1)
+    palette = lambda r: np.array(r.choice([[1.0, 0.55, 0.05], [1.0, 0.75, 0.1], [1.0, 0.45, 0.02], [0.95, 0.2, 0.45]]))
+    string_lights(f, rng, rng.randint(4, 6), rng.uniform(14, 22), 1.1, (0.0, 0.85), colour=palette)
+    f.glow(f.w * 0.5, f.h * 0.4, f.w * 0.5, f.h * 0.5, [1.0, 0.6, 0.25], 0.12)
+    return f.develop(1.1, rng.uniform(0.95, 1.1), shadow=(0.03, 0.01, 0.008), vignette=0.55)
+
+
+def scene_diyas(rng):
+    """Rows of diyas along a courtyard floor, receding into soft focus, with warm lamps beyond."""
+    f = Frame(rng)
+    f.ambient([0.01, 0.006, 0.012], [0.06, 0.03, 0.015], 1)
+    for _ in range(rng.randint(12, 20)):
+        f.disc(rng.uniform(0, f.w), rng.uniform(0, f.h * 0.45), rng.uniform(12, 28) * SS, warm(rng), rng.uniform(0.35, 0.9))
+    for row in range(3):
+        y = f.h * (0.62 + row * 0.12)
+        size = 4.5 + row * 2.2
+        n = 6 - row
+        for k in range(n):
+            x = f.w * ((k + 0.5) / n) + rng.uniform(-10, 10) * SS
+            f.flame(x, y, size, 1.8)
+            f.glow(x, y + size * SS * 2, size * SS * 5, size * SS * 1.6, [1.0, 0.5, 0.18], 0.05)
+    return f.develop(1.2, rng.uniform(0.95, 1.1), shadow=(0.02, 0.008, 0.006), vignette=0.65)
+
+
+SCENES = [scene_fairy, scene_candles, scene_sparklers, scene_stage, scene_canopy,
+          scene_golden_hour, scene_blue_hour, scene_blush, scene_marigold, scene_diyas]
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

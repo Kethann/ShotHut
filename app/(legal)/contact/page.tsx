@@ -1,22 +1,30 @@
 import type { Metadata } from "next";
 import { Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { Doc, Section } from "@/components/legal/doc";
-import { COMPANY } from "@/lib/company";
+import { COMPANY, shown } from "@/lib/company";
 
 export const metadata: Metadata = { title: "Contact us" };
 
 export default function ContactPage() {
   const c = COMPANY;
   const digits = c.phone.replace(/\D/g, "");
+  // Placeholders (an unset email, phone or address) are never shown to visitors: only details that are filled in.
+  const email = shown(c.email), address = shown(c.address);
+  const officer = shown(c.grievanceOfficer), legalName = shown(c.legalName);
   const rows = [
     { icon: Mail, label: "Email", value: c.email, href: `mailto:${c.email}` },
     { icon: Phone, label: "Phone", value: c.phone, href: `tel:+${digits}` },
     { icon: MessageCircle, label: "WhatsApp", value: c.phone, href: `https://wa.me/${digits}` },
     { icon: Clock, label: "Hours", value: c.hours },
     { icon: MapPin, label: "Address", value: c.address },
-  ];
+  ].filter((r) => shown(r.value));
   return (
     <Doc title="Contact us" updated={false} intro={<p>Studios, labs and guests — we usually reply within one working day.</p>}>
+      {!email && !shown(c.phone) ? (
+        <p className="surface rounded-[22px] px-5 py-4 text-sm text-white/70">
+          Our support email and phone line are being set up. Studios already with us can reach us from their workspace in the meantime.
+        </p>
+      ) : null}
       <ul className="surface divide-y divide-white/8 rounded-[22px]">
         {rows.map((r) => {
           const inner = (
@@ -48,24 +56,21 @@ export default function ContactPage() {
 
       <Section title="Grievance Officer">
         <p>
-          For privacy or data complaints under the DPDP Act and IT Rules: {c.grievanceOfficer}, <a href={`mailto:${c.email}`}>{c.email}</a>. We acknowledge within 48 hours and resolve
-          within 30 days.
+          For privacy or data complaints under the DPDP Act and IT Rules, write to {officer ? `${officer}, our Grievance Officer` : "our Grievance Officer"}
+          {email ? <>{" "}at <a href={`mailto:${email}`}>{email}</a></> : null}. We acknowledge within 48 hours and resolve within 30 days.
+          {email ? null : <>{" "}Their direct contact details will be listed here shortly.</>}
         </p>
       </Section>
 
-      <Section title="Business details">
-        <p>
-          {c.legalName}
-          <br />
-          {c.address}
-          {c.gstin ? (
-            <>
-              <br />
-              GSTIN {c.gstin}
-            </>
-          ) : null}
-        </p>
-      </Section>
+      {legalName || address || c.gstin ? (
+        <Section title="Business details">
+          <p>
+            {[legalName, address, c.gstin && `GSTIN ${c.gstin}`].filter(Boolean).map((line, i) => (
+              <span key={i}>{i ? <br /> : null}{line}</span>
+            ))}
+          </p>
+        </Section>
+      ) : null}
     </Doc>
   );
 }
