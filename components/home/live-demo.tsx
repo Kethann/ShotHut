@@ -180,7 +180,7 @@ export function LiveDemo({ first, className = "" }: { first: DemoEvening; classN
         <Plaque resin={RESINS[resin]!} layer="back" prefix={prefix} size={size} shape={shape} />
         <div className={styles.content}>
           <div className={styles.cardHeading}>
-            <p key={`t${loop}`} className={`plaque-names demo-caption ${styles.names}`}>{evening.title}</p>
+            <p key={`t${loop}`} className={`plaque-names text-gold demo-caption ${styles.names}`}>{evening.title}</p>
             <div className={styles.eventRow}>
               <p key={`e${loop}`} className={`demo-caption ${styles.event}`}>{evening.event}</p>
               <div className={styles.liveStatus}>
@@ -328,9 +328,9 @@ function Plaque({ resin, layer, prefix, size, shape }: {
           <path d={shape.edge} fill="none" stroke="#ffe9ef" strokeOpacity="0.35" strokeWidth="1.2" />
           {shape.pearls.map((p, i) => (
             <g key={i}>
-              <circle cx={p.x + 0.5} cy={p.y + 1} r={p.r} fill="#3c0a1c" fillOpacity="0.35" />
-              <circle cx={p.x} cy={p.y} r={p.r} fill={`url(#${prefix}-pearl)`} />
-              {p.glint && <circle className="pearl-glint" cx={p.x} cy={p.y} r={p.r * 3.2} fill={`url(#${prefix}-glint)`} style={p.glint} />}
+              <circle cx={svgNumber(p.x + 0.5)} cy={svgNumber(p.y + 1)} r={svgNumber(p.r)} fill="#3c0a1c" fillOpacity="0.35" />
+              <circle cx={svgNumber(p.x)} cy={svgNumber(p.y)} r={svgNumber(p.r)} fill={`url(#${prefix}-pearl)`} />
+              {p.glint && <circle className="pearl-glint" cx={svgNumber(p.x)} cy={svgNumber(p.y)} r={svgNumber(p.r * 3.2)} fill={`url(#${prefix}-glint)`} style={p.glint} />}
             </g>
           ))}
         </>
@@ -338,6 +338,10 @@ function Plaque({ resin, layer, prefix, size, shape }: {
     </svg>
   );
 }
+
+// Server and browser math can differ in the final floating-point digits.
+// Serialize SVG geometry at subpixel precision so hydration sees identical attributes.
+function svgNumber(value: number) { return Number(value.toFixed(3)); }
 
 function drawPlaque(w: number, h: number, prefix: string) {
   const rnd = seeded(20261217);
@@ -407,7 +411,7 @@ function drawPlaque(w: number, h: number, prefix: string) {
     };
     for (let i = 0; i < 12; i++) {
       const p = at();
-      items.push(<ellipse key={`${key}l${i}`} cx={p.x} cy={p.y} rx={8 + rnd() * 5} ry={2.8} fill="#4a1026" fillOpacity="0.85" transform={`rotate(${(rnd() * 180).toFixed(0)} ${p.x.toFixed(1)} ${p.y.toFixed(1)})`} />);
+      items.push(<ellipse key={`${key}l${i}`} cx={svgNumber(p.x)} cy={svgNumber(p.y)} rx={svgNumber(8 + rnd() * 5)} ry={2.8} fill="#4a1026" fillOpacity="0.85" transform={`rotate(${(rnd() * 180).toFixed(0)} ${p.x.toFixed(1)} ${p.y.toFixed(1)})`} />);
     }
     for (let i = 0; i < 18; i++) {
       const p = at();
@@ -417,19 +421,19 @@ function drawPlaque(w: number, h: number, prefix: string) {
       items.push(
         <g key={`${key}f${i}`} transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${turn.toFixed(0)})`}>
           {[0, 72, 144, 216, 288].map((a) => (
-            <ellipse key={a} cx={s * 0.5} cy={0} rx={s * 0.55} ry={s * 0.34} fill={colour} transform={`rotate(${a})`} />
+            <ellipse key={a} cx={svgNumber(s * 0.5)} cy={0} rx={svgNumber(s * 0.55)} ry={svgNumber(s * 0.34)} fill={colour} transform={`rotate(${a})`} />
           ))}
-          <circle r={s * 0.2} fill="#e8c27a" />
+          <circle r={svgNumber(s * 0.2)} fill="#e8c27a" />
         </g>,
       );
     }
     for (let i = 0; i < 40; i++) {
       const p = at();
-      items.push(<circle key={`${key}b${i}`} cx={p.x + (rnd() - 0.5) * 10} cy={p.y + (rnd() - 0.5) * 10} r={0.9 + rnd() * 1.1} fill="#fbf1e6" fillOpacity="0.9" />);
+      items.push(<circle key={`${key}b${i}`} cx={svgNumber(p.x + (rnd() - 0.5) * 10)} cy={svgNumber(p.y + (rnd() - 0.5) * 10)} r={svgNumber(0.9 + rnd() * 1.1)} fill="#fbf1e6" fillOpacity="0.9" />);
     }
     for (let i = 0; i < 8; i++) {
       const p = at();
-      items.push(<circle key={`${key}p${i}`} cx={p.x} cy={p.y} r={2.6 + rnd()} fill={`url(#${prefix}-pearl)`} />);
+      items.push(<circle key={`${key}p${i}`} cx={svgNumber(p.x)} cy={svgNumber(p.y)} r={svgNumber(2.6 + rnd())} fill={`url(#${prefix}-pearl)`} />);
     }
     return items;
   };

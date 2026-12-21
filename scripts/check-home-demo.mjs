@@ -127,7 +127,7 @@ function setup({ reduced = false } = {}) {
     get step() { return find((n) => n.props?.["data-step"] !== undefined).props["data-step"]; },
     get caption() { return find((n) => n.props?.className === "demo-caption caption").props.children; },
     get count() { return find((n) => n.props?.className === "liveStatus").props.children[1].props.children[0]; },
-    get title() { return find((n) => n.props?.className === "plaque-names demo-caption names").props.children; },
+    get title() { return find((n) => n.props?.className?.split(/\s+/).includes("plaque-names")).props.children; },
     visible(value) { observers[0].callback([{ isIntersecting: value }]); flush(); },
     dispose() { hooks.forEach((hook) => hook?.cleanup?.()); },
   };
@@ -145,6 +145,19 @@ test("the full irregular resin border, pearls, and flowers exist before JavaScri
   const two = renderToStaticMarkup(React.createElement(React.Fragment, null, React.createElement(Component, { first }), React.createElement(Component, { first })));
   const ids = [...two.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(new Set(ids).size, ids.length, "multiple cards have independent SVG definitions");
+});
+test("SVG markup stays stable across tiny differences in server and browser math", () => {
+  const browserMath = Object.create(Math);
+  for (const method of ["sin", "cos", "hypot"]) {
+    browserMath[method] = (...args) => Math[method](...args) + 1e-14;
+  }
+  const server = load(React);
+  const browser = load(React, { Math: browserMath });
+  assert.equal(
+    renderToStaticMarkup(React.createElement(browser, { first })),
+    renderToStaticMarkup(React.createElement(server, { first })),
+    "subpixel geometry must not introduce hydration mismatches",
+  );
 });
 test("all five steps play automatically, then a new celebration starts and repeats", () => {
   const h = setup();

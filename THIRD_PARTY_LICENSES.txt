@@ -1,5 +1,5 @@
 Third-party software in shothut 1.0.0
-Generated 2026-12-20 by scripts/licenses.mjs
+Generated 2026-12-21 by scripts/licenses.mjs
 
 This product includes the following third-party components. Each is the property of its
 authors and is used under the licence shown. Full licence texts follow where the package ships one.
@@ -60,12 +60,35 @@ Plus Jakarta Sans
   Licence: OFL-1.1
   Copyright: Tokotype
   Source: https://github.com/tokotype/PlusJakartaSans
+  Note: Full font licence: /fonts/plus-jakarta-sans-OFL.txt
 
-Instrument Serif
+Cormorant Garamond
   Type: Font
   Licence: OFL-1.1
-  Copyright: Instrument
-  Source: https://github.com/Instrument/instrument-serif
+  Copyright: The Cormorant Project Authors; Christian Thalmann
+  Source: https://github.com/googlefonts/Cormorant
+  Note: Full font licence: /fonts/cormorant-garamond-OFL.txt
+
+Great Vibes
+  Type: Font
+  Licence: OFL-1.1
+  Copyright: The Great Vibes Pro Project Authors; Robert Leuschke
+  Source: https://github.com/googlefonts/great-vibes
+  Note: Full font licence: /fonts/great-vibes-OFL.txt
+
+Bodoni Moda
+  Type: Font
+  Licence: OFL-1.1
+  Copyright: The Bodoni Moda Project Authors; Owen Earl
+  Source: https://github.com/googlefonts/Bodoni
+  Note: Full font licence: /fonts/bodoni-moda-OFL.txt
+
+Anton
+  Type: Font
+  Licence: OFL-1.1
+  Copyright: The Anton Project Authors
+  Source: https://github.com/googlefonts/AntonFont
+  Note: Full font licence: /fonts/anton-OFL.txt
 
 ------------------------------------------------------------------------------
 NPM PACKAGES (171)

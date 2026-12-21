@@ -3,14 +3,15 @@ import { ArrowLeft, LogIn } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { LegalNav, LegalPolicyNav } from "@/components/legal/legal-nav";
 import { COMPANY, shown } from "@/lib/company";
+import { editorialFont } from "@/lib/editorial-font";
 import styles from "@/components/legal/legal-layout.module.css";
 
 export default function LegalLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className={`${styles.layout} safe-top`}>
+    <div className={`${editorialFont.variable} ${styles.layout} safe-top`}>
       <a href="#information-content" className={styles.skipLink}>Skip to content</a>
       <header className={styles.header}>
-        <Link href="/" className={styles.wordmark} aria-label={`${COMPANY.brand} home`}>
+        <Link href="/" className={`font-wordmark ${styles.wordmark}`} aria-label={`${COMPANY.brand} home`}>
           <BrandMark className="h-7 w-7" />
           <span>{COMPANY.brand}<i>.</i></span>
         </Link>

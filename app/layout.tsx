@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Cormorant_Garamond, Great_Vibes, Plus_Jakarta_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import { headers } from "next/headers";
 import { ToastProvider } from "@/components/ui/toast";
 import { NativeBridge } from "@/components/native-bridge";
@@ -11,11 +11,17 @@ import { SilkBackdrop } from "@/components/silk-motion";
 import { SmoothScroll } from "@/components/smooth-scroll";
 import "./globals.css";
 
-const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", display: "swap" });
+const jakarta = localFont({ src: "../assets/fonts/plus-jakarta-sans-normal.woff2", weight: "200 800", style: "normal", variable: "--font-jakarta", display: "swap", fallback: ["Arial"] });
 // Display: Cormorant Garamond, the high-contrast serif of wedding stationery and studio albums. Body: Plus Jakarta Sans.
-const display = Cormorant_Garamond({ subsets: ["latin"], weight: ["500", "600"], style: ["normal", "italic"], variable: "--font-cormorant", display: "swap" });
-// Script: only for names written like an invitation (the home page's demo card). Loaded on demand, not preloaded.
-const script = Great_Vibes({ subsets: ["latin"], weight: "400", variable: "--font-script", display: "swap", preload: false });
+const display = localFont({
+  src: [
+    { path: "../assets/fonts/cormorant-garamond-normal.woff2", weight: "500 600", style: "normal" },
+    { path: "../assets/fonts/cormorant-garamond-italic.woff2", weight: "500 600", style: "italic" },
+  ],
+  variable: "--font-cormorant", display: "swap", fallback: ["Georgia"], adjustFontFallback: "Times New Roman",
+});
+// Script: invitation names and short keepsake captions, never controls or body copy. Loaded on demand.
+const script = localFont({ src: "../assets/fonts/great-vibes-normal.woff2", weight: "400", style: "normal", variable: "--font-script", display: "swap", preload: false, fallback: ["Snell Roundhand", "cursive"], adjustFontFallback: false });
 
 export async function generateMetadata(): Promise<Metadata> {
   const brand = await resolveHostBrand((await headers()).get("host")).catch(() => null);

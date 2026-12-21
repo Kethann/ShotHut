@@ -1,7 +1,7 @@
 .footer { padding: 0 54px; border-top: 1px solid #edcf993b; background: linear-gradient(125deg, #271629, #302038 50%, #211629); color: #d1bfce; }
 .inner { display: flex; justify-content: space-between; align-items: center; gap: 28px; max-width: 1256px; margin: auto; padding: 32px 0 82px; }
 .brand { display: flex; align-items: center; flex-wrap: wrap; gap: 26px; }
-.wordmark { display: inline-flex; align-items: center; gap: 10px; color: #fff4e6; font-family: var(--font-cormorant), Georgia, serif; font-size: 28px; font-weight: 600; line-height: 1.2; }
+.wordmark { display: inline-flex; align-items: center; gap: 10px; color: #fff4e6; font-size: 27px; }
 .wordmark i { color: #edcf99; font-style: normal; }
 .brand p { font-size: 10px; color: #ac97b1; }
 .links, .links nav { display: flex; align-items: center; flex-wrap: wrap; gap: 24px; }

@@ -16,7 +16,7 @@ export function SiteFooter() {
     <footer className={styles.footer} data-mood="close">
       <div className={styles.inner}>
         <div className={styles.brand}>
-          <Link href="/" className={styles.wordmark} aria-label={`${COMPANY.brand} home`}>
+          <Link href="/" className={`font-wordmark ${styles.wordmark}`} aria-label={`${COMPANY.brand} home`}>
             <BrandMark className="h-7 w-7" />
             <span>{COMPANY.brand}<i>.</i></span>
           </Link>
