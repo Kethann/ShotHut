@@ -1,0 +1,47 @@
+# The VPS behind shothut.pages.dev. Reads VPS_HOST, PUBLIC_SITE and PROXY_SECRET from .env.production.
+#
+# Requests forwarded by the Pages project carry X-ShotHut-Proxy = PROXY_SECRET. Only for those are the visitor's
+# address and the pages.dev host name passed on to the app (as Host, X-Forwarded-Host and X-Forwarded-For).
+# Anyone opening the server's own address is sent to the public site instead.
+{
+	servers {
+		# HTTP/3 off: the forwarded requests come over HTTP/1.1 and 2.
+		protocols h1 h2
+		# Keep the X-Forwarded-* values set below instead of replacing them with the server's own. Safe because only
+		# requests carrying PROXY_SECRET reach the app; every other request is redirected without being proxied.
+		trusted_proxies static 0.0.0.0/0 ::/0
+	}
+}
+
+{$VPS_HOST} {
+	log {
+		output stdout
+		format json
+	}
+	encode zstd gzip
+	request_body {
+		max_size 100MB
+	}
+
+	@forwarded header X-ShotHut-Proxy {$PROXY_SECRET}
+	handle @forwarded {
+		reverse_proxy web:3000 {
+			header_up Host {http.request.header.X-Forwarded-Host}
+			header_up X-Forwarded-Host {http.request.header.X-Forwarded-Host}
+			header_up X-Forwarded-For {http.request.header.X-ShotHut-Client}
+			header_up X-Forwarded-Proto https
+			header_up -X-ShotHut-Proxy
+			header_up -X-ShotHut-Client
+			# Live photo stream (server-sent events) must not be buffered.
+			flush_interval -1
+		}
+	}
+
+	handle {
+		redir https://{$PUBLIC_SITE}{uri} 302
+	}
+
+	header {
+		-Server
+	}
+}

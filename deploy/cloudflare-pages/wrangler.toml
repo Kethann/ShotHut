@@ -4,8 +4,12 @@ name = "shothut"
 pages_build_output_dir = "./public"
 compatibility_date = "2026-12-16"
 
-# The app: the "shothut" Worker in the same Cloudflare account. Remove this block (and set ORIGIN_URL in the
-# project's settings) to send visitors to a server such as the VPS instead.
+# The VPS that runs the app (deploy/vps). It also needs the secret PROXY_SECRET (same value as on the VPS):
+#   npx wrangler pages secret put PROXY_SECRET --project-name shothut
+[vars]
+ORIGIN_URL = "https://srv1215714.hstgr.cloud"
+
+# Stand-in while the VPS can't be reached (and the app on its own if ORIGIN_URL is removed): the "shothut" Worker.
 [[services]]
 binding = "APP"
 service = "shothut"

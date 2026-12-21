@@ -57,25 +57,18 @@ export function toPublic(p: Pick<EventPhoto, "id" | "thumb_url" | "full_res_url"
   return { id: p.id, thumb_url: p.thumb_url, full_res_url: allowFull ? p.full_res_url : null, width: p.width, height: p.height, captured_at: p.captured_at };
 }
 
-function watermarkSvg(width: number, height: number, text: string): Buffer {
-  const size = Math.max(14, Math.round(Math.min(width, height) * 0.035));
-  const safe = text.replace(/[<>&"']/g, "").slice(0, 60);
-  return Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
-      <text x="${width - size}" y="${height - size}" text-anchor="end" font-family="Helvetica, Arial, sans-serif"
-        font-size="${size}" font-weight="700" fill="white" fill-opacity="0.75" stroke="black" stroke-opacity="0.25" stroke-width="1">${safe}</text>
-    </svg>`,
-  );
-}
-
-/** The same watermark as watermarkSvg (size, bottom-right corner), as a PNG for Cloudflare Images to place. */
-async function workerWatermark(width: number, height: number, text: string) {
+/**
+ * The preview watermark: the studio name in the bottom-right corner of a `width`×`height` preview, as a PNG drawn
+ * with the built-in font (so it looks the same on every server, with or without system fonts), and how far from
+ * the right and bottom edges to place it. null when there's nothing to draw.
+ */
+async function previewWatermark(width: number, height: number, text: string) {
   const size = Math.max(14, Math.round(Math.min(width, height) * 0.035));
   const { watermarkPng } = await import("@/lib/watermark-png");
   const m = await watermarkPng(text, size);
   if (!m || m.width >= width || m.height >= height) return null;
   // The text ends `size` px from the right edge and its baseline sits `size` px above the bottom edge.
-  return { png: m.png, right: Math.max(0, size - m.pad), bottom: Math.max(0, size - (m.height - m.baseline)) };
+  return { png: m.png, width: m.width, height: m.height, right: Math.max(0, size - m.pad), bottom: Math.max(0, size - (m.height - m.baseline)) };
 }
 
 const MIME_FORMAT: Record<string, string> = { "image/jpeg": "jpeg", "image/png": "png", "image/webp": "webp" };
@@ -90,7 +83,7 @@ async function makePreview(buffer: Buffer, watermarkText: string): Promise<{ fmt
   if (images) {
     let r: Awaited<ReturnType<typeof cfPreview>>;
     try {
-      r = await cfPreview(images, buffer, watermarkText ? (w, h) => workerWatermark(w, h, watermarkText) : undefined);
+      r = await cfPreview(images, buffer, watermarkText ? (w, h) => previewWatermark(w, h, watermarkText) : undefined);
     } catch (e) {
       console.error("[preview]", e);
       throw new HttpError(415, "Not a readable image. Send JPEG, PNG or WebP.");
@@ -117,10 +110,15 @@ async function makePreview(buffer: Buffer, watermarkText: string): Promise<{ fmt
 
   let pipeline = sharp(buffer, { failOn: "error" }).rotate().resize({ width: 1080, height: 1080, fit: "inside", withoutEnlargement: true });
   if (watermarkText) {
-    const scale = Math.min(1, 1080 / Math.max(width, height));
-    const tw = Math.max(1, Math.round(width * scale));
-    const th = Math.max(1, Math.round(height * scale));
-    pipeline = sharp(await pipeline.toBuffer()).composite([{ input: watermarkSvg(tw, th, watermarkText), gravity: "southeast" }]);
+    // Resized pixels (raw, so nothing is compressed twice), then the mark on top.
+    const { data, info } = await pipeline.raw().toBuffer({ resolveWithObject: true });
+    const mark = await previewWatermark(info.width, info.height, watermarkText);
+    pipeline = sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels } });
+    if (mark) {
+      pipeline = pipeline.composite([
+        { input: Buffer.from(mark.png), left: info.width - mark.right - mark.width, top: info.height - mark.bottom - mark.height },
+      ]);
+    }
   }
   return { fmt, width, height, thumb: await pipeline.webp({ quality: 82 }).toBuffer() };
 }

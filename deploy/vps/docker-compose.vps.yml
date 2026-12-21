@@ -1,0 +1,29 @@
+# One small VPS (1 vCPU, 4 GB) behind shothut.pages.dev. Use it together with the main file:
+#
+#   docker compose -f docker-compose.yml -f deploy/vps/docker-compose.vps.yml up -d --build
+#
+# Visitors reach the app through the Cloudflare Pages project (deploy/cloudflare-pages), which forwards each
+# request here with the shared PROXY_SECRET. Caddy serves HTTPS for the server's own host name (VPS_HOST).
+# One web container runs the site and the photo indexer together, to fit in the memory.
+services:
+  web:
+    environment:
+      PHOTO_INDEXER: "on"
+      FACE_THREADS: "1"
+    depends_on:
+      models: { condition: service_completed_successfully }
+    deploy:
+      replicas: 1
+      resources:
+        limits: { memory: 2560m }
+
+  # The web container indexes photos itself on this server.
+  indexer:
+    deploy:
+      replicas: 0
+
+  caddy:
+    volumes: !override
+      - ./deploy/vps/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config

@@ -26,7 +26,10 @@
   "images": { "binding": "IMAGES" },
   "vars": {
     // Temporary: lists the test logins on the sign-in page. Set to "0" (or remove) to hide them.
-    "SHOW_TEST_ACCOUNTS": "1"
+    "SHOW_TEST_ACCOUNTS": "1",
+    // Where cameras send photos: the FTP bridge on the VPS (deploy/vps).
+    "FTP_PUBLIC_HOST": "194.238.16.176",
+    "FTP_PORT": "2121"
   },
   "observability": { "enabled": true }
 }
