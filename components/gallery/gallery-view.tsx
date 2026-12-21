@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUp, Camera, CheckSquare, Download, Instagram, Loader2, MessageCircle, QrCode, ScanFace, Smartphone, Users, X } from "lucide-react";
 import { Lightbox, type ViewerPhoto } from "@/components/gallery/lightbox";
+import { EventCover, PlatformStrip, StudioBar } from "@/components/gallery/gallery-hero";
 import { QrSheet } from "@/components/gallery/qr-sheet";
 import { PeopleRail, personName } from "@/components/photos/people-rail";
 import { SelfieSheet } from "@/components/photos/selfie-sheet";
@@ -16,7 +17,7 @@ import { useToast } from "@/components/ui/toast";
 import { canShareImages, downloadPhotosDirect, fetchPhotoFiles, SHARE_MAX_FILES, shareFiles } from "@/lib/save-to-phone";
 import { trackGalleryView } from "@/lib/telemetry-client";
 import type { PublicPhoto } from "@/lib/types";
-import { cn, formatDate, normaliseWhatsapp } from "@/lib/utils";
+import { cn, normaliseWhatsapp } from "@/lib/utils";
 
 interface GalleryEvent {
   id: string;
@@ -295,19 +296,9 @@ export function GalleryView({
 
   return (
     <div className="mx-auto min-h-dvh max-w-6xl 2xl:max-w-7xl min-[1900px]:max-w-[1600px]">
-      {/* Header */}
-      <header className="glass-strong sticky top-0 z-30 flex items-center gap-3 border-x-0 border-t-0 px-4 pb-3 safe-top md:rounded-b-3xl">
-        {studio.logo_url ? (
-          <img src={studio.logo_url} alt="" className="h-10 w-10 shrink-0 rounded-2xl object-cover" />
-        ) : (
-          <div className="bg-brand-gradient text-on-brand grid h-10 w-10 shrink-0 place-items-center rounded-2xl font-extrabold">{studio.name.slice(0, 1)}</div>
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] font-bold leading-tight">{title}</p>
-          <p className="truncate text-xs text-white/55">
-            {studio.name} · {total} photo{total === 1 ? "" : "s"}
-          </p>
-        </div>
+      {/* ShotHut, then the studio as host */}
+      <PlatformStrip href={madeWith} />
+      <StudioBar name={studio.name} logo={studio.logo_url}>
         <button
           onClick={() => setQr({ title: "Album QR", hint: "Scan to open every photo from this event.", url: albumUrl, filename: event.slug })}
           className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/15"
@@ -325,7 +316,7 @@ export function GalleryView({
           <span className={cn("h-2 w-2 rounded-full", live === "live" ? "animate-pulse bg-white" : "bg-white/40")} />
           {live === "live" ? "LIVE" : live === "connecting" ? "Connecting" : "Offline"}
         </span>
-      </header>
+      </StudioBar>
 
       {/* New-photo notice */}
       {notice > 0 ? (
@@ -361,67 +352,80 @@ export function GalleryView({
         </div>
       ) : null}
 
-      <main className="px-1.5 pb-10 pt-3 sm:px-4">
-        <div className="mb-4 flex items-end justify-between gap-3 px-2.5 sm:px-0">
-          <div className="min-w-0">
-            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{title}</h1>
-            <p className="text-sm text-white/55">
-              {[event.event_date ? formatDate(event.event_date) : null, event.venue_name].filter(Boolean).join(" · ") || "Live photo gallery"}
-            </p>
-          </div>
-          {photos.length && selecting && view === "all" ? (
-            <button
-              onClick={() => setSelected(selected.length ? [] : photos.slice(0, 200).map((p) => p.id))}
-              className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-4 text-sm font-semibold hover:bg-white/15"
-            >
-              {selected.length ? "Clear" : photos.length > 200 ? "Select 200" : "Select all"}
-            </button>
+      <main className="px-1.5 pb-10 sm:px-4">
+        <EventCover title={event.title} coupleNames={event.couple_names} date={event.event_date} venue={event.venue_name} photos={total}>
+          {photos.length && (event.face_search || event.allow_download) ? (
+            <div className="grid max-w-md grid-cols-2 gap-2">
+              {event.face_search ? (
+                <button onClick={() => setSelfie(true)} className={cn("bg-brand-gradient text-on-brand flex h-12 items-center justify-center gap-2 rounded-2xl text-sm font-semibold", !event.allow_download && "col-span-2")}>
+                  <ScanFace className="h-4 w-4" aria-hidden /> Find my photos
+                </button>
+              ) : null}
+              {event.allow_download ? (
+                <button
+                  onClick={() => {
+                    setSelecting(true);
+                    setSelected([]);
+                  }}
+                  className={cn("glass flex h-12 items-center justify-center gap-2 rounded-2xl text-sm font-semibold", !event.face_search && "col-span-2")}
+                >
+                  <Download className="h-4 w-4" aria-hidden /> Download photos
+                </button>
+              ) : null}
+            </div>
           ) : null}
-          {photos.length ? (
-            <button
-              onClick={() => {
-                setSelecting((v) => !v);
-                setSelected([]);
-              }}
-              className={cn(
-                "flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition",
-                selecting ? "bg-white text-ink-950" : "bg-white/10 hover:bg-white/15",
-              )}
-            >
-              {selecting ? <X className="h-4 w-4" /> : <CheckSquare className="h-4 w-4" />}
-              {selecting ? "Cancel" : "Select"}
-            </button>
-          ) : null}
-        </div>
-        {photos.length && !selecting ? (
-          <div className="mb-5 grid grid-cols-2 gap-2 px-2.5 sm:max-w-md sm:px-0">
-            {event.face_search ? (
-              <button onClick={() => setSelfie(true)} className="bg-brand-gradient text-on-brand flex h-12 items-center justify-center gap-2 rounded-2xl text-sm font-semibold">
-                <ScanFace className="h-4 w-4" /> Find my photos
-              </button>
-            ) : null}
-            {event.allow_download ? (
-              <button
-                onClick={() => {
-                  setSelecting(true);
-                  setSelected([]);
-                }}
-                className="glass flex h-12 items-center justify-center gap-2 rounded-2xl text-sm font-semibold"
-              >
-                <Download className="h-4 w-4" /> Download photos
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-        {selecting ? (
-          <p className="mb-3 px-2.5 text-sm text-white/60 sm:px-0">
-            Tap photos to pick them, then download them{canSave ? ", save them to your phone" : ""} or get one QR for all of them.
-          </p>
-        ) : null}
+        </EventCover>
 
         {photos.length ? (
-          <div className="mb-5 space-y-4 px-2.5 sm:px-0">
+          <div className="mb-4 px-2.5 sm:px-0">
             <ViewTabs value={view} onChange={setView} allLabel="Latest" className="max-w-md" />
+            <div className="mt-3 flex min-h-10 items-center justify-between gap-2">
+              <p className="min-w-0 truncate text-[11px] font-semibold uppercase tracking-[0.2em] text-white/45">
+                {selecting
+                  ? `${selected.length} of ${Math.min(photos.length, 200)} picked`
+                  : view === "all"
+                    ? "Newest first"
+                    : view === "highlights"
+                      ? "The best of the day"
+                      : view === "people"
+                        ? "Photos by person"
+                        : "In the order of the day"}
+              </p>
+              <div className="flex shrink-0 items-center gap-2">
+                {selecting && view === "all" ? (
+                  <button
+                    onClick={() => setSelected(selected.length ? [] : photos.slice(0, 200).map((p) => p.id))}
+                    className="flex h-10 items-center rounded-full bg-white/10 px-3.5 text-sm font-semibold hover:bg-white/15"
+                  >
+                    {selected.length ? "Clear" : photos.length > 200 ? "Pick 200" : "Pick all"}
+                  </button>
+                ) : null}
+                <button
+                  onClick={() => {
+                    setSelecting((v) => !v);
+                    setSelected([]);
+                  }}
+                  aria-pressed={selecting}
+                  className={cn(
+                    "flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition",
+                    selecting ? "bg-white text-ink-950" : "bg-white/10 hover:bg-white/15",
+                  )}
+                >
+                  {selecting ? <X className="h-4 w-4" aria-hidden /> : <CheckSquare className="h-4 w-4" aria-hidden />}
+                  {selecting ? "Done" : "Select"}
+                </button>
+              </div>
+            </div>
+            {selecting ? (
+              <p className="mt-1 text-[13px] text-white/60">
+                Tap photos to pick them, then download them{canSave ? ", save them to your phone" : ""} or get one QR for all of them.
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+
+        {photos.length && (people.length || (progress && progress.done < progress.total)) ? (
+          <div className="mb-5 px-2.5 sm:px-0">
             <PeopleRail people={people} selected={chosen} onToggle={choosePerson} onFindMe={event.face_search ? () => setSelfie(true) : undefined} progress={progress} />
           </div>
         ) : null}
@@ -497,8 +501,8 @@ export function GalleryView({
 
         {/* Studio CTA */}
         <footer className="glass mx-1.5 mt-4 rounded-3xl p-5 text-center sm:mx-0">
-          <p className="text-xs font-semibold text-white/50">Captured by</p>
-          <p className="mt-1 text-xl font-extrabold">{studio.name}</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/50">Loved these photos?</p>
+          <p className="mt-1.5 font-display text-3xl italic leading-tight">{studio.name}</p>
           <p className="mx-auto mt-1 max-w-sm text-sm text-white/60">Planning a celebration? Get photos like these — live on every guest&apos;s phone.</p>
           <div className="mx-auto mt-4 grid max-w-sm gap-2">
             {studioWa ? (

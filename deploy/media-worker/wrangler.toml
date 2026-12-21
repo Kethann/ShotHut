@@ -1,0 +1,13 @@
+# Public files of the media bucket, without live-event photos (see index.js). The app's NEXT_PUBLIC_R2_PUBLIC_BASE
+# points here: https://shothut-media.infin8experience.workers.dev
+name = "shothut-media"
+main = "index.js"
+compatibility_date = "2026-12-16"
+workers_dev = true
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "shothut-media"
+
+[observability]
+enabled = true

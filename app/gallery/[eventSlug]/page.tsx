@@ -62,7 +62,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ eventS
           <div className="bg-brand-gradient text-on-brand grid h-20 w-20 place-items-center rounded-3xl text-3xl font-extrabold">{studio.name.slice(0, 1)}</div>
         )}
         <p className="mt-4 text-sm font-semibold text-white/60">{studio.name}</p>
-        <h1 className="mt-1 text-3xl font-extrabold tracking-tight">{ev.couple_names || ev.title}</h1>
+        <h1 className="mt-1 font-display text-4xl italic leading-tight">{ev.couple_names || ev.title}</h1>
         <div className="glass mt-6 inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold">
           {paused ? <PauseCircle className="h-4 w-4 text-[var(--brand)]" /> : <Clock3 className="h-4 w-4 text-[var(--brand)]" />}
           {paused ? "Gallery paused" : ev.expires_at ? `Gallery ended ${formatDate(ev.expires_at)}` : "Gallery not available"}
@@ -82,7 +82,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ eventS
   const personId = ev.guest_selfie_only ? await guestMatch(ev.id) : null;
   if (ev.guest_selfie_only) {
     const first = personId ? await eventPhotosPage(ev.id, ev.allow_full_res_download, null, 24, personId) : { photos: [], next: null };
-    return <div className={wrap} style={brandStyle(b)}><PrivateGallery key={`${ev.id}:${personId ?? "locked"}`} eventId={ev.id} title={ev.couple_names || ev.title} studioName={studio.name} logo={b.logo_url} available={ev.face_search && facesAvailable()} matched={!!personId} allowDownload={ev.allow_full_res_download} initial={first} /></div>;
+    return <div className={wrap} style={brandStyle(b)}><PrivateGallery key={`${ev.id}:${personId ?? "locked"}`} eventId={ev.id} event={{ title: ev.title, couple_names: ev.couple_names, event_date: ev.event_date, venue_name: ev.venue_name }} studioName={studio.name} logo={b.logo_url} madeWith={data.madeWith} available={ev.face_search && facesAvailable()} matched={!!personId} allowDownload={ev.allow_full_res_download} initial={first} /></div>;
   }
 
   const [first] = await Promise.all([
