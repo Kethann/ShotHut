@@ -4,7 +4,6 @@
   --home-gold: #edcf99;
   --home-line: #edcf9926;
   --home-display: var(--font-bodoni), "Bodoni MT", Didot, Georgia, serif;
-  --home-headline: var(--font-anton), "Arial Narrow", Arial, sans-serif;
   position: relative;
   z-index: 1;
   min-height: 100dvh;
@@ -48,7 +47,16 @@
 .heroLead::after { content: ""; flex: 1; min-width: 1em; height: 1px; background: linear-gradient(90deg, #e2bd78b3, #e2bd7800); }
 /* The italic's overhang is pulled back with a relative offset, not a negative margin: a negative margin would make
    the grid size the line 0.05em too narrow and the full stop would wrap onto a line of its own. */
-.hero .heroMoment { position: relative; left: -.05em; display: block; width: fit-content; max-width: 100%; margin: -.1em 0 0; padding: 0 .12em .04em 0; white-space: nowrap; font-size: 1em; font-weight: 600; font-style: italic; line-height: .98; }
+.hero .heroMoment { position: relative; left: -.05em; display: block; width: fit-content; max-width: 100%; margin: -.1em 0 0; padding: 0 .12em .04em 0; white-space: nowrap; font-size: 1em; font-weight: 640; font-style: italic; line-height: .98; }
+/* "moments." gets a lower optical size than its pixel size would choose: the hairlines stay sturdy (the t no longer
+   thins into an l) and the gold has more surface to catch light. Polished-metal gradient plus a warm, low glow. */
+.hero .heroMoment {
+  font-optical-sizing: none;
+  font-variation-settings: "opsz" 28;
+  letter-spacing: -.035em;
+  background-image: linear-gradient(176deg, #fff4d6 0%, #f3d699 26%, #d9a85c 48%, #b9853f 56%, #e8c47f 72%, #fbe7b8 88%, #d4a35b 100%);
+  filter: drop-shadow(0 .02em .015em #2a0f1e99) drop-shadow(0 0 .2em #e2bd782e);
+}
 .heroSignature { display: block; justify-self: end; width: fit-content; max-width: 100%; margin: -.46em .2em 0 0; padding: .1em .14em .16em; font-family: var(--font-script), "Snell Roundhand", cursive; font-size: clamp(30px, 8.6cqi, 50px); font-style: normal; font-weight: 400; line-height: 1.3; letter-spacing: 0; color: #f6e7cf; transform: rotate(-4deg); transform-origin: 100% 50%; }
 .heroDetails { max-width: 460px; margin: 30px 0 0; padding-left: 22px; border-left: 1px solid #edcf9940; }
 .intro { max-width: 40ch; font-size: 16px; font-weight: 400; line-height: 1.65; color: #ddcddc; text-wrap: pretty; }
@@ -84,18 +92,35 @@
 .occasionLabel::after { background: linear-gradient(90deg, #e2c79c99, transparent); }
 .occasionList { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 0; min-width: 0; margin: 0; padding: 0; list-style: none; color: #f0e3db; text-align: center; }
 .occasionList li { position: relative; min-width: 0; font-family: var(--font-cormorant), Georgia, serif; font-size: 30px; font-weight: 500; line-height: 1.3; letter-spacing: -.01em; white-space: nowrap; }
-.occasionList li:not(:last-child)::after { content: ","; margin-right: .32em; color: #d7b482; }
+.occasionList li:not(:last-child)::after { content: ","; margin-right: .32em; color: #f0e3db8c; }
 .occasionList li:nth-last-child(2)::after { content: ""; margin-right: 0; }
 .occasionList li:last-child { margin-left: .4em; font-style: italic; font-weight: 600; }
 .experience { max-width: 1380px; margin: auto; padding: 76px 62px 72px; scroll-margin-top: 80px; }
 .sectionHeading { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; margin-bottom: 30px; }
 .home h2 { font-family: var(--home-display); font-size: clamp(34px, 3.8vw, 54px); font-optical-sizing: auto; font-weight: 500; line-height: 1.16; letter-spacing: -.045em; text-wrap: balance; }
 .home h2 > span { font-weight: 700; }
-.home h2 em { padding: 0 .1em .08em .02em; font-weight: 600; color: #e8c897; }
+.home h2 em { padding: 0 .1em .08em .02em; font-weight: 640; font-optical-sizing: none; font-variation-settings: "opsz" 28; letter-spacing: -.03em; color: #e8c897; filter: drop-shadow(0 .02em .015em #2a0f1e80); }
 .sectionHeading h2, .albumCopy h2 { margin-top: 12px; }
 .sectionHeading > p { max-width: 330px; padding: 4px 0 4px 20px; border-left: 1px solid #edcf993b; color: #d3c2d4; font-size: 15px; line-height: 1.6; }
 .features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-.feature { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; padding: 22px 26px 26px; border: 1px solid #e7d5ef24; border-radius: 20px; box-shadow: inset 0 1px #ffffff09, 0 20px 50px #0a021525; transition: transform 250ms, border-color 250ms; }
+.feature { --mx: 50%; --my: 0%; position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; padding: 22px 26px 26px; border: 1px solid #e7d5ef24; border-radius: 20px; box-shadow: inset 0 1px #ffffff09, 0 20px 50px #0a021525; transition: transform 420ms cubic-bezier(.2, .8, .2, 1), border-color 300ms, box-shadow 420ms; }
+/* the light follows the pointer (or finger) across the card, warm gold at its centre */
+.feature::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; border-radius: inherit; background: radial-gradient(320px circle at var(--mx) var(--my), #f3d9a01f, #e2bd780a 40%, transparent 70%); opacity: 0; transition: opacity 400ms; }
+.featureArt > div { transition: transform 600ms cubic-bezier(.2, .8, .2, 1); }
+.qrCard, .qrSpark, .matchArt > span:not(.matchCaption), .brandCrest, .brandArt i { transition: transform 600ms cubic-bezier(.2, .8, .2, 1), box-shadow 600ms, opacity 400ms; }
+.feature:is(:hover, [data-touched], :focus-within) { transform: translateY(-6px); border-color: #edcf9966; box-shadow: inset 0 1px #fff3d61a, 0 0 0 1px #edcf9914, 0 30px 60px -18px #0a0215a8, 0 0 40px -12px #e2bd7838; }
+.feature:is(:hover, [data-touched], :focus-within)::before { opacity: 1; }
+.feature:is(:hover, [data-touched]) .featureIcon { color: #f6dba6; border-color: #edcf9980; }
+.feature:is(:hover, [data-touched]) .qrCard { transform: rotate(0deg) translateY(-6px) scale(1.04); box-shadow: 0 18px 36px #08031180, 0 0 30px #e2bd7826; }
+.feature:is(:hover, [data-touched]) .qrSpark { transform: rotate(72deg) scale(1.25); }
+.feature:is(:hover, [data-touched]) .matchArt > span:nth-child(1) { transform: rotate(-14deg) translateX(-8px); opacity: .45; }
+.feature:is(:hover, [data-touched]) .matchArt > span:nth-child(2) { transform: translateY(-12px) scale(1.06); box-shadow: 0 0 34px #e8bb6255, 0 16px 26px #08021160; }
+.feature:is(:hover, [data-touched]) .matchArt > span:nth-child(3) { transform: rotate(14deg) translateX(8px); opacity: .45; }
+.feature:is(:hover, [data-touched]) .brandCrest { transform: rotate(90deg) scale(1.15); }
+.feature:is(:hover, [data-touched]) .brandArt i { transform: translateY(-3px); }
+.feature:is(:hover, [data-touched]) .brandArt i:nth-child(2) { transition-delay: 60ms; }
+.feature:is(:hover, [data-touched]) .brandArt i:nth-child(3) { transition-delay: 120ms; }
+.featureIcon { transition: color 300ms, border-color 300ms; }
 .feature::after { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; border-radius: inherit; background: radial-gradient(ellipse at 50% 15%, #ead2f40c, transparent 65%); }
 .share { background: linear-gradient(155deg, #4a2a4885, #1e112bcc); }
 .find { background: linear-gradient(155deg, #30274a99, #19112bcc); }
@@ -103,7 +128,7 @@
 .featureTop { display: flex; align-items: center; justify-content: space-between; }
 .featureIcon { display: grid; width: 35px; height: 35px; place-items: center; border: 1px solid #e7c79c32; border-radius: 50%; color: #e5cba5; }
 .featureTop > span:last-child { color: #cbb0c6; font-family: var(--font-cormorant), Georgia, serif; font-size: 24px; font-style: italic; line-height: 1; }
-.featureArt { position: relative; display: grid; height: 156px; margin: 4px 0 16px; place-items: center; }
+.featureArt { position: relative; display: grid; height: 146px; margin: -4px 0 14px; place-items: center; }
 .qrArt { position: relative; display: grid; width: 100%; height: 100%; place-items: center; }
 .qrCard { position: relative; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 10px; width: 112px; height: 126px; border: 1px solid #f4e2bf; border-radius: 9px; background: linear-gradient(135deg, #faead0, #dfc8a8); color: #493044; transform: rotate(-7deg); box-shadow: 0 10px 30px #08031160; }
 .qrCard small { font-size: 5px; letter-spacing: .8px; }
@@ -124,10 +149,10 @@
 .brandArt i { width: 12px; height: 12px; border: 1px solid #fff5; border-radius: 50%; background: #d9b888; }
 .brandArt i:nth-child(2) { background: #80618e; }
 .brandArt i:nth-child(3) { background: #93b6a0; }
-.feature h3 { font-family: var(--font-cormorant), Georgia, serif; font-size: 30px; line-height: 1.12; letter-spacing: -.01em; font-weight: 500; text-wrap: balance; }
+.feature h3 { margin-top: auto; font-family: var(--font-cormorant), Georgia, serif; font-size: 30px; line-height: 1.12; letter-spacing: -.01em; font-weight: 500; text-wrap: balance; }
 .feature h3 > span { color: #e4d3de; }
 .feature h3 > em { padding-right: .08em; font-weight: 600; color: #f1dcb6; }
-.feature p { max-width: 34ch; margin-top: 10px; color: #d0c0d3; font-size: 14.5px; line-height: 1.6; }
+.feature p { max-width: 42ch; margin-top: 8px; color: #d0c0d3; font-size: 14.5px; line-height: 1.6; }
 .albums { position: relative; display: grid; grid-template-columns: 1.15fr 1fr; align-items: center; gap: 64px; max-width: 1256px; margin: 0 auto 76px; padding: 0; scroll-margin-top: 110px; }
 .albumArt { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center; min-height: 440px; border: 1px solid #ebcf9b29; border-radius: 20px; background: radial-gradient(ellipse at 45% 45%, #7a466452, transparent 70%), linear-gradient(145deg, #4d2a4538, #160c2475); overflow: hidden; perspective: 1000px; box-shadow: inset 0 1px #f1d7fa0a; }
 .albumArt::before { content: ""; position: absolute; z-index: -1; inset: -25%; background: url('/backgrounds/silk-sheen.webp') center / cover; opacity: .15; transform: rotate(25deg); }
@@ -163,7 +188,10 @@
 .closing .eyebrow { gap: 9px; font-size: 11px; letter-spacing: .2em; }
 .closing .eyebrow svg { flex: none; }
 .home .closing h2 { margin: 18px 0 16px; padding-block: .06em; font-size: clamp(28px, 9.7cqi, 52px); line-height: 1.18; }
-.home .closing h2 > span { display: block; margin-bottom: .15em; font-family: var(--home-headline); font-size: 1.12em; font-style: normal; font-weight: 400; font-synthesis: none; line-height: 1.18; letter-spacing: -.015em; text-transform: uppercase; }
+/* Same lockup as the hero: a small spaced-caps lead on a gold hairline, then the line itself in large gold italic. */
+.home .closing h2 > span { display: flex; align-items: center; gap: .55em; margin: 0 0 .2em .04em; font-family: var(--home-display); font-size: .42em; font-style: normal; font-weight: 500; line-height: 1; letter-spacing: .3em; text-transform: uppercase; color: #f3e6d3; }
+.home .closing h2 > span::after { content: ""; flex: 0 1 4em; height: 1px; background: linear-gradient(90deg, #e2bd78b3, #e2bd7800); }
+.home .closing h2 > em { font-size: 1.32em; font-weight: 600; line-height: 1.02; letter-spacing: -.03em; font-optical-sizing: none; font-variation-settings: "opsz" 28; }
 .closing h2 em { display: block; padding-bottom: .12em; }
 .closingDescription { max-width: 40ch; color: #dccbdb; font-size: 16px; line-height: 1.65; text-wrap: pretty; }
 .closingActions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 25px; }
@@ -239,7 +267,6 @@
   .textButton:hover { color: #f8d7a0; border-color: #e8c89480; background: #e8c8940d; }
   .textButton:hover > svg { transform: scale(1.08); }
   .discover:hover > span { transform: translateY(3px); border-color: #edcf9980; }
-  .feature:hover { border-color: #edcf9959; }
   .mobileMenu nav a:hover { background: #e8d1ed13; }
   .mobileMenu summary:hover { background: #e8d1ed13; color: #ffe5b8; }
   .closingLogin:hover > span { color: #fff0d1; text-decoration: underline; text-underline-offset: 4px; }

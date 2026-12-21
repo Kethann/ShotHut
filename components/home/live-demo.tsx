@@ -1,18 +1,28 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, RotateCcw, X, ZoomIn } from "lucide-react";
+import { ChevronLeft, ChevronRight, X, ZoomIn } from "lucide-react";
 import { newEvening, type DemoEvening } from "@/lib/home-demo";
 import { lockScroll } from "@/lib/scroll-lock";
 import styles from "./live-demo.module.css";
 
 // arrive, selfie, search, found, sorted: each long enough to read its caption and see what changed
 const STEPS = [3000, 2100, 2200, 2300, 3400];
-const CONTROLS = [
-  { label: "Live photos", step: 0 },
-  { label: "Selfie match", step: 3 },
-  { label: "Your gallery", step: 4 },
+// The story in three chapters; each owns a run of steps, and its thread fills across them as they play.
+const CHAPTERS = [
+  { label: "Live photos", from: 0, to: 0 },
+  { label: "Selfie match", from: 1, to: 3 },
+  { label: "Your gallery", from: 4, to: 4 },
 ] as const;
+const chapterOf = (step: number) => CHAPTERS.findIndex((c) => step >= c.from && step <= c.to);
+/** How far through its chapter the story is at the start (and end) of a step, 0 to 1. */
+function chapterSpan(step: number) {
+  const c = CHAPTERS[chapterOf(step)]!;
+  const steps = STEPS.slice(c.from, c.to + 1);
+  const total = steps.reduce((a, b) => a + b, 0);
+  const before = steps.slice(0, step - c.from).reduce((a, b) => a + b, 0);
+  return { from: before / total, to: (before + STEPS[step]!) / total };
+}
 // Jewel-toned resins that sit with the site's plum and gold: rosewood, burgundy, midnight ink, aubergine, mulberry.
 const RESINS = [
   ["#b35d74", "#842f4f", "#4a1429"],
@@ -150,7 +160,7 @@ export function LiveDemo({ first, className = "" }: { first: DemoEvening; classN
     if (viewingPhoto) return lockScroll();
   }, [viewingPhoto]);
 
-  const chooseStep = (next: number) => {
+  const chooseChapter = (next: number) => {
     before.current = cells.current.map((c) => c?.getBoundingClientRect() ?? new DOMRect());
     setLeaving(false);
     setStep(next);
@@ -158,20 +168,12 @@ export function LiveDemo({ first, className = "" }: { first: DemoEvening; classN
     // Only an explicit pause (or reduced motion) stops automatic playback.
     setSelection((n) => n + 1);
   };
-  const replay = () => {
-    arrived.current.clear();
-    before.current = null;
-    setStep(0);
-    setCount(evening.total);
-    setLeaving(false);
-    setLoop((n) => n + 1);
-    setPaused(false);
-  };
   const closePhoto = () => dialog.current?.close();
   const photos = evening.photos;
   const order = step === 4 ? [...photos.keys()].sort((a, b) => Number(photos[b]!.you) - Number(photos[a]!.you) || a - b) : [...photos.keys()];
   const caption = ["New photos arriving live", "A guest takes a selfie", "Looking for their face…", `${found} photos of them, found`, "Their photos, first in line"][step];
-  const activeControl = step === 0 ? 0 : step < 4 ? 3 : 4;
+  const chapter = chapterOf(step);
+  const span = chapterSpan(step);
   const selectedPhoto = selected === null ? null : photos[selected];
 
   return (
@@ -236,16 +238,32 @@ export function LiveDemo({ first, className = "" }: { first: DemoEvening; classN
         </div>
         <Plaque resin={RESINS[resin]!} layer="front" prefix={prefix} size={size} shape={shape} />
       </div>
-      <div className={styles.controls}>
-        <div className={styles.steps} role="group" aria-label="Demo steps">
-          {CONTROLS.map(({ label, step: target }) => (
-            <button type="button" key={target} aria-controls={`${prefix}-gallery`} aria-pressed={activeControl === target} onClick={() => chooseStep(target)}>{label}</button>
-          ))}
-        </div>
-        <div className={styles.playback}>
-          <button type="button" onClick={replay} aria-label="Replay demo" title="Replay demo"><RotateCcw size={16} strokeWidth={1.8} aria-hidden /></button>
-        </div>
-      </div>
+      {/* Chapters of the story, not buttons on a player: it plays on its own, round after round, each time for a new
+          couple in a new colour. Each chapter's gold thread fills while it plays; choosing one jumps there and the
+          story carries on from it. */}
+      <nav className={styles.chapters} aria-label="Demo chapters" data-leaving={leaving && playing || undefined}>
+        {CHAPTERS.map(({ label, from }, i) => (
+          <button
+            type="button"
+            key={label}
+            aria-controls={`${prefix}-gallery`}
+            aria-current={chapter === i ? "step" : undefined}
+            data-done={i < chapter || undefined}
+            onClick={() => chooseChapter(from)}
+          >
+            <span className={styles.chapterNo}>{String(i + 1).padStart(2, "0")}</span>
+            <span className={styles.chapterLabel}>{label}</span>
+            <span className={styles.thread} aria-hidden>
+              {i === chapter && (
+                <b
+                  key={`${loop}-${selection}-${step}`}
+                  style={{ ["--from" as string]: span.from, ["--to" as string]: span.to, animationDuration: `${STEPS[step]}ms` }}
+                />
+              )}
+            </span>
+          </button>
+        ))}
+      </nav>
       <dialog ref={dialog} className={styles.viewer} onClose={() => setSelected(null)} onClick={(e) => { if (e.target === e.currentTarget) closePhoto(); }} onKeyDown={(e) => {
         if (e.key === "ArrowLeft") setSelected((i) => i === null ? null : (i + photos.length - 1) % photos.length);
         if (e.key === "ArrowRight") setSelected((i) => i === null ? null : (i + 1) % photos.length);

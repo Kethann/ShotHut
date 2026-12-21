@@ -4,11 +4,21 @@
 .content { position: relative; padding: 31px 29px 30px; }
 /* The nameplate is lacquer of the card's own colour, not black: the resin's deepest shade, lit from the top left
    with its lighter shade, so it reads as part of the same piece. Dark enough under the names for gold to read. */
+/* The nameplate is a deeper pour of the same resin, not a separate painted panel: tinted and translucent, so the
+   card's marbling and gold leaf still show through it, with the same veins and grain on its own surface. */
 .cardHeading { position: relative; isolation: isolate; min-width: 0; margin: -6px -8px 14px; padding: 10px 14px 12px; overflow: hidden; border-radius: 14px;
   background:
-    radial-gradient(140% 120% at 0% 0%, color-mix(in srgb, var(--band-light, #842f4f) 38%, transparent), transparent 60%),
-    linear-gradient(115deg, color-mix(in srgb, var(--band, #4a1429) 72%, #000) 0%, color-mix(in srgb, var(--band, #4a1429) 88%, #000) 55%, color-mix(in srgb, var(--band-light, #842f4f) 62%, #000) 100%);
-  box-shadow: inset 0 0 0 1px #f1d08a4d, inset 0 1px #fff3d21f, inset 0 -10px 24px -14px #0009, 0 8px 18px -10px #0009; transition: background 1.4s ease; }
+    radial-gradient(140% 120% at 0% 0%, color-mix(in srgb, var(--band-light, #842f4f) 30%, transparent), transparent 62%),
+    linear-gradient(115deg, color-mix(in srgb, var(--band, #4a1429) 66%, transparent) 0%, color-mix(in srgb, var(--band, #4a1429) 74%, transparent) 55%, color-mix(in srgb, var(--band-light, #842f4f) 52%, transparent) 100%);
+  -webkit-backdrop-filter: blur(1.5px) saturate(1.12);
+  backdrop-filter: blur(1.5px) saturate(1.12);
+  box-shadow: inset 0 0 0 1px #f1d08a40, inset 0 1px #fff3d21a, inset 0 -10px 24px -14px #0008, 0 8px 18px -10px #0008; transition: background 1.4s ease; }
+/* poured-resin veins and the fine grain of the cured surface, as on the plaque around it */
+.cardHeading::before { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; border-radius: inherit;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='160'%3E%3Cfilter id='v' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.006 0.02' numOctaves='4' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .92 2.6 0 0 0 -1.25'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23v)'/%3E%3C/svg%3E") center / cover,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='3'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.55'/%3E%3C/svg%3E");
+  mix-blend-mode: soft-light; opacity: .5; }
 .cardHeading > * { position: relative; z-index: 1; }
 .cardHeading > .foil { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(-1px 1px 2px #0007); }
 /* Gold script on coloured resin: a tight dark edge and a soft halo keep the names crisp on every resin colour. */
@@ -16,9 +26,13 @@
 .event { color: #f3e4d2; text-shadow: 0 1px 2px rgb(0 0 0 / .6) !important; }
 .eventRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 7px; }
 .event { flex: 1; min-width: 0; font-family: var(--font-cormorant), Georgia, serif; font-size: clamp(12px, 3.7cqw, 15px); font-style: italic; line-height: 1.25; }
-.liveStatus { display: flex; flex: none; align-items: flex-end; flex-direction: column; gap: 5px; font-size: 9px; color: #fbe9d8; text-shadow: 0 1px 3px #000c; font-variant-numeric: tabular-nums; }
-.liveStatus :global(.live-dot) { animation: livePulse 1.2s ease-in-out infinite; }
-@keyframes livePulse { 0%, 20%, 100% { opacity: 1; } 60% { opacity: .22; } }
+.liveStatus { display: flex; flex: none; align-items: flex-end; flex-direction: column; gap: 5px; font-size: 10.5px; font-weight: 600; letter-spacing: .01em; color: #fff3e4; text-shadow: 0 1px 2px #000d, 0 0 8px #1a0410a6; font-variant-numeric: tabular-nums; }
+/* A recording light: on, a crisp dip, on again; each "on" sends out one soft ring. */
+.liveStatus :global(.live-dot) { animation: liveRec 1.4s steps(1, end) infinite, liveGlow 1.4s ease-in-out infinite; }
+.liveStatus :global(.live-dot)::after { animation: liveRing 1.4s cubic-bezier(.2, .6, .3, 1) infinite; }
+@keyframes liveRec { 0% { opacity: 1; } 62% { opacity: .18; } 82% { opacity: 1; } }
+@keyframes liveGlow { 0%, 60% { box-shadow: 0 0 7px 2px #ff2f44c0; } 61%, 81% { box-shadow: 0 0 0 0 #ff2f4400; } 100% { box-shadow: 0 0 7px 2px #ff2f44c0; } }
+@keyframes liveRing { 0% { box-shadow: 0 0 0 0 #ff2f4499; } 55%, 100% { box-shadow: 0 0 0 8px #ff2f4400; } }
 .grid { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .photoButton { position: relative; display: block; width: 100%; border-radius: 9px; cursor: zoom-in; touch-action: manipulation; transition: transform 180ms, box-shadow 180ms; }
 .photoButton > :global(.sheet-photo) { display: block; width: 100%; border-radius: 8px; }
@@ -46,12 +60,54 @@
 .stepNo { flex: none; color: #f1d08a; font-family: var(--font-cormorant), Georgia, serif; font-size: 17px; font-style: italic; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 .stepNo small { color: #fbe9d899; font-size: 12px; }
 .panel > :global(.demo-selfie) { width: 25px; height: 25px; }
-.controls { display: flex; justify-content: center; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 17px; color: #e9d8e5; }
-.steps { display: flex; align-items: center; padding: 3px; border: 1px solid #edcf9940; border-radius: 999px; background: #23132fbd; box-shadow: inset 0 1px #fff3d611, 0 5px 20px #08020e30; backdrop-filter: blur(16px); }
-.steps button { min-height: 44px; padding: 0 10px; border-radius: 999px; font-size: 10px; font-weight: 500; cursor: pointer; touch-action: manipulation; transition: background 180ms, color 180ms, transform 150ms; }
-.steps button[aria-pressed="true"] { background: linear-gradient(120deg, #f3dfb9, #d8b17c); color: #35203a; box-shadow: 0 2px 8px #e9c38d15; }
-.playback { display: flex; gap: 3px; }
-.playback button { display: grid; width: 44px; height: 44px; place-items: center; border: 1px solid #edcf992e; border-radius: 50%; background: #20102785; cursor: pointer; touch-action: manipulation; transition: background 180ms, border-color 180ms, color 180ms, transform 150ms; }
+.chapters {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  width: min(100%, 372px);
+  margin: 18px auto 0;
+  padding: 5px;
+  border: 1px solid #edcf9929;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #2a1636c4, #1a0d24c4);
+  box-shadow: inset 0 1px #fff3d612, 0 10px 28px -12px #08020e80;
+  backdrop-filter: blur(16px);
+  transition: opacity 500ms ease;
+}
+.chapters[data-leaving] { opacity: .72; }
+.chapters button {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  column-gap: 6px;
+  row-gap: 7px;
+  min-height: 48px;
+  padding: 9px 10px 10px;
+  border-radius: 13px;
+  color: #cbb6c8;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 220ms, color 220ms, transform 150ms;
+}
+.chapters button[aria-current] { color: #fbeedd; background: #f3dfb90d; box-shadow: inset 0 0 0 1px #edcf9924; }
+.chapterNo { font-family: var(--home-display, Georgia), serif; font-size: 11px; font-style: italic; color: #b99a76; letter-spacing: .02em; }
+.chapters button[aria-current] .chapterNo { color: #e9c98a; }
+.chapterLabel { font-size: 11px; font-weight: 600; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thread { grid-column: 1 / -1; position: relative; height: 2px; overflow: hidden; border-radius: 2px; background: #f3dfb91f; }
+.thread b, .chapters button[data-done] .thread::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #b98a4a, #f3d9a0 70%, #fff4d6);
+  box-shadow: 0 0 6px #f3d9a080;
+  transform-origin: 0 50%;
+}
+.chapters button[data-done] .thread::after { content: ""; opacity: .55; }
+.thread b { transform: scaleX(var(--to)); animation: threadFill linear both; }
+@keyframes threadFill { from { transform: scaleX(var(--from)); } to { transform: scaleX(var(--to)); } }
+.root[data-paused] .thread b { animation-play-state: paused; }
 .root[data-paused] :global(.demo-frame), .root[data-paused] :global(.demo-caption) { animation: none; }
 /* The Live status stays active independently of the preview's playback controls. */
 .root[data-paused] :global(.sheet-scan), .root[data-paused] :global(.pearl-glint) { animation-play-state: paused; }
@@ -67,12 +123,11 @@
 @media (hover: hover) and (pointer: fine) {
   .photoButton:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px #ffe4bca6, 0 8px 18px #0b021b55; }
   .photoButton:hover .zoomHint { opacity: 1; transform: none; }
-  .steps button:hover:not([aria-pressed="true"]) { background: #f1d7ee15; }
-  .playback button:hover { background: #e9c79120; border-color: #edcf9970; color: #f6d39f; }
+  .chapters button:hover:not([aria-current]) { background: #f1d7ee0f; color: #efdcea; }
   .viewer button:hover { background: #ffffff12; }
 }
 .photoButton:active { transform: scale(.97); }
-.steps button:active, .playback button:active, .viewer button:active { transform: scale(.94); }
+.chapters button:active, .viewer button:active { transform: scale(.94); }
 .root :is(button):focus-visible { outline: 2px solid #ffe4b5; outline-offset: 4px; }
 @container (max-width: 320px) {
   .content { padding: 28px 24px 29px; }
@@ -80,12 +135,13 @@
   .names { padding-right: 6px; font-size: 26px; }
   .grid { gap: 6px; }
   .panel { gap: 7px; padding-inline: 10px; }
-  .steps button { font-size: 9px; padding-inline: 8px; }
+  .chapters button { padding-inline: 8px; }
+  .chapterLabel { font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .root :global(.demo-frame), .root :global(.demo-caption), .root :global(.pearl-glint), .root :global(.live-dot), .root :global(.live-dot)::after { animation: none !important; }
   .root :global(.sheet-scan) { display: none; }
   .progress b, .youBadge, .card :global(.demo-selfie), .card :global(.sheet-photo) { animation: none !important; }
   .root *, .root *::after { transition: none !important; }
-  .photoButton:hover, .photoButton:active, .steps button:active, .playback button:active, .viewer button:active { transform: none; }
+  .photoButton:hover, .photoButton:active, .chapters button:active, .viewer button:active { transform: none; }
 }

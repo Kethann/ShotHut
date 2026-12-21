@@ -6,11 +6,11 @@ import { LiveDemo } from "@/components/home/live-demo";
 import { MobileMenu } from "@/components/home/mobile-menu";
 import { GlassBackdrop } from "@/components/home/glass-backdrop";
 import { ScrollProgress } from "@/components/scroll-progress";
+import { CardLight } from "@/components/home/card-light";
 import { RecentAlbums } from "@/components/recent-albums";
 import { SiteFooter } from "@/components/site-footer";
 import { newEvening } from "@/lib/home-demo";
 import { editorialFont } from "@/lib/editorial-font";
-import { homeHeadlineFont } from "@/lib/home-headline-font";
 import styles from "./home.module.css";
 
 export const metadata: Metadata = {
@@ -20,18 +20,19 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 const FEATURES = [
-  { icon: QrCode, number: "01", title: "One little scan.", accent: "Everyone’s in.", text: "A QR on the table. A whole celebration on their phones. Guests open the gallery right in their browser.", className: "share" },
-  { icon: Fingerprint, number: "02", title: "A familiar face.", accent: "A lovely find.", text: "One selfie brings their photos to the top. Less scrolling through the crowd. More moments to keep.", className: "find" },
-  { icon: Camera, number: "03", title: "Your", accent: "custom studio portal.", text: "Your logo, your colours, your name. Give every gallery the same care you give every photograph.", className: "brand" },
+  { icon: QrCode, number: "01", title: "One little scan,", accent: "everyone’s in", text: "A QR on the table puts the whole celebration on their phones, right in the browser.", className: "share" },
+  { icon: Fingerprint, number: "02", title: "A familiar face,", accent: "a lovely find", text: "One selfie brings their photos to the top: less scrolling through the crowd, more moments to keep.", className: "find" },
+  { icon: Camera, number: "03", title: "Your", accent: "custom studio portal", text: "Your logo, your colours, your name. Give every gallery the same care you give every photograph.", className: "brand" },
 ] as const;
 
 export default function Home() {
   const first = newEvening();
 
   return (
-    <div className={`${editorialFont.variable} ${homeHeadlineFont.variable} ${styles.home} safe-top`}>
+    <div className={`${editorialFont.variable} ${styles.home} safe-top`}>
       <GlassBackdrop />
       <ScrollProgress />
+      <CardLight />
       <a href="#main" className={styles.skipLink}>Skip to content</a>
       <header className={styles.header}>
         <div className={styles.headerInner}>
@@ -60,15 +61,15 @@ export default function Home() {
             <h1 id="home-title" className={styles.heroTitle}>
               <span className={styles.heroLead}>Made of</span>{" "}
               <em className={`text-gold ${styles.heroMoment}`}>moments.</em>{" "}
-              <span className={styles.heroSignature}>Meant to be shared.</span>
+              <span className={styles.heroSignature}>Meant to be shared</span>
             </h1>
             <div className={styles.heroDetails}>
-              <p className={styles.intro}>Live galleries. Photos found with a selfie. Printed albums that play your films. All under your studio’s name.</p>
+              <p className={styles.intro}>Live galleries, photos found with a selfie and printed albums that play your films, all under your studio’s name.</p>
               <div className={styles.heroActions}>
                 <Link href="/pricing" className={styles.primaryButton}>Explore plans <ArrowRight size={18} strokeWidth={1.7} aria-hidden /></Link>
                 <Link href="/scan" className={styles.textButton}><ScanLine size={19} strokeWidth={1.7} aria-hidden /> Scan</Link>
               </div>
-              <p className={styles.heroNote}><Check size={14} aria-hidden /> For photo studios. No app for guests.</p>
+              <p className={styles.heroNote}><Check size={14} aria-hidden /> For photo studios, with no app for guests</p>
             </div>
             <a href="#experience" className={styles.discover}><span><ArrowDown size={15} aria-hidden /></span> Discover the experience</a>
           </div>
@@ -77,8 +78,8 @@ export default function Home() {
             <div className={styles.previewHeading}><span className={styles.previewDot} /> A celebration, coming together <span>LIVE PREVIEW</span></div>
             <div className={styles.cardStage}>
               <div className={`${styles.photoEcho} ${styles.photoEchoLeft}`} aria-hidden><span /><small>the little things</small></div>
-              <div className={`${styles.photoEcho} ${styles.photoEchoRight}`} aria-hidden><span /><small>worth keeping.</small></div>
-              <span className={styles.stageNote} aria-hidden>a little piece<br /><em className="text-gold">of that day.</em></span>
+              <div className={`${styles.photoEcho} ${styles.photoEchoRight}`} aria-hidden><span /><small>worth keeping</small></div>
+              <span className={styles.stageNote} aria-hidden>a little piece<br /><em className="text-gold">of that day</em></span>
               <LiveDemo first={first} className={styles.liveCard} />
             </div>
           </div>
@@ -90,7 +91,7 @@ export default function Home() {
             <li>Weddings</li>
             <li>Birthdays</li>
             <li>Celebrations</li>
-            <li className="text-gold">and all the in‑between.</li>
+            <li className="text-gold">and all the in-between</li>
           </ul>
         </div>
 
@@ -98,17 +99,17 @@ export default function Home() {
           <div className={styles.sectionHeading}>
             <div>
               <p className={styles.eyebrow}>From your lens to their lives</p>
-              <h2 id="experience-title"><span>Good photos.</span>{" "}<em className="text-gold">Better together.</em></h2>
+              <h2 id="experience-title"><span>Good photos,</span>{" "}<em className="text-gold">better together</em></h2>
             </div>
-            <p>You catch the fleeting moments.{" "}<br />We help them find their people.</p>
+            <p>You catch the fleeting moments,{" "}<br />we help them find their people</p>
           </div>
           <div className={styles.features}>
             {FEATURES.map(({ icon: Icon, number, title, accent, text, className }) => (
-              <article key={number} className={`${styles.feature} ${styles[className]}`}>
+              <article key={number} className={`${styles.feature} ${styles[className]}`} data-light>
                 <div className={styles.featureTop}><span className={styles.featureIcon}><Icon size={19} strokeWidth={1.7} aria-hidden /></span><span>{number}</span></div>
                 <div className={styles.featureArt} aria-hidden>
                   {className === "share" && <div className={styles.qrArt}><span className={styles.qrOrbit} /><span className={styles.qrCard}><QrCode size={66} strokeWidth={1.3} /><small>BE PART OF THE MOMENT</small></span><span className={styles.qrSpark}>✦</span></div>}
-                  {className === "find" && <div className={styles.matchArt}><span /><span><i>You</i></span><span /><span className={styles.matchCaption}><Fingerprint size={13} /> A familiar face. Found.</span></div>}
+                  {className === "find" && <div className={styles.matchArt}><span /><span><i>You</i></span><span /><span className={styles.matchCaption}><Fingerprint size={13} /> A familiar face, found</span></div>}
                   {className === "brand" && <div className={styles.brandArt}><span className={styles.brandCrest}>✳</span><span className="text-gold">Your Studio</span><small>BEAUTIFULLY, UNMISTAKABLY YOU.</small><div><i /><i /><i /></div></div>}
                 </div>
                 <h3><span>{title}</span>{" "}<em>{accent}</em></h3>
@@ -123,18 +124,18 @@ export default function Home() {
             <span className={styles.albumArtLabel}>THE NEXT CHAPTER</span>
             <span className={styles.albumOrbit} />
             <div className={styles.book}>
-              <div className={styles.bookLeft}><span>A day<br />to remember.</span><i /><small>THE WEDDING COLLECTION</small><span className={styles.bookFlower}>✳</span></div>
-              <div className={styles.bookRight}><div className={styles.bookPhoto} /><small>Some moments deserve a replay.</small></div>
+              <div className={styles.bookLeft}><span>A day<br />to remember</span><i /><small>THE WEDDING COLLECTION</small><span className={styles.bookFlower}>✳</span></div>
+              <div className={styles.bookRight}><div className={styles.bookPhoto} /><small>Some moments deserve a replay</small></div>
             </div>
             <div className={styles.albumPhone}><span /><div><ScanLine size={22} strokeWidth={1.2} /><span className={styles.phonePlay}><Play size={19} fill="currentColor" /></span></div><small>THE MEMORY PLAYS ON</small></div>
-            <div className={styles.filmChip}><span><Play size={15} fill="currentColor" /></span><div>Still a photo. Now a feeling.<small>Scan the print. Relive the moment.</small></div></div>
+            <div className={styles.filmChip}><span><Play size={15} fill="currentColor" /></span><div>Still a photo, now a feeling<small>Scan the print to relive the moment</small></div></div>
           </div>
           <div className={styles.albumCopy}>
             <p className={styles.eyebrow}>Meet the living album</p>
-            <h2 id="album-title"><span>A photograph,</span>{" "}<em className="text-gold">with an encore.</em></h2>
-            <p>The laugh behind the smile. The dance behind the still. Point your phone at a printed photo and watch its video come alive on the page.</p>
+            <h2 id="album-title"><span>A photograph,</span>{" "}<em className="text-gold">with an encore</em></h2>
+            <p>The laugh behind the smile, the dance behind the still: point your phone at a printed photo and watch its video come alive on the page.</p>
             <Link href="/scan" className={styles.primaryButton}>Scan an album <ScanLine size={19} strokeWidth={1.7} aria-hidden /></Link>
-            <span className={styles.albumNote}>For albums created with ShotHut.</span>
+            <span className={styles.albumNote}>For albums created with ShotHut</span>
           </div>
         </section>
 
@@ -142,7 +143,7 @@ export default function Home() {
           <div className={styles.closingMain}>
             <div className={styles.closingCopy}>
               <p className={styles.eyebrow}><Camera size={16} strokeWidth={1.7} aria-hidden /> Made for the people behind the lens</p>
-              <h2 id="studio-heading"><span>Your work.</span>{" "}<em className="text-gold">Their memories.</em></h2>
+              <h2 id="studio-heading"><span>Your work<span className="sr-only">,</span></span>{" "}<em className="text-gold">their memories</em></h2>
               <p className={styles.closingDescription}>Make the handover as beautiful as the photographs. A gallery that feels like your studio, ready for everyone who was there.</p>
               <div className={styles.closingActions}>
                 <Link href="/pricing" className={styles.primaryButton}>Explore plans <ArrowRight size={18} strokeWidth={1.7} aria-hidden /></Link>
@@ -153,14 +154,14 @@ export default function Home() {
               <div className={styles.closingPrintBack}><span /></div>
               <div className={styles.closingPrint}>
                 <div className={styles.closingPrintPhoto}><span>THE WEDDING COLLECTION</span></div>
-                <span className={styles.closingPrintCaption}>Keep this feeling.</span>
+                <span className={styles.closingPrintCaption}>Keep this feeling</span>
               </div>
               <div className={styles.closingMiniPrint}><span /></div>
               <span className={styles.closingSeal}><Check size={14} strokeWidth={1.8} /> Your moments, together</span>
             </div>
           </div>
           <div className={styles.closingBottom}>
-            <p><Check size={14} strokeWidth={1.8} aria-hidden /> No app for guests. Just the moments.</p>
+            <p><Check size={14} strokeWidth={1.8} aria-hidden /> No app for guests, just the moments</p>
             <Link href="/login" className={styles.closingLogin}>Already with us? <span>Studio login <ArrowUpRight size={14} strokeWidth={1.7} aria-hidden /></span></Link>
           </div>
         </section>
