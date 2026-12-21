@@ -15,7 +15,7 @@ const CORS = {
   "Access-Control-Max-Age": "86400",
 };
 
-export default {
+const worker = {
   async fetch(request, env) {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405, headers: CORS });
@@ -58,3 +58,5 @@ export default {
 function notFound() {
   return new Response("Not found", { status: 404, headers: CORS });
 }
+
+export default worker;

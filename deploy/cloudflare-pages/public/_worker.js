@@ -8,7 +8,7 @@
 
 const FALLBACK_BODY_LIMIT = 8 * 1024 * 1024; // requests up to this size can be retried on the Worker
 
-export default {
+const worker = {
   async fetch(request, env) {
     const origin = (env.ORIGIN_URL || "").replace(/\/$/, "");
     if (!origin || !env.PROXY_SECRET) {
@@ -55,3 +55,5 @@ export default {
     return out;
   },
 };
+
+export default worker;
