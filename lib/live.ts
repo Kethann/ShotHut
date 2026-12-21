@@ -58,17 +58,21 @@ export function toPublic(p: Pick<EventPhoto, "id" | "thumb_url" | "full_res_url"
 }
 
 /**
- * The preview watermark: the studio name in the bottom-right corner of a `width`×`height` preview, as a PNG drawn
- * with the built-in font (so it looks the same on every server, with or without system fonts), and how far from
- * the right and bottom edges to place it. null when there's nothing to draw.
+ * The preview watermark: a "Photographs by <studio>" credit in the bottom-right corner of a `width`×`height`
+ * preview, as a PNG drawn with the site's type (built in, so it looks the same on every server), and how far from
+ * the right and bottom edges to place it. Given the preview's raw `pixels`, the lettering turns charcoal over a
+ * bright corner (white otherwise). null when there's nothing to draw.
  */
-async function previewWatermark(width: number, height: number, text: string) {
-  const size = Math.max(14, Math.round(Math.min(width, height) * 0.035));
-  const { watermarkPng } = await import("@/lib/watermark-png");
-  const m = await watermarkPng(text, size);
+async function previewWatermark(width: number, height: number, text: string, pixels?: { data: Uint8Array; channels: number }) {
+  const short = Math.min(width, height);
+  const size = Math.max(16, Math.round(short * 0.042));
+  // The ink ends `margin` px from the right edge; the name's baseline sits `margin` px above the bottom edge.
+  const margin = Math.round(short * 0.05);
+  const { creditMark, cornerInk } = await import("@/lib/watermark-png");
+  const ink = pixels ? cornerInk(pixels.data, width, height, pixels.channels, size, margin) : "light";
+  const m = await creditMark({ name: text, size, maxWidth: width * 0.5, ink });
   if (!m || m.width >= width || m.height >= height) return null;
-  // The text ends `size` px from the right edge and its baseline sits `size` px above the bottom edge.
-  return { png: m.png, width: m.width, height: m.height, right: Math.max(0, size - m.pad), bottom: Math.max(0, size - (m.height - m.baseline)) };
+  return { png: m.png, width: m.width, height: m.height, right: Math.max(0, margin - m.inkRight), bottom: Math.max(0, margin - (m.height - m.baseline)) };
 }
 
 const MIME_FORMAT: Record<string, string> = { "image/jpeg": "jpeg", "image/png": "png", "image/webp": "webp" };
@@ -112,7 +116,7 @@ async function makePreview(buffer: Buffer, watermarkText: string): Promise<{ fmt
   if (watermarkText) {
     // Resized pixels (raw, so nothing is compressed twice), then the mark on top.
     const { data, info } = await pipeline.raw().toBuffer({ resolveWithObject: true });
-    const mark = await previewWatermark(info.width, info.height, watermarkText);
+    const mark = await previewWatermark(info.width, info.height, watermarkText, { data, channels: info.channels });
     pipeline = sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels } });
     if (mark) {
       pipeline = pipeline.composite([
