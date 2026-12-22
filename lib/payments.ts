@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { addonQuote, bestDiscount, customLabel, customQuote, customSpecError, DEFAULT_TERMS, formatGb, formatInr, GB, monthsLeft, purchaseScope, RECHARGE_PACKS, renewalQuote, renewalShortfall, slabById, type CustomSpec, type PlanSlab, type TermSettings } from "@/lib/billing";
+import { addonQuote, bestDiscount, isEventPass, customLabel, customQuote, customSpecError, DEFAULT_TERMS, formatGb, formatInr, GB, monthsLeft, purchaseScope, RECHARGE_PACKS, renewalQuote, renewalShortfall, slabById, type CustomSpec, type PlanSlab, type TermSettings } from "@/lib/billing";
 import { one, tx } from "@/lib/db";
 import { liveDiscountsFor, reloadPlanCatalog, termSettings } from "@/lib/plans";
 import { createCustomPlan, freezePlan, lockPlanCatalog, planForSale } from "@/lib/plan-versions";
@@ -76,6 +76,7 @@ export function pricePurchase(p: Purchase, t: BillingState, now = Date.now(), se
   if (!Number.isInteger(years) || years < 1 || years > terms.maxYears) return { error: `Choose 1 to ${terms.maxYears} years.` };
   const slab = selectedPlan ?? slabById(p.slabId);
   if (!slab || slab.legacy) return { error: "Pick one of the current plans." };
+  if (isEventPass(slab) && years !== 1) return { error: "An event pass is bought for one event at a time." };
   if (p.kind === "renewal") {
     const owned = Math.floor(t.addon_storage_bytes / GB);
     const keep = Math.max(0, Math.min(owned, Math.round(p.keepAddonGb)));
@@ -92,7 +93,7 @@ export function pricePurchase(p: Purchase, t: BillingState, now = Date.now(), se
       slabId: slab.id,
       keepAddonBytes,
       years,
-      description: `${slab.label} renewal · ${slab.baseGb} GB${keep ? ` + ${keep} GB extra` : ""} · ${years} year${years === 1 ? "" : "s"}${qt.offInr > 0 ? ` (multi-year −${formatInr(qt.offInr)})` : ""}`,
+      description: `${slab.label}${isEventPass(slab) ? ` · 1 event · ${slab.months} months` : ` renewal · ${slab.baseGb} GB${keep ? ` + ${keep} GB extra` : ""} · ${years} year${years === 1 ? "" : "s"}`}${qt.offInr > 0 ? ` (multi-year −${formatInr(qt.offInr)})` : ""}`,
     };
   }
   return { error: "Unknown purchase." };

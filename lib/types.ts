@@ -1,7 +1,7 @@
 export type UserRole = "super_admin" | "creator_admin" | "creator_editor";
 export type TenantCategory = "wedding_studio" | "album_lab" | "commercial_printer";
 export type PlanTier = "founding_common" | "core_ar" | "cinema_3d_commercial" | "spatial_360_lab";
-export type BillingCycle = "6_months" | "12_months";
+export type BillingCycle = "3_months" | "6_months" | "12_months";
 export type TenantStatus = "active" | "quota_locked" | "expired" | "suspended";
 export type LedgerEvent =
   | "initial_plan_activation"

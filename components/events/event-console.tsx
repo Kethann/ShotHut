@@ -169,14 +169,41 @@ export function EventConsole({
   }, [publicBase]);
   const galleryUrl = `${origin}/gallery/${ev.event_slug}`;
 
-  // Keep the console fresh while the event is running (new photos, camera status).
+  // Keep the console fresh while the event is running (new photos, camera status): a tiny "anything new?" check every
+  // few seconds, and a full re-render only when something changed. Re-rendering the whole page on a timer used too
+  // much server time and got requests cut off ("Connection closed") while a camera was uploading.
+  const busyRef = useRef(false);
+  busyRef.current = Boolean(upload) || pending || editOpen || settingsOpen || syncOpen;
   useEffect(() => {
     if (!isLive) return;
-    const t = setInterval(() => {
-      if (document.visibilityState === "visible" && !upload && !pending && !editOpen && !settingsOpen && !syncOpen) router.refresh();
-    }, 10_000);
-    return () => clearInterval(t);
-  }, [isLive, router, upload, pending, editOpen, settingsOpen, syncOpen]);
+    let last: string | null = null;
+    let stopped = false;
+    let inFlight = false;
+    const check = async () => {
+      if (stopped || inFlight || document.visibilityState !== "visible") return;
+      inFlight = true;
+      try {
+        const res = await fetch(`/api/events/${ev.id}/changes`, { cache: "no-store" });
+        if (!res.ok) return;
+        const { stamp } = (await res.json()) as { stamp: string };
+        if (last !== null && stamp !== last && !busyRef.current) router.refresh();
+        if (!busyRef.current) last = stamp; // while busy, keep the old stamp so the change still refreshes afterwards
+      } catch {
+        /* offline for a moment: try again on the next tick */
+      } finally {
+        inFlight = false;
+      }
+    };
+    void check();
+    const t = setInterval(() => void check(), 8_000);
+    const onVisible = () => void check();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      stopped = true;
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [isLive, router, ev.id]);
 
   const toggle = useCallback((id: string) => {
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length >= 500 ? s : [...s, id]));

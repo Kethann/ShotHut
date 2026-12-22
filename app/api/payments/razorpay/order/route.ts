@@ -10,7 +10,7 @@ const Body = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("renewal"), slabId: z.string().min(1).max(40), keepAddonGb: z.number().int().min(0).max(100000), acceptShrink: z.boolean().optional(), years: z.number().int().min(1).max(10).optional() }),
   z.object({
     kind: z.literal("custom"),
-    spec: z.object({ gb: z.number().int(), cameras: z.number().int(), arAlbumsPerYear: z.number().int().nullable(), teamLogins: z.number().int(), live: z.boolean().optional() }),
+    spec: z.object({ gb: z.number().int(), cameras: z.number().int(), arAlbumsPerYear: z.number().int().nullable(), teamLogins: z.number().int(), live: z.boolean().optional(), selfie: z.boolean().optional(), aiSort: z.boolean().optional() }),
     years: z.number().int().min(1).max(10),
     acceptShrink: z.boolean().optional(),
   }),

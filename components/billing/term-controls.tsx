@@ -1,6 +1,6 @@
 "use client";
 import { Minus, Plus } from "lucide-react";
-import { cheaperPlanFor, CUSTOM_LIMITS, customQuote, customStorageInr, formatInr, formatPlanStorage, termChoices, type CustomSpec, type PlanSlab, type TermSettings } from "@/lib/billing";
+import { cheaperPlanFor, CUSTOM_LIMITS, CUSTOM_MIN_YEARLY_INR, customFeatures, customPriceLines, customQuote, formatInr, formatPlanStorage, termChoices, type CustomSpec, type PlanSlab, type TermSettings } from "@/lib/billing";
 import { cn } from "@/lib/utils";
 
 /** How long to buy for: 1 year up to the longest term. From 2 years the multi-year discount shows on each choice. */
@@ -89,7 +89,7 @@ const AR_OPTIONS: { label: string; value: number | null }[] = [
   { label: "Unlimited", value: null },
 ];
 
-export const DEFAULT_CUSTOM: CustomSpec = { gb: 300, cameras: 2, arAlbumsPerYear: 30, teamLogins: 3, live: true };
+export const DEFAULT_CUSTOM: CustomSpec = { gb: 300, cameras: 2, arAlbumsPerYear: 30, teamLogins: 3, live: true, selfie: true, aiSort: true };
 
 /** Storage steps: 100 GB up to 1 TB, then 500 GB. */
 const gbUp = (gb: number) => Math.min(CUSTOM_LIMITS.maxGb, gb < 1000 ? gb + 100 : gb + 500);
@@ -106,12 +106,15 @@ export function specFromPlan(p: PlanSlab): CustomSpec {
     cameras: p.mode === "ar_only" ? 0 : Math.min(L.maxCameras, Math.max(L.minCameras, p.cameras)),
     arAlbumsPerYear: ar,
     teamLogins: Math.min(L.maxLogins, Math.max(L.minLogins, p.teamLogins)),
+    selfie: p.mode !== "ar_only" && p.selfieSearch !== false,
+    aiSort: p.mode !== "ar_only" && p.aiSort !== false,
   };
 }
 
 /**
- * Build a plan: start from a ready plan (optional), switch live galleries and AR albums on or off, then set storage,
- * cameras, AR albums and logins. Shows what each part costs, and points to a ready plan when one covers it for less.
+ * Build a plan feature by feature: start from a ready plan (optional), switch on only what's needed (live galleries,
+ * camera sync, selfie search, AI Sort, AR albums), then set storage and logins. Shows what each part costs, never goes
+ * below the yearly minimum, and points to a ready plan when one covers it for less.
  */
 export function CustomPlanBuilder({
   spec,
@@ -133,27 +136,25 @@ export function CustomPlanBuilder({
   onChoosePlan?: (id: string) => void;
 }) {
   const L = CUSTOM_LIMITS;
-  const live = spec.live !== false;
+  const f = customFeatures(spec);
+  const live = f.live;
   const ar = spec.arAlbumsPerYear !== 0;
   const q = customQuote(spec, years, terms);
   const cheaper = cheaperPlanFor(spec, years, terms, plans.length ? plans : undefined);
   const startedFrom = plans.find((p) => {
     const s = specFromPlan(p);
-    return s.gb === spec.gb && s.cameras === spec.cameras && s.arAlbumsPerYear === spec.arAlbumsPerYear && s.teamLogins === spec.teamLogins && s.live === live;
+    const sf = customFeatures(s);
+    return s.gb === spec.gb && s.cameras === spec.cameras && s.arAlbumsPerYear === spec.arAlbumsPerYear && s.teamLogins === spec.teamLogins && s.live === live
+      && sf.selfie === f.selfie && sf.aiSort === f.aiSort;
   });
 
-  const arInr = spec.arAlbumsPerYear === null ? terms.customUnlimitedArInr : ((spec.arAlbumsPerYear ?? 0) / L.arStep) * terms.customPer10ArInr;
-  const lines: [string, number][] = [
-    ["Platform, AI Sort and gallery app", terms.customBaseInr],
-    [`${formatPlanStorage(spec.gb)} storage`, Math.round(customStorageInr(spec.gb, terms))],
-    ...(live ? ([[`${spec.cameras} camera${spec.cameras === 1 ? "" : "s"} per event, selfie AI`, spec.cameras * terms.customPerCameraInr]] as [string, number][]) : []),
-    ...(ar ? ([[spec.arAlbumsPerYear === null ? "Unlimited AR albums" : `${spec.arAlbumsPerYear} AR albums a year`, Math.round(arInr)]] as [string, number][]) : []),
-    [`${spec.teamLogins} team login${spec.teamLogins === 1 ? "" : "s"}`, spec.teamLogins * terms.customPerLoginInr],
-  ];
+  const lines = customPriceLines(spec, terms);
+  const listYearly = lines.reduce((sum, l) => sum + l.inr, 0);
+  const atMinimum = listYearly < CUSTOM_MIN_YEARLY_INR;
 
   function setLive(on: boolean) {
-    if (on) onSpec({ ...spec, live: true, cameras: Math.max(L.minCameras, spec.cameras || 1) });
-    else onSpec({ ...spec, live: false, cameras: 0, arAlbumsPerYear: spec.arAlbumsPerYear === 0 ? 30 : spec.arAlbumsPerYear });
+    if (on) onSpec({ ...spec, live: true, cameras: spec.cameras || 1, selfie: true, aiSort: true });
+    else onSpec({ ...spec, live: false, cameras: 0, selfie: false, aiSort: false, arAlbumsPerYear: spec.arAlbumsPerYear === 0 ? 30 : spec.arAlbumsPerYear });
   }
   function setAr(on: boolean) {
     onSpec({ ...spec, arAlbumsPerYear: on ? 30 : 0 });
@@ -175,15 +176,25 @@ export function CustomPlanBuilder({
         </div>
       ) : null}
 
-      <div className="grid gap-2 sm:grid-cols-2">
-        <Toggle label="Live galleries" hint="Camera sync and selfie AI" on={live} onChange={setLive} disabled={live && !ar} />
-        <Toggle label="AR albums" hint="Printed photos that play video" on={ar} onChange={setAr} disabled={ar && !live} />
+      <div className="space-y-2">
+        <span className="text-sm text-white/80">Features</span>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Toggle label="Live galleries" hint={`Guests see photos as you shoot · QR, watermark · in base price`} on={live} onChange={setLive} disabled={live && !ar} />
+          <Toggle label="AR albums" hint={`Printed photos that play video · from ${formatInr(terms.customPer10ArInr)} per 10`} on={ar} onChange={setAr} disabled={ar && !live} />
+          {live ? (
+            <>
+              <Toggle label="Camera sync" hint={`Camera sends photos over Wi-Fi · ${formatInr(terms.customPerCameraInr)} per camera`} on={spec.cameras > 0} onChange={(on) => onSpec({ ...spec, cameras: on ? 1 : 0 })} />
+              <Toggle label="Selfie search" hint={`Guests find their photos with a selfie · ${formatInr(terms.customSelfieInr)}`} on={f.selfie} onChange={(on) => onSpec({ ...spec, selfie: on })} />
+              <Toggle label="AI Sort" hint={`Finds blurry, duplicate and closed-eye shots · ${formatInr(terms.customAiSortInr)}`} on={f.aiSort} onChange={(on) => onSpec({ ...spec, aiSort: on })} />
+            </>
+          ) : null}
+        </div>
       </div>
 
       <div className="divide-y divide-white/8">
         <Stepper label="Storage" value={spec.gb} display={formatPlanStorage(spec.gb)} canDown={spec.gb > L.minGb} canUp={spec.gb < L.maxGb} onDown={() => onSpec({ ...spec, gb: gbDown(spec.gb) })} onUp={() => onSpec({ ...spec, gb: gbUp(spec.gb) })} />
-        {live ? (
-          <Stepper label="Cameras per event" value={spec.cameras} canDown={spec.cameras > L.minCameras} canUp={spec.cameras < L.maxCameras} onDown={() => onSpec({ ...spec, cameras: spec.cameras - 1 })} onUp={() => onSpec({ ...spec, cameras: spec.cameras + 1 })} />
+        {live && spec.cameras > 0 ? (
+          <Stepper label="Cameras per event" value={spec.cameras} canDown={spec.cameras > 1} canUp={spec.cameras < L.maxCameras} onDown={() => onSpec({ ...spec, cameras: spec.cameras - 1 })} onUp={() => onSpec({ ...spec, cameras: spec.cameras + 1 })} />
         ) : null}
         {ar ? (
           <div className="space-y-2 py-2">
@@ -204,13 +215,14 @@ export function CustomPlanBuilder({
 
       <div className="rounded-2xl bg-white/6 p-4 text-sm ring-1 ring-inset ring-white/10">
         <ul className="space-y-1 text-white/60">
-          {lines.map(([label, inr]) => (
-            <li key={label} className="flex justify-between gap-3">
-              <span>{label}</span>
-              <span className="tabular-nums">{formatInr(inr)}</span>
+          {lines.map((l) => (
+            <li key={l.key} className="flex justify-between gap-3">
+              <span>{l.label}</span>
+              <span className="tabular-nums">{formatInr(l.inr)}</span>
             </li>
           ))}
         </ul>
+        {atMinimum ? <p className="mt-2 text-xs text-white/50">Custom plans start at {formatInr(CUSTOM_MIN_YEARLY_INR)} a year.</p> : null}
         <div className="mt-2 border-t border-white/8 pt-2">
           {q.offInr > 0 ? (
             <p className="flex justify-between text-white/60">

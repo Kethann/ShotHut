@@ -241,7 +241,7 @@ function PlanEditor({ plan: existing, onClose }: { plan: PlanView | null; onClos
     logins: String(plan.teamLogins),
     bestFor: plan.bestFor,
     active: plan.active,
-    months: plan.months as 6 | 12,
+    months: plan.months as 3 | 6 | 12,
     mode: plan.mode,
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
@@ -278,7 +278,7 @@ function PlanEditor({ plan: existing, onClose }: { plan: PlanView | null; onClos
           <Input value={f.label} maxLength={60} required onChange={(e) => set("label", e.target.value)} />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Billing period"><Select value={f.months} onChange={(e) => set("months", Number(e.target.value) as 6 | 12)}><option value={6}>6 months</option><option value={12}>12 months</option></Select></Field>
+          <Field label="Billing period"><Select value={f.months} onChange={(e) => set("months", Number(e.target.value) as 3 | 6 | 12)}><option value={3}>3 months (event pass)</option><option value={6}>6 months</option><option value={12}>12 months</option></Select></Field>
           <Field label="Includes"><Select value={f.mode} onChange={(e) => set("mode", e.target.value as FeatureMode)}>{Object.entries(FEATURE_MODE_LABEL).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</Select></Field>
         </div>
         <div className="grid grid-cols-2 gap-3">

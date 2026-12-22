@@ -11,7 +11,7 @@ import { StorageMeter } from "@/components/ui/storage-meter";
 import { useToast } from "@/components/ui/toast";
 import {
   addonQuote, addonRatePerGbYear, applyPlanCatalog, bestDiscount, CURRENT_PLANS, discountText, EVENT_LABEL, formatBytes, formatGb, formatInr, GB, RECHARGE_PACKS,
-  customQuote, planSummary, renewalQuote, renewalShortfall, slabById, upgradeOptions, type CustomSpec, type Discount, type PlanOverride, type TermSettings,
+  customQuote, isEventPass, planSummary, renewalQuote, renewalShortfall, slabById, upgradeOptions, type CustomSpec, type Discount, type PlanOverride, type TermSettings,
 } from "@/lib/billing";
 import { cn, daysUntil, formatDate } from "@/lib/utils";
 import { isMobileApp } from "@/lib/native/platform";
@@ -125,7 +125,9 @@ export function WalletView({
   const [customYears, setCustomYears] = useState(terms.customMinYears);
   const isCustom = renewSlab === "custom";
   const customQ = customQuote(spec, customYears, terms);
-  const renewQ = renewalQuote(slabById(renewSlab) ?? CURRENT_PLANS[0]!, isCustom ? 0 : keepGb, ended ? years : 1, terms);
+  // An event pass is one event at a time: never several "years" of it.
+  const renewYears = ended && !isEventPass(slabById(renewSlab)) ? years : 1;
+  const renewQ = renewalQuote(slabById(renewSlab) ?? CURRENT_PLANS[0]!, isCustom ? 0 : keepGb, renewYears, terms);
   const defaultQ = renewalQuote(nextPlan ?? CURRENT_PLANS[0]!, addonGb);
   const defaultOffer = offer(defaultQ.totalInr, "plans");
   const renewOffer = offer(isCustom ? customQ.totalInr : renewQ.totalInr, "plans");
@@ -400,8 +402,8 @@ export function WalletView({
             ) : null}
           </fieldset>
           {isCustom ? (
-            <CustomPlanBuilder spec={spec} onSpec={setSpec} years={customYears} onYears={setCustomYears} terms={terms} plans={CURRENT_PLANS} onChoosePlan={(id) => setRenewSlab(id)} />
-          ) : ended ? (
+            <CustomPlanBuilder spec={spec} onSpec={setSpec} years={customYears} onYears={setCustomYears} terms={terms} plans={CURRENT_PLANS.filter((s) => !isEventPass(s))} onChoosePlan={(id) => setRenewSlab(id)} />
+          ) : ended && !isEventPass(slabById(renewSlab)) ? (
             <YearPicker value={years} onChange={setYears} terms={terms} />
           ) : null}
           {ended && addonGb > 0 && !isCustom ? (
@@ -463,7 +465,7 @@ export function WalletView({
                 ? schedule(renewSlab)
                 : isCustom
                   ? buy({ kind: "custom", spec, years: customYears, acceptShrink: shortfall > 0 }, "renew")
-                  : buy({ kind: "renewal", slabId: renewSlab, keepAddonGb: keepGb, acceptShrink: shortfall > 0, years }, "renew"))
+                  : buy({ kind: "renewal", slabId: renewSlab, keepAddonGb: keepGb, acceptShrink: shortfall > 0, years: renewYears }, "renew"))
             }
           >
             {ended ? `Pay ${formatInr(renewOffer.pay)}` : "Confirm next plan"}

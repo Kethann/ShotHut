@@ -6,10 +6,11 @@ import { z } from "zod";
 import { HttpError, requireCreator, writeBlockReason } from "@/lib/auth";
 import { requirePrivateGallerySetup, selfieOnlyReady } from "@/lib/guest-access";
 import { pairWaitingCamera } from "@/lib/camera/pair";
-import { one, pgRaised, q } from "@/lib/db";
+import { one, pgRaised, q, tx } from "@/lib/db";
 import { applyPreset, type ExpiryChoice, type ExpiryPreset } from "@/lib/expiry";
 import { kickIndexer } from "@/lib/photo-index/indexer";
 import { requireLiveEvents } from "@/lib/plan-gates";
+import { entitlements } from "@/lib/billing";
 import { hashPassword } from "@/lib/password";
 import { rateLimit } from "@/lib/rate-limit";
 import { randomSecret, seal } from "@/lib/secret-box";
@@ -71,7 +72,9 @@ export async function createLiveEvent(input: CreateEventInput): Promise<ActionRe
     if (block) throw new HttpError(402, block);
     requireLiveEvents(tenant);
     const parsed = CreateEvent.parse(input);
-    const d = { ...parsed, guest_selfie_only: parsed.guest_selfie_only ?? selfieOnlyReady() };
+    const ent = entitlements(tenant.plan_slab_id);
+    if (parsed.guest_selfie_only && !ent.selfieSearch) throw new HttpError(403, "Selfie search isn't part of your plan, so guests can't find photos by selfie.");
+    const d = { ...parsed, guest_selfie_only: parsed.guest_selfie_only ?? (ent.selfieSearch && selfieOnlyReady()) };
     if (d.guest_selfie_only) requirePrivateGallerySetup();
     const expires = expiryFor(d.expiry, null);
     const password = randomSecret(10);
@@ -84,10 +87,24 @@ export async function createLiveEvent(input: CreateEventInput): Promise<ActionRe
       const slug = `${base}-${suffix}`.replace(/^-+/, "");
       const ftpUser = `ev-${randomBytes(4).toString("hex")}`;
       try {
-        const row = await one<{ id: string }>(
+        const maxEvents = ent.maxEvents;
+        const row = await tx(async (t) => {
+          // An event pass covers one event per term. The studio row is locked, so two tabs can't both take the last one.
+          if (maxEvents !== null) {
+            await t("select 1 from public.tenants where id = $1 for update", [tenant.id]);
+            const [used] = await t<{ n: number }>(
+              `select count(*)::int as n from public.live_events e, public.tenants s
+                where s.id = $1 and e.tenant_id = s.id and e.created_at >= coalesce(s.subscription_start, '-infinity')`,
+              [tenant.id],
+            );
+            if ((used?.n ?? 0) >= maxEvents)
+              throw new HttpError(403, `Your event pass covers ${maxEvents} event${maxEvents === 1 ? "" : "s"}. Buy another pass or a yearly plan for more.`);
+          }
+          const [r] = await t<{ id: string }>(
           `insert into public.live_events (tenant_id, title, event_slug, couple_names, event_date, venue_name, expires_at,
-             ftp_username, ftp_password_hash, ftp_password_encrypted, allow_full_res_download, watermark_enabled, watermark_downloads, guest_selfie_only)
-           values ($1, $2, $3, $4, $5::date, $6, $7::timestamptz, $8, $9, $10, $11, $12, $13, $14) returning id`,
+             ftp_username, ftp_password_hash, ftp_password_encrypted, allow_full_res_download, watermark_enabled, watermark_downloads, guest_selfie_only,
+             face_search)
+           values ($1, $2, $3, $4, $5::date, $6, $7::timestamptz, $8, $9, $10, $11, $12, $13, $14, $15) returning id`,
           [
             tenant.id,
             d.title,
@@ -103,8 +120,11 @@ export async function createLiveEvent(input: CreateEventInput): Promise<ActionRe
             d.watermark_enabled,
             d.watermark_downloads,
             d.guest_selfie_only,
+            ent.selfieSearch, // face search only on plans with selfie search
           ],
-        );
+          );
+          return r;
+        });
         revalidatePath("/studio/events");
         return { id: row!.id };
       } catch (e) {
@@ -134,6 +154,8 @@ export async function updateLiveEvent(id: string, input: UpdateEventInput): Prom
     const { tenant } = await requireCreator();
     const ev = await ownEvent(tenant.id, id);
     const d = UpdateEvent.parse(input);
+    if ((d.face_search || d.guest_selfie_only) && !entitlements(tenant.plan_slab_id).selfieSearch)
+      throw new HttpError(403, "Selfie search isn't part of your plan. Add it with a plan that includes selfie search.");
     if (d.guest_selfie_only) requirePrivateGallerySetup();
     if ((d.guest_selfie_only ?? ev.guest_selfie_only) && !(d.face_search ?? ev.face_search))
       throw new HttpError(400, "Turn off selfie-only guest access before disabling face search.");
@@ -250,6 +272,8 @@ export async function sortEventWithAi(eventId: string): Promise<ActionResult<{ q
   return run(async () => {
     const { tenant } = await requireCreator();
     const ev = await ownEvent(tenant.id, eventId);
+    const ent = entitlements(tenant.plan_slab_id);
+    if (!ent.aiSort && !ent.selfieSearch) throw new HttpError(403, "AI Sort isn't part of your plan.");
     const rows = await q<{ id: string }>("update public.event_photos set index_status = 'pending' where event_id = $1 and index_status = 'skipped' returning id", [ev.id]);
     if (rows.length) kickIndexer();
     revalidatePath(`/studio/events/${ev.id}`);

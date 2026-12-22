@@ -61,6 +61,8 @@ interface QueuedPhoto {
 }
 
 export async function claimPhotos(limit: number): Promise<QueuedPhoto[]> {
+  // A plan with neither selfie search nor AI Sort gets no AI work: its photos are left "as they are" (no cost to us).
+  await q("select public.skip_photos_without_ai()");
   return q<QueuedPhoto>(
     `update public.event_photos p set index_status = 'processing', index_claimed_at = now(), index_attempts = p.index_attempts + 1
       where p.id in (

@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { HttpError, requireCreator } from "@/lib/auth";
+import { entitlements } from "@/lib/billing";
 import { q } from "@/lib/db";
 import { INSIGHTS_VERSION, kickIndexer } from "@/lib/photo-index/indexer";
 import { deleteEventPhotos, type ActionResult } from "./events/actions";
@@ -12,6 +13,8 @@ const uuid = z.string().uuid();
 export async function reanalysePhotos(eventId: string | null): Promise<ActionResult<{ queued: number }>> {
   try {
     const { tenant } = await requireCreator();
+    const ent = entitlements(tenant.plan_slab_id);
+    if (!ent.aiSort && !ent.selfieSearch) throw new HttpError(403, "AI Sort isn't part of your plan.");
     const ev = eventId ? uuid.parse(eventId) : null;
     const rows = await q<{ id: string }>(
       `update public.event_photos set index_status = 'pending', index_attempts = 0, index_claimed_at = null

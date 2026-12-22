@@ -23,9 +23,10 @@ try {
   class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
   let modelsAvailable = true;
   let grants = 0;
+  let planHasSelfie = true;
   const dependencies = {
     "@/lib/auth": { HttpError, jsonError: (e) => Response.json({ error: e.message }, { status: e.status ?? 500 }) },
-    "@/lib/db": { one: async (sql, params) => sql.startsWith("select face_search") ? { face_search: true } : (await pg.query(sql, params)).rows[0] ?? null },
+    "@/lib/db": { one: async (sql, params) => sql.includes("tenant_ai_features") ? { face_search: true, selfie_search: planHasSelfie } : (await pg.query(sql, params)).rows[0] ?? null },
     "@/lib/people": { eventAccess: async () => ({ studio: { guest_selfie_only: true }, isStudio: false }) },
     "@/lib/guest-access": { requirePrivateGallerySetup() {}, grantGuestMatch: async (event, person) => { assert.equal(event, eventId); assert.equal(person, cluster); grants++; } },
     "@/lib/photo-index/faces": {
@@ -51,6 +52,9 @@ try {
   modelsAvailable = true;
   const bytes = await sharp({ create: { width: 16, height: 16, channels: 3, background: "white" } }).jpeg().toBuffer();
   const form = () => { const body = new FormData(); body.append("selfie", new File([bytes], "selfie.jpg", { type: "image/jpeg" })); return body; };
+  planHasSelfie = false;
+  assert.equal((await send(form())).status, 503, "no selfie search when the studio's plan doesn't include it");
+  planHasSelfie = true;
   const singlePhoto = await send(form());
   assert.equal(singlePhoto.status, 200);
   assert.equal((await singlePhoto.json()).reason, "no_match", "two weak detections in one photo do not count as two photo votes");

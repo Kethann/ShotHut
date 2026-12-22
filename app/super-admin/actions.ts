@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { HttpError, requireSuperAdmin } from "@/lib/auth";
-import { customLabel, customSpecError, formatGb, GB, CURRENT_PLANS } from "@/lib/billing";
+import { customLabel, customSpecError, formatGb, GB, CURRENT_PLANS, isEventPass } from "@/lib/billing";
 import { DEFAULT_BRANDING, normaliseBranding, THEME_PRESETS } from "@/lib/branding";
 import { IS_LOCAL } from "@/lib/config";
 import { one, pgRaised, q, tx } from "@/lib/db";
@@ -69,7 +69,7 @@ const Provision = z.object({
   /** Years the plan is bought for; custom plans need at least the custom minimum. */
   years: z.number().int().min(1).max(10).default(1),
   /** Set when slab_id is "custom". */
-  custom: z.object({ gb: z.number().int(), cameras: z.number().int(), arAlbumsPerYear: z.number().int().nullable(), teamLogins: z.number().int() }).nullable().optional(),
+  custom: z.object({ gb: z.number().int(), cameras: z.number().int(), arAlbumsPerYear: z.number().int().nullable(), teamLogins: z.number().int(), live: z.boolean().optional(), selfie: z.boolean().optional(), aiSort: z.boolean().optional() }).nullable().optional(),
   amount_inr: z.number().min(0),
   gateway: z.enum(["razorpay", "upi_manual", "bank_transfer"]),
   payment_ref: z.string().trim().max(100).optional().default(""),
@@ -96,6 +96,7 @@ export async function provisionTenant(input: ProvisionInput): Promise<ActionResu
       const slab = CURRENT_PLANS.find((s) => s.id === d.slab_id);
       if (!slab) throw new HttpError(400, "Pick a plan.");
       if (d.years > terms.maxYears) throw new HttpError(400, `Choose 1 to ${terms.maxYears} years.`);
+      if (isEventPass(slab) && d.years !== 1) throw new HttpError(400, "An event pass covers one event: choose 1.");
       assertCustomDomainAllowed(slab.id, d.custom_domain);
     }
     if (d.custom_domain) throw new HttpError(400, "Own domains aren't available. Studios use their ShotHut address.");
@@ -227,6 +228,7 @@ export async function adminChangePlan(input: PlanChangeInput): Promise<ActionRes
         const slab = await planForSale(query, d.slab_id);
         const terms = await termSettings();
         if (d.years > terms.maxYears) throw new HttpError(400, `Choose 1 to ${terms.maxYears} years.`);
+        if (isEventPass(slab) && d.years !== 1) throw new HttpError(400, "An event pass covers one event: choose 1.");
         const [fresh] = await query<Tenant>("select * from public.tenants where id = $1 for update", [tenant.id]);
         if (!fresh || new Date(fresh.subscription_end).getTime() > Date.now()) throw new HttpError(409, "This plan has already been renewed. Refresh to schedule another change.");
         const owned = Math.floor(fresh.addon_storage_bytes / GB);

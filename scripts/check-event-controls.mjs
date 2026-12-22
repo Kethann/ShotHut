@@ -33,7 +33,8 @@ try {
   const pairing = load("../lib/camera/pair.ts", { "server-only": {}, "@/lib/auth": auth, "@/lib/billing": billing, "@/lib/db": db, "@/lib/plan-gates": gates });
   const refreshed = [];
   const actions = load("../app/studio/events/actions.ts", {
-    "next/cache": { revalidatePath: (path) => refreshed.push(path) }, "@/lib/auth": auth, "@/lib/db": db,
+    "next/cache": { revalidatePath: (path) => refreshed.push(path) }, "@/lib/auth": auth, "@/lib/billing": billing,
+    "@/lib/db": { ...db, pgRaised: (e, message) => String(e?.message).includes(message) },
     "@/lib/camera/pair": pairing, "@/lib/guest-access": { requirePrivateGallerySetup: () => {}, selfieOnlyReady: () => true },
     "@/lib/micro-cache": { forgetCached: () => {} }, "@/lib/expiry": {}, "@/lib/photo-index/indexer": {},
     "@/lib/plan-gates": gates, "@/lib/password": { hashPassword: async () => "hash" }, "@/lib/rate-limit": { rateLimit: async () => true },
@@ -63,6 +64,22 @@ try {
   assert.equal(noDate.ok, true);
   assert.equal((await one("select event_date from live_events where id = $1", [noDate.data.id])).event_date, null);
   console.log("✓ Event edits persist, preserve links, validate real dates, clear optional fields and enforce studio ownership");
+
+  // An event pass covers one event per term; a new term (renewal) allows the next one.
+  const plain = { title: "Pass event", expiry: "never", allow_full_res_download: true, watermark_enabled: false };
+  await q("update tenants set plan_slab_id = 'event_lite_3m', subscription_start = now() where id = $1", [tenant.id]);
+  tenant.plan_slab_id = "event_lite_3m";
+  assert.equal((await actions.createLiveEvent(plain)).ok, true, "a pass's first event");
+  const passSecond = await actions.createLiveEvent(plain);
+  assert.equal(passSecond.ok, false, "a pass's second event is refused");
+  assert.match(passSecond.error, /event pass covers 1 event/);
+  await q("update tenants set subscription_start = now() + interval '1 second' where id = $1", [tenant.id]);
+  await new Promise((r) => setTimeout(r, 1100));
+  assert.equal((await actions.createLiveEvent(plain)).ok, true, "the next pass term allows another event");
+  await q("update tenants set plan_slab_id = 'essential_12m' where id = $1", [tenant.id]);
+  tenant.plan_slab_id = "essential_12m";
+  for (let i = 0; i < 3; i++) assert.equal((await actions.createLiveEvent(plain)).ok, true, "yearly plans: unlimited events");
+  console.log("✓ Event passes allow one event per term; yearly plans are unlimited");
 
   const pending = async (n) => one("insert into paired_devices (device_code, user_code, code_expires_at) values ($1, $2, now() + interval '10 minutes') returning id", [`device-${n}`, String(n).padStart(6, "0")]);
   await pending(1);

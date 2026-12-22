@@ -5,7 +5,7 @@ import { Doc, List, Section } from "@/components/legal/doc";
 import { COMPANY, shown } from "@/lib/company";
 import { publicPricing, syncPlanCatalog, termSettings } from "@/lib/plans";
 import { PricingPlans } from "@/components/billing/pricing-plans";
-import { CURRENT_PLANS, formatInr, formatPlanStorage, RECHARGE_PACKS, type PlanSlab, type TermSettings } from "@/lib/billing";
+import { CURRENT_PLANS, formatInr, formatPlanStorage, isEventPass, RECHARGE_PACKS, type PlanSlab, type TermSettings } from "@/lib/billing";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Pricing" };
@@ -40,7 +40,8 @@ export default async function PricingPage() {
   // a placeholder phone number would send visitors nowhere: while it is unset, the plan buttons go to the contact page
   const digits = shown(c.phone).replace(/\D/g, "");
   const best = "professional_12m";
-  const plans = CURRENT_PLANS;
+  // Yearly plans in the comparison table; the cards also show the event passes.
+  const plans = CURRENT_PLANS.filter((s) => !isEventPass(s));
   const show = await publicPricing();
   const all = await termSettings();
   // Only what the super admin chose to publish reaches the page (and the browser): the per-unit rates custom plans are
@@ -58,11 +59,11 @@ export default async function PricingPage() {
       intro={
         <p>
           Every plan has live galleries, AR albums and AI Sort. Bigger plans add storage, cameras, AR albums and team
-          logins. {show.multiYear ? "Pay for 1 year or more at once" : "Pay for the year at once"}, with no automatic charges.{c.gstin ? " Prices include GST." : " No hidden fees."}
+          logins. Or pay for a single event with an event pass. {show.multiYear ? "Pay for 1 year or more at once" : "Pay for the year at once"}, with no automatic charges.{c.gstin ? " Prices include GST." : " No hidden fees."}
         </p>
       }
     >
-      <PricingPlans plans={plans.map((p) => ({ ...p }))} terms={terms} best={best} whatsapp={digits} multiYear={show.multiYear} customBuilder={show.customBuilder} />
+      <PricingPlans plans={CURRENT_PLANS.map((p) => ({ ...p }))} terms={terms} best={best} whatsapp={digits} multiYear={show.multiYear} customBuilder={show.customBuilder} />
 
       {show.compare ? <Section title="Compare plans">
         <div className="surface overflow-x-auto rounded-2xl">

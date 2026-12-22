@@ -30,6 +30,9 @@ interface PlanRow {
   is_frozen: boolean;
   is_deleted: boolean;
   source_slab_id: string | null;
+  max_events?: number | null;
+  selfie_search?: boolean | null;
+  ai_sort?: boolean | null;
 }
 
 async function load(): Promise<void> {
@@ -52,6 +55,9 @@ async function load(): Promise<void> {
       frozen: x.is_frozen,
       deleted: x.is_deleted,
       sourceId: x.source_slab_id,
+      ...(x.max_events !== undefined ? { maxEvents: x.max_events === null ? null : Number(x.max_events) } : {}),
+      ...(x.selfie_search != null ? { selfieSearch: x.selfie_search } : {}),
+      ...(x.ai_sort != null ? { aiSort: x.ai_sort } : {}),
     }));
     applyPlanCatalog(rows);
     loadedAt = Date.now();
@@ -147,6 +153,8 @@ interface TermRow {
   custom_per_10_ar_inr: number;
   custom_unlimited_ar_inr: number;
   custom_per_login_inr: number;
+  custom_selfie_inr?: number | null;
+  custom_ai_sort_inr?: number | null;
 }
 
 let terms: TermSettings = DEFAULT_TERMS;
@@ -170,6 +178,8 @@ export async function termSettings(fresh = false): Promise<TermSettings> {
           customPer10ArInr: Number(x.custom_per_10_ar_inr),
           customUnlimitedArInr: Number(x.custom_unlimited_ar_inr),
           customPerLoginInr: Number(x.custom_per_login_inr),
+          customSelfieInr: Number(x.custom_selfie_inr ?? DEFAULT_TERMS.customSelfieInr),
+          customAiSortInr: Number(x.custom_ai_sort_inr ?? DEFAULT_TERMS.customAiSortInr),
         }
       : DEFAULT_TERMS;
     termsAt = Date.now();

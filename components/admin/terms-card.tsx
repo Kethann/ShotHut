@@ -20,7 +20,9 @@ const FIELDS: { key: Key; label: string; hint?: string }[] = [
   { key: "customPerCameraInr", label: "Per camera a year (₹)" },
   { key: "customPer10ArInr", label: "Per 10 AR albums a year (₹)" },
   { key: "customUnlimitedArInr", label: "Unlimited AR albums a year (₹)" },
-  { key: "customPerLoginInr", label: "Per team login a year (₹)" },
+  { key: "customPerLoginInr", label: "Per extra team login a year (₹)", hint: "The first login is in the base price" },
+  { key: "customSelfieInr", label: "Selfie search a year (₹)" },
+  { key: "customAiSortInr", label: "AI Sort a year (₹)" },
 ];
 
 /** Multi-year discount, longest term and custom plan rates. Changes apply to new purchases only. */

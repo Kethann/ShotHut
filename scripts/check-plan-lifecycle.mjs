@@ -54,7 +54,7 @@ try {
   let fresh = await state();
   assert.match(fresh.plan_slab_id, /^paid_/);
   assert.equal(fresh.renewal_plan_id, "essential_12m");
-  assert.equal(billing.slabById(fresh.plan_slab_id).priceInr, 19999);
+  assert.equal(billing.slabById(fresh.plan_slab_id).priceInr, 12999);
   assert.equal(billing.cameraLimit(fresh.plan_slab_id), 2);
   assert.equal(billing.slabById("essential_12m").priceInr, 30000);
   assert.equal(fresh.plan_storage_bytes, tenant.plan_storage_bytes);
@@ -103,11 +103,11 @@ try {
   await assert.rejects(scheduling.schedulePlan(tenant.id, "professional_12m"), /ended/);
   const purchase = await payments.priceForCheckout({ kind: "renewal", slabId: "professional_12m", keepAddonGb: 0 }, fresh);
   assert.ok(!("error" in purchase));
-  assert.equal(purchase.amountInr, 36999);
+  assert.equal(purchase.amountInr, 24999);
   assert.match(purchase.slabId, /^paid_/);
   assert.equal((await actions.savePlan({ ...billing.builtInPlan("professional_12m"), active: true, priceInr: 60000, cameras: 8 })).ok, true);
   assert.equal((await actions.deletePlan("professional_12m")).ok, true);
-  const args = { notes: payments.notesFor(tenant.id, user.id, purchase), paymentId: "plan-test-payment", paidPaise: 3699900, gateway: "razorpay", orderId: "test-order" };
+  const args = { notes: payments.notesFor(tenant.id, user.id, purchase), paymentId: "plan-test-payment", paidPaise: 2499900, gateway: "razorpay", orderId: "test-order" };
   assert.equal((await payments.fulfilPayment(args)).duplicate, false);
   assert.equal((await payments.fulfilPayment(args)).duplicate, true);
   fresh = await state();
@@ -116,24 +116,41 @@ try {
   assert.equal(fresh.renewal_plan_id, "professional_12m");
   assert.equal(fresh.plan_storage_bytes, 1000 * GB);
   assert.equal(billing.cameraLimit(fresh.plan_slab_id), 4);
-  assert.equal(billing.slabById(fresh.plan_slab_id).priceInr, 36999);
+  assert.equal(billing.slabById(fresh.plan_slab_id).priceInr, 24999);
   assert.equal((await one("select count(*)::int n from storage_and_billing_ledger where tenant_id = $1", [tenant.id])).n, 1);
-  assert.equal((await actions.deletePlan("signature_12m")).ok, true);
+  // Event pass: bought at checkout for one term only; runs 3 months and keeps its one-event limit when frozen.
+  const passT = await one("insert into tenants (name, slug, category, plan_slab_id, renewal_plan_id, subscription_end, plan_storage_bytes) values ('Pass', 'pass-test', 'wedding_studio', 'essential_12m', 'essential_12m', now() - interval '1 day', $1) returning *", [0]);
+  assert.ok("error" in await payments.priceForCheckout({ kind: "renewal", slabId: "event_lite_3m", keepAddonGb: 0, years: 2 }, passT), "a pass is one term");
+  const pass = await payments.priceForCheckout({ kind: "renewal", slabId: "event_lite_3m", keepAddonGb: 0, years: 1 }, passT);
+  assert.ok(!("error" in pass), JSON.stringify(pass));
+  assert.equal(pass.amountInr, 799);
+  assert.equal(pass.cycle, "3_months");
+  await payments.fulfilPayment({ notes: payments.notesFor(passT.id, user.id, pass), paymentId: "pass-pay", paidPaise: 79900, gateway: "razorpay", orderId: "pass-order" });
+  const afterPass = await one("select * from tenants where id = $1", [passT.id]);
+  const monthsRun = (+new Date(afterPass.subscription_end) - Date.now()) / (30.44 * 86_400_000);
+  assert.ok(monthsRun > 2.9 && monthsRun < 3.1, `pass runs ${monthsRun.toFixed(2)} months`);
+  assert.equal(Number(afterPass.storage_limit_bytes), 30 * GB);
+  assert.equal((await one("select max_events from plan_settings where slab_id = $1", [afterPass.plan_slab_id])).max_events, 1, "frozen pass keeps its limit");
+  await plans.reloadPlanCatalog?.();
+  assert.equal(billing.entitlements(afterPass.plan_slab_id).maxEvents, 1, "the studio's frozen pass allows one event");
+
+  for (const id of ["signature_12m", "starter_12m", "event_lite_3m", "event_standard_3m", "event_wedding_6m"]) assert.equal((await actions.deletePlan(id)).ok, true, `remove ${id}`);
   assert.equal((await actions.deletePlan("essential_12m")).ok, false, "cannot remove the last available plan");
 
   // Multi-year renewal: N years of the plan, less the multi-year discount; the term runs N years.
   const T = await plans.termSettings(true);
-  assert.equal(T.multiYearPercent, 20);
+  assert.equal(T.multiYearPercent, 10);
   const multi = await one("insert into tenants (name, slug, category, plan_slab_id, renewal_plan_id, subscription_end, plan_storage_bytes) values ('Multi', 'multi-test', 'wedding_studio', 'essential_12m', 'essential_12m', now() - interval '1 day', $1) returning *", [300 * GB]);
   const three = await payments.priceForCheckout({ kind: "renewal", slabId: "essential_12m", keepAddonGb: 0, years: 3 }, multi);
   assert.ok(!("error" in three), JSON.stringify(three));
-  assert.equal(three.amountInr, Math.round(billing.slabById("essential_12m").priceInr * 3 * 0.8));
+  assert.equal(three.amountInr, Math.round(billing.slabById("essential_12m").priceInr * 3 * 0.9));
   assert.equal(three.years, 3);
   assert.ok("error" in await payments.priceForCheckout({ kind: "renewal", slabId: "essential_12m", keepAddonGb: 0, years: 9 }, multi), "longer than the longest term");
   await payments.fulfilPayment({ notes: payments.notesFor(multi.id, user.id, three), paymentId: "multi-pay", paidPaise: three.amountInr * 100, gateway: "razorpay", orderId: "multi-order" });
   const afterMulti = await one("select subscription_end from tenants where id = $1", [multi.id]);
   const yearsRun = (+new Date(afterMulti.subscription_end) - Date.now()) / (365.25 * 86_400_000);
   assert.ok(yearsRun > 2.95 && yearsRun < 3.05, `3-year renewal runs ${yearsRun.toFixed(2)} years`);
+
 
   // Custom plan: from 1 year, priced from the rates, frozen as its own plan.
   const spec = { gb: 500, cameras: 3, arAlbumsPerYear: 30, teamLogins: 5 };
@@ -167,7 +184,32 @@ try {
   assert.equal(labPlan.liveEvents, false);
   assert.equal(labPlan.arAlbums, true);
   assert.equal(labPlan.cameras, 0);
-  assert.equal(T.customPer100GbBulkInr, 3199, "bulk storage rate comes from the database");
+  assert.equal(T.customPer100GbBulkInr, 2349, "bulk storage rate comes from the database");
+  assert.equal(T.customSelfieInr, 999, "selfie search rate comes from the database");
+  assert.equal(T.customAiSortInr, 799, "AI Sort rate comes from the database");
+  // A custom plan without selfie search or AI Sort: saved with the features off, so the studio gets neither.
+  const lean = await one("insert into tenants (name, slug, category, plan_slab_id, renewal_plan_id, subscription_end, plan_storage_bytes) values ('Lean', 'lean-test', 'wedding_studio', 'essential_12m', 'essential_12m', now() - interval '1 day', 0) returning *");
+  const leanSpec = { gb: 100, cameras: 0, arAlbumsPerYear: 0, teamLogins: 1, live: true, selfie: false, aiSort: false };
+  const leanQ = await payments.priceForCheckout({ kind: "custom", spec: leanSpec, years: 1 }, lean);
+  assert.ok(!("error" in leanQ), JSON.stringify(leanQ));
+  assert.equal(leanQ.amountInr, billing.CUSTOM_MIN_YEARLY_INR, "the smallest custom plan pays the minimum");
+  await payments.fulfilPayment({ notes: payments.notesFor(lean.id, user.id, leanQ), paymentId: "lean-pay", paidPaise: leanQ.amountInr * 100, gateway: "razorpay", orderId: "lean-order" });
+  const leanRow = await one("select t.plan_slab_id, f.* from tenants t, public.tenant_ai_features(t.id) f where t.id = $1", [lean.id]);
+  assert.equal(leanRow.selfie_search, false);
+  assert.equal(leanRow.ai_sort, false);
+  const leanEnt = billing.entitlements(leanRow.plan_slab_id);
+  assert.ok(leanEnt.liveEvents && !leanEnt.selfieSearch && !leanEnt.aiSort, "plan catalog sees the features off");
+  assert.equal((await one("select f.selfie_search from tenants t, public.tenant_ai_features(t.id) f where t.id = $1", [tenant.id])).selfie_search, true, "ready plans keep selfie search");
+  // The AI worker leaves that studio's photos alone; other studios' photos still wait for it.
+  const photoFor = async (tenantId, slug) => {
+    const ev = await one("insert into live_events (tenant_id, title, event_slug, ftp_username, ftp_password_hash, ftp_password_encrypted) values ($1, 'AI', $2, $2, 'x', 'x') returning id", [tenantId, slug]);
+    return one(`insert into event_photos (tenant_id, event_id, file_hash, full_res_r2_key, full_res_url, full_res_bytes, thumb_r2_key, thumb_url, thumb_bytes, width, height, index_status)
+      values ($1, $2, md5($3) || md5($3), 'k', 'u', 1, 't', 'u', 1, 10, 10, 'pending') returning id`, [tenantId, ev.id, slug]);
+  };
+  const leanPhoto = await photoFor(lean.id, "ai-lean"), fullPhoto = await photoFor(tenant.id, "ai-full");
+  assert.ok((await one("select public.skip_photos_without_ai() as n")).n >= 1);
+  assert.equal((await one("select index_status from event_photos where id = $1", [leanPhoto.id])).index_status, "skipped", "no AI work for a plan without AI");
+  assert.equal((await one("select index_status from event_photos where id = $1", [fullPhoto.id])).index_status, "pending", "plans with AI still get it");
   assert.equal((await actions.saveTermSettings({ ...T, customMinYears: 0 })).ok, false, "custom plans run for at least 1 year");
   assert.equal((await actions.saveTermSettings({ ...T, customPer100GbBulkInr: 0 })).ok, false, "bulk storage must have a price");
   assert.equal((await actions.saveTermSettings({ ...T, multiYearPercent: 60 })).ok, false);

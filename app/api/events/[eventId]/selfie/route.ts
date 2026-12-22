@@ -37,8 +37,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ eventId: strin
     const file = form?.get("selfie");
     if (!(file instanceof File) || !file.size) throw new HttpError(400, "Take or choose a selfie first.");
     if (file.size > MAX_SELFIE_BYTES) throw new HttpError(413, "That photo is too large.");
-    const ev = await one<{ face_search: boolean }>("select face_search from public.live_events where id = $1", [eventId]);
-    if (!facesAvailable() || !ev?.face_search) throw new HttpError(503, "Face search isn't switched on for this gallery.");
+    const ev = await one<{ face_search: boolean; selfie_search: boolean }>(
+      "select e.face_search, coalesce((select f.selfie_search from public.tenant_ai_features(e.tenant_id) f), true) as selfie_search from public.live_events e where e.id = $1",
+      [eventId],
+    );
+    if (!facesAvailable() || !ev?.face_search || !ev.selfie_search) throw new HttpError(503, "Face search isn't switched on for this gallery.");
 
     const sharp = (await import("sharp")).default;
     let img: { data: Buffer; width: number; height: number };

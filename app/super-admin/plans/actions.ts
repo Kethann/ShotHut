@@ -37,7 +37,7 @@ const PlanInput = z.object({
   teamLogins: z.number().int("Team logins must be a whole number.").min(1, "Allow at least 1 login (the owner).").max(500, "At most 500 logins.").default(25),
   bestFor: z.string().trim().max(160, "Keep the description under 160 characters."),
   active: z.boolean(),
-  months: z.union([z.literal(6), z.literal(12)]).default(12),
+  months: z.union([z.literal(3), z.literal(6), z.literal(12)]).default(12),
   mode: z.enum(["all_in_one", "live_only", "ar_only"]).default("all_in_one"),
 });
 export type PlanInput = z.input<typeof PlanInput>;
@@ -107,7 +107,7 @@ export async function resetPlan(id: string): Promise<PlanActionResult> {
   return run(async () => {
     const plan = builtInPlan(id);
     if (!plan) throw new HttpError(400, "This custom plan has no built-in defaults.");
-    await persistPlan({ ...plan, months: plan.months as 6 | 12, active: !plan.legacy });
+    await persistPlan({ ...plan, months: plan.months as 3 | 6 | 12, active: !plan.legacy });
   });
 }
 
@@ -183,6 +183,8 @@ const TermInput = z
     customPer10ArInr: rupees("AR album price"),
     customUnlimitedArInr: rupees("Unlimited AR price"),
     customPerLoginInr: rupees("Login price"),
+    customSelfieInr: rupees("Selfie search price"),
+    customAiSortInr: rupees("AI Sort price"),
   })
   .refine((d) => d.customMinYears <= d.maxYears, { message: "The custom plan minimum can't be longer than the longest term." });
 
@@ -193,15 +195,17 @@ export async function saveTermSettings(input: TermSettings): Promise<PlanActionR
     const d = TermInput.parse(input);
     await q(
       `insert into public.billing_settings (id, max_years, multi_year_percent, custom_min_years, custom_base_inr, custom_per_100gb_inr,
-         custom_per_100gb_bulk_inr, custom_per_camera_inr, custom_per_10_ar_inr, custom_unlimited_ar_inr, custom_per_login_inr, updated_at, updated_by)
-       values (true, $1, $2, $3, $4, $5, $11, $6, $7, $8, $9, now(), $10)
+         custom_per_100gb_bulk_inr, custom_per_camera_inr, custom_per_10_ar_inr, custom_unlimited_ar_inr, custom_per_login_inr, updated_at, updated_by,
+         custom_selfie_inr, custom_ai_sort_inr)
+       values (true, $1, $2, $3, $4, $5, $11, $6, $7, $8, $9, now(), $10, $12, $13)
        on conflict (id) do update set max_years = excluded.max_years, multi_year_percent = excluded.multi_year_percent,
          custom_min_years = excluded.custom_min_years, custom_base_inr = excluded.custom_base_inr,
          custom_per_100gb_inr = excluded.custom_per_100gb_inr, custom_per_100gb_bulk_inr = excluded.custom_per_100gb_bulk_inr, custom_per_camera_inr = excluded.custom_per_camera_inr,
          custom_per_10_ar_inr = excluded.custom_per_10_ar_inr, custom_unlimited_ar_inr = excluded.custom_unlimited_ar_inr,
-         custom_per_login_inr = excluded.custom_per_login_inr, updated_at = now(), updated_by = excluded.updated_by`,
+         custom_per_login_inr = excluded.custom_per_login_inr, custom_selfie_inr = excluded.custom_selfie_inr,
+         custom_ai_sort_inr = excluded.custom_ai_sort_inr, updated_at = now(), updated_by = excluded.updated_by`,
       [d.maxYears, d.multiYearPercent, d.customMinYears, d.customBaseInr, d.customPer100GbInr, d.customPerCameraInr,
-        d.customPer10ArInr, d.customUnlimitedArInr, d.customPerLoginInr, admin.profile.id, d.customPer100GbBulkInr],
+        d.customPer10ArInr, d.customUnlimitedArInr, d.customPerLoginInr, admin.profile.id, d.customPer100GbBulkInr, d.customSelfieInr, d.customAiSortInr],
     );
     await termSettings(true);
   });
