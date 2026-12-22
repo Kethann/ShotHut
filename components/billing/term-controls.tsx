@@ -176,7 +176,7 @@ export function CustomPlanBuilder({
       ) : null}
 
       <div className="grid gap-2 sm:grid-cols-2">
-        <Toggle label="Live galleries" hint="Camera sync, selfie AI, AI Sort" on={live} onChange={setLive} disabled={live && !ar} />
+        <Toggle label="Live galleries" hint="Camera sync and selfie AI" on={live} onChange={setLive} disabled={live && !ar} />
         <Toggle label="AR albums" hint="Printed photos that play video" on={ar} onChange={setAr} disabled={ar && !live} />
       </div>
 
