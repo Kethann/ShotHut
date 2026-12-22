@@ -13,9 +13,10 @@ type Key = keyof TermSettings;
 const FIELDS: { key: Key; label: string; hint?: string }[] = [
   { key: "multiYearPercent", label: "Multi-year discount (%)", hint: "For 2 years or more. Up to 50%." },
   { key: "maxYears", label: "Longest term (years)", hint: "2 to 10" },
-  { key: "customMinYears", label: "Custom plan minimum (years)", hint: "2 or more" },
+  { key: "customMinYears", label: "Custom plan minimum (years)", hint: "1 or more" },
   { key: "customBaseInr", label: "Base price a year (₹)" },
-  { key: "customPer100GbInr", label: "Per 100 GB a year (₹)" },
+  { key: "customPer100GbInr", label: "Per 100 GB a year, first 500 GB (₹)" },
+  { key: "customPer100GbBulkInr", label: "Per 100 GB a year, above 500 GB (₹)" },
   { key: "customPerCameraInr", label: "Per camera a year (₹)" },
   { key: "customPer10ArInr", label: "Per 10 AR albums a year (₹)" },
   { key: "customUnlimitedArInr", label: "Unlimited AR albums a year (₹)" },

@@ -19,9 +19,9 @@ const test = (name, fn) => {
 // ---------- plans ----------
 test("three plans, every feature in each", () => {
   const want = {
-    essential_12m: { priceInr: 24999, baseGb: 300, mode: "all_in_one", cameras: 2, arAlbumsPerYear: 30, customDomain: false, whiteLabelPwa: false, teamLogins: 3 },
-    professional_12m: { priceInr: 44999, baseGb: 750, mode: "all_in_one", cameras: 4, arAlbumsPerYear: 100, customDomain: false, whiteLabelPwa: false, teamLogins: 8 },
-    signature_12m: { priceInr: 89999, baseGb: 2000, mode: "all_in_one", cameras: 10, arAlbumsPerYear: null, customDomain: false, whiteLabelPwa: false, teamLogins: 20 },
+    essential_12m: { priceInr: 19999, baseGb: 500, mode: "all_in_one", cameras: 2, arAlbumsPerYear: 30, customDomain: false, whiteLabelPwa: false, teamLogins: 3 },
+    professional_12m: { priceInr: 36999, baseGb: 1000, mode: "all_in_one", cameras: 4, arAlbumsPerYear: 100, customDomain: false, whiteLabelPwa: false, teamLogins: 8 },
+    signature_12m: { priceInr: 69999, baseGb: 2000, mode: "all_in_one", cameras: 10, arAlbumsPerYear: null, customDomain: false, whiteLabelPwa: false, teamLogins: 20 },
   };
   for (const [id, fields] of Object.entries(want)) {
     const p = plan(id);
@@ -38,18 +38,19 @@ test("three plans, every feature in each", () => {
   assert.equal(GB, 1e9, "decimal GB");
 });
 
-test("storage is never sold below its cost floor", () => {
+test("storage is never sold below its cost floor, even after the multi-year discount", () => {
+  const afterMultiYear = 1 - billing.DEFAULT_TERMS.multiYearPercent / 100;
   for (const p of billing.CURRENT_PLANS) {
-    const m = billing.storageMargin(p.priceInr, p.baseGb, p.months);
+    const m = billing.storageMargin(p.priceInr * afterMultiYear, p.baseGb, p.months);
     assert.ok(m >= billing.STORAGE_MARGIN, `${p.id} covers ${m.toFixed(2)}× its full-storage cost`);
   }
   for (const pk of billing.RECHARGE_PACKS) {
-    const m = billing.storageMargin(pk.priceInr, pk.gb);
+    const m = billing.storageMargin(pk.priceInr * afterMultiYear, pk.gb);
     assert.ok(m >= billing.STORAGE_MARGIN, `+${pk.gb} GB covers ${m.toFixed(2)}×`);
     assert.equal(pk.credits * billing.BYTES_PER_CREDIT, pk.gb * GB, `+${pk.gb} GB credits`);
   }
-  for (const gb of [10, 50, 99, 100, 249, 250, 499, 500, 2000]) {
-    const m = billing.storageMargin(billing.addonYearlyInr(gb), gb);
+  for (const gb of [10, 50, 99, 100, 249, 250, 499, 500, 999, 1000, 2000]) {
+    const m = billing.storageMargin(billing.addonYearlyInr(gb) * afterMultiYear, gb);
     assert.ok(m >= billing.STORAGE_MARGIN, `extra ${gb} GB covers ${m.toFixed(2)}×`);
   }
   // Bigger plans cost less per GB, so growing studios move up a plan.
@@ -86,7 +87,7 @@ test("upgrades keep everything the studio has", () => {
   assert.ok(up("studio_12m", "signature_12m", 100 * 1024 ** 3));
   assert.ok(up("lab_12m", "signature_12m", 500 * 1024 ** 3));
   assert.ok(!up("luxury_12m", "professional_12m"), "fewer cameras, no white-label");
-  assert.deepEqual(billing.upgradeOptions(plan("essential_12m"), 300 * GB).map((p) => p.id), ["professional_12m", "signature_12m"]);
+  assert.deepEqual(billing.upgradeOptions(plan("essential_12m"), 500 * GB).map((p) => p.id), ["professional_12m", "signature_12m"]);
 });
 
 test("every allowed upgrade costs something mid-plan", () => {
@@ -100,44 +101,47 @@ test("every allowed upgrade costs something mid-plan", () => {
   }
   const pro = plan("professional_12m"), sig = plan("signature_12m");
   const yearLeft = billing.upgradeQuote(pro, sig, new Date(Date.now() + 360 * 86_400_000));
-  assert.equal(yearLeft.amountInr, 45000, "Professional → Signature with a year left costs the ₹45,000 price gap");
+  assert.equal(yearLeft.amountInr, 33000, "Professional → Signature with a year left costs the ₹33,000 price gap");
 });
 
-test("storage top-ups: +100 GB ₹4,999, +250 GB ₹11,249, +500 GB ₹20,999 a year", () => {
+test("storage top-ups: +100 GB ₹3,499, +250 GB ₹8,499, +500 GB ₹15,999, +1 TB ₹31,499 a year", () => {
   const yearAhead = new Date(Date.now() + 366 * 86_400_000);
-  assert.equal(billing.addonQuote(100, yearAhead).amountInr, 4999);
-  assert.equal(billing.addonQuote(250, yearAhead).amountInr, 11249);
-  assert.equal(billing.addonQuote(500, yearAhead).amountInr, 20999);
+  assert.equal(billing.addonQuote(100, yearAhead).amountInr, 3499);
+  assert.equal(billing.addonQuote(250, yearAhead).amountInr, 8499);
+  assert.equal(billing.addonQuote(500, yearAhead).amountInr, 15999);
+  assert.equal(billing.addonQuote(1000, yearAhead).amountInr, 31499);
+  const perGb = billing.RECHARGE_PACKS.map((pk) => pk.priceInr / pk.gb);
+  assert.ok(perGb.every((v, i) => i === 0 || v < perGb[i - 1]), "bigger packs cost less per GB");
   const half = billing.addonQuote(100, new Date(Date.now() + 182 * 86_400_000));
-  assert.ok(half.amountInr < 4999 && half.amountInr > 2000, `half-year price ${half.amountInr}`);
+  assert.ok(half.amountInr < 3499 && half.amountInr > 1400, `half-year price ${half.amountInr}`);
   assert.equal(billing.monthsLeft(new Date(Date.now() - 1000)), 0);
   assert.equal(billing.monthsLeft(new Date(Date.now() + 365 * 86_400_000)), 12, "a fresh 1-year plan is 12 months");
   assert.equal(billing.monthsLeft(new Date(Date.now() + 3 * 86_400_000)), 1, "a few days left still counts as 1 month");
   const twoYears = billing.addonQuote(100, new Date(Date.now() + 729 * 86_400_000));
-  assert.equal(twoYears.amountInr, 9998, "after an early renewal (24 months left) +100 GB costs 2 years");
+  assert.equal(twoYears.amountInr, 6998, "after an early renewal (24 months left) +100 GB costs 2 years");
 });
 
 test("renewal adds kept extra storage", () => {
   const r = billing.renewalQuote(plan("professional_12m"), 100);
-  assert.equal(r.planInr, 44999);
-  assert.equal(r.addonInr, 4999);
-  assert.equal(r.totalGb, 850);
-  assert.equal(r.totalInr, 49998);
+  assert.equal(r.planInr, 36999);
+  assert.equal(r.addonInr, 3499);
+  assert.equal(r.totalGb, 1100);
+  assert.equal(r.totalInr, 40498);
 });
 
 test("multi-year terms: discount from 2 years, applied to the whole amount", () => {
   const T = billing.DEFAULT_TERMS;
   assert.deepEqual(billing.termChoices(T), [1, 2, 3, 4, 5]);
-  assert.deepEqual(billing.termChoices(T, T.customMinYears), [2, 3, 4, 5]);
+  assert.deepEqual(billing.termChoices(T, T.customMinYears), [1, 2, 3, 4, 5], "custom plans from 1 year");
   assert.equal(billing.termQuote(24999, 1, T).offInr, 0, "no discount for one year");
   const r = billing.renewalQuote(plan("professional_12m"), 0, 3, T);
-  assert.equal(r.listInr, 44999 * 3);
-  assert.equal(r.offInr, Math.round(44999 * 3 * 0.2));
+  assert.equal(r.listInr, 36999 * 3);
+  assert.equal(r.offInr, Math.round(36999 * 3 * 0.2));
   assert.equal(r.totalInr, r.listInr - r.offInr);
   assert.equal(billing.termQuote(1000, 2, { ...T, multiYearPercent: 0 }).totalInr, 1000, "0% switches the discount off");
 });
 
-test("custom plans: priced from rates, never below storage cost, 2 years minimum", () => {
+test("custom plans: priced from rates, never below storage cost, AR-only possible, cheaper plan suggested", () => {
   const T = billing.DEFAULT_TERMS;
   const spec = { gb: 500, cameras: 3, arAlbumsPerYear: 30, teamLogins: 5 };
   assert.equal(billing.customSpecError(spec), null);
@@ -152,13 +156,30 @@ test("custom plans: priced from rates, never below storage cost, 2 years minimum
     assert.ok(q.totalInr / 1.18 >= billing.r2YearlyCostInr(gb) * 5 * billing.STORAGE_MARGIN, `${gb} GB custom covers storage cost even at silly rates`);
     assert.ok(q.offInr >= 0, "the floor never shows as a negative saving");
   }
+  // Storage above 500 GB is priced at the bulk rate.
+  assert.equal(billing.customStorageInr(500, T), 5 * T.customPer100GbInr);
+  assert.equal(billing.customStorageInr(800, T), 5 * T.customPer100GbInr + 3 * T.customPer100GbBulkInr);
+  // AR-only: no cameras, and at least one of live / AR.
+  const arOnly = { gb: 100, cameras: 0, arAlbumsPerYear: 60, teamLogins: 2, live: false };
+  assert.equal(billing.customSpecError(arOnly), null);
+  assert.equal(billing.customMode(arOnly), "ar_only");
+  assert.ok(billing.customSpecError({ ...arOnly, arAlbumsPerYear: 0 }), "neither live nor AR is refused");
+  assert.ok(billing.customSpecError({ ...arOnly, cameras: 2 }), "cameras need live galleries");
+  assert.equal(billing.customMode({ live: true, arAlbumsPerYear: 0 }), "live_only");
+  assert.ok(billing.customYearlyInr(arOnly, T) < billing.customYearlyInr({ ...arOnly, live: true, cameras: 2 }, T), "AR-only skips camera charges");
+  // A small plan costs less than the smallest ready plan; a plan-sized one points to the ready plan.
+  assert.ok(billing.customQuote({ gb: 200, cameras: 1, arAlbumsPerYear: 0, teamLogins: 1 }, 1, T).totalInr < plan("essential_12m").priceInr, "small studios pay less with a custom plan");
+  const like = billing.cheaperPlanFor({ gb: 500, cameras: 2, arAlbumsPerYear: 30, teamLogins: 3 }, 1, T);
+  assert.equal(like?.plan.id, "essential_12m", "Essential covers an Essential-sized custom plan for less");
+  assert.ok(like.savesInr > 0);
+  assert.equal(billing.cheaperPlanFor(arOnly, 1, T), null, "no ready plan undercuts a small AR-only plan");
 });
 
 test("downgrade: photos that won't fit are counted", () => {
   const ess = plan("essential_12m"), pro = plan("professional_12m");
-  assert.equal(billing.renewalShortfall(500 * GB, ess, 0, 0), 200 * GB, "500 GB used on a 300 GB plan → 200 GB to delete");
-  assert.equal(billing.renewalShortfall(500 * GB, ess, 250 * GB, 0), 0, "kept extra storage covers it");
-  assert.equal(billing.renewalShortfall(310 * GB, ess, 0, 10 * GB), 0, "bonus storage counts");
+  assert.equal(billing.renewalShortfall(700 * GB, ess, 0, 0), 200 * GB, "700 GB used on a 500 GB plan → 200 GB to delete");
+  assert.equal(billing.renewalShortfall(700 * GB, ess, 250 * GB, 0), 0, "kept extra storage covers it");
+  assert.equal(billing.renewalShortfall(510 * GB, ess, 0, 10 * GB), 0, "bonus storage counts");
   assert.equal(billing.renewalShortfall(100 * GB, pro, 0, 0), 0, "plenty of room");
 });
 

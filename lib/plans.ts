@@ -142,6 +142,7 @@ interface TermRow {
   custom_min_years: number;
   custom_base_inr: number;
   custom_per_100gb_inr: number;
+  custom_per_100gb_bulk_inr?: number | null;
   custom_per_camera_inr: number;
   custom_per_10_ar_inr: number;
   custom_unlimited_ar_inr: number;
@@ -164,6 +165,7 @@ export async function termSettings(fresh = false): Promise<TermSettings> {
           customMinYears: Number(x.custom_min_years),
           customBaseInr: Number(x.custom_base_inr),
           customPer100GbInr: Number(x.custom_per_100gb_inr),
+          customPer100GbBulkInr: Number(x.custom_per_100gb_bulk_inr ?? x.custom_per_100gb_inr),
           customPerCameraInr: Number(x.custom_per_camera_inr),
           customPer10ArInr: Number(x.custom_per_10_ar_inr),
           customUnlimitedArInr: Number(x.custom_unlimited_ar_inr),

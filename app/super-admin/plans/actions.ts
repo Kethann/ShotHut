@@ -175,9 +175,10 @@ const TermInput = z
   .object({
     maxYears: z.number().int().min(2, "Offer at least 2 years.").max(10, "At most 10 years."),
     multiYearPercent: z.number().min(0).max(50, "Multi-year discount: at most 50%."),
-    customMinYears: z.number().int().min(2, "Custom plans start at 2 years or more.").max(10),
+    customMinYears: z.number().int().min(1, "Custom plans run for at least 1 year.").max(10),
     customBaseInr: rupees("Base price"),
     customPer100GbInr: rupees("Storage price").min(1, "Storage must have a price."),
+    customPer100GbBulkInr: rupees("Bulk storage price").min(1, "Bulk storage must have a price."),
     customPerCameraInr: rupees("Camera price"),
     customPer10ArInr: rupees("AR album price"),
     customUnlimitedArInr: rupees("Unlimited AR price"),
@@ -192,15 +193,15 @@ export async function saveTermSettings(input: TermSettings): Promise<PlanActionR
     const d = TermInput.parse(input);
     await q(
       `insert into public.billing_settings (id, max_years, multi_year_percent, custom_min_years, custom_base_inr, custom_per_100gb_inr,
-         custom_per_camera_inr, custom_per_10_ar_inr, custom_unlimited_ar_inr, custom_per_login_inr, updated_at, updated_by)
-       values (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, now(), $10)
+         custom_per_100gb_bulk_inr, custom_per_camera_inr, custom_per_10_ar_inr, custom_unlimited_ar_inr, custom_per_login_inr, updated_at, updated_by)
+       values (true, $1, $2, $3, $4, $5, $11, $6, $7, $8, $9, now(), $10)
        on conflict (id) do update set max_years = excluded.max_years, multi_year_percent = excluded.multi_year_percent,
          custom_min_years = excluded.custom_min_years, custom_base_inr = excluded.custom_base_inr,
-         custom_per_100gb_inr = excluded.custom_per_100gb_inr, custom_per_camera_inr = excluded.custom_per_camera_inr,
+         custom_per_100gb_inr = excluded.custom_per_100gb_inr, custom_per_100gb_bulk_inr = excluded.custom_per_100gb_bulk_inr, custom_per_camera_inr = excluded.custom_per_camera_inr,
          custom_per_10_ar_inr = excluded.custom_per_10_ar_inr, custom_unlimited_ar_inr = excluded.custom_unlimited_ar_inr,
          custom_per_login_inr = excluded.custom_per_login_inr, updated_at = now(), updated_by = excluded.updated_by`,
       [d.maxYears, d.multiYearPercent, d.customMinYears, d.customBaseInr, d.customPer100GbInr, d.customPerCameraInr,
-        d.customPer10ArInr, d.customUnlimitedArInr, d.customPerLoginInr, admin.profile.id],
+        d.customPer10ArInr, d.customUnlimitedArInr, d.customPerLoginInr, admin.profile.id, d.customPer100GbBulkInr],
     );
     await termSettings(true);
   });

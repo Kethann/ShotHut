@@ -1,6 +1,6 @@
 "use client";
 import { Minus, Plus } from "lucide-react";
-import { CUSTOM_LIMITS, customQuote, formatInr, formatPlanStorage, termChoices, type CustomSpec, type TermSettings } from "@/lib/billing";
+import { cheaperPlanFor, CUSTOM_LIMITS, customQuote, customStorageInr, formatInr, formatPlanStorage, termChoices, type CustomSpec, type PlanSlab, type TermSettings } from "@/lib/billing";
 import { cn } from "@/lib/utils";
 
 /** How long to buy for: 1 year up to the longest term. From 2 years the multi-year discount shows on each choice. */
@@ -34,17 +34,18 @@ export function YearPicker({ value, onChange, terms, min = 1, className }: { val
   );
 }
 
-function Stepper({ label, value, display, onChange, min, max, step = 1 }: { label: string; value: number; display?: string; onChange: (v: number) => void; min: number; max: number; step?: number }) {
+
+function Stepper({ label, value, display, onDown, onUp, canDown, canUp }: { label: string; value: number; display?: string; onDown: () => void; onUp: () => void; canDown: boolean; canUp: boolean }) {
   const btn = "grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/8 text-white/80 ring-1 ring-inset ring-white/10 transition hover:bg-white/12 disabled:opacity-35";
   return (
     <div className="flex items-center justify-between gap-3 py-2">
       <span className="text-sm text-white/80">{label}</span>
       <div className="flex items-center gap-2">
-        <button type="button" className={btn} disabled={value <= min} onClick={() => onChange(Math.max(min, value - step))} aria-label={`Less ${label.toLowerCase()}`}>
+        <button type="button" className={btn} disabled={!canDown} onClick={onDown} aria-label={`Less ${label.toLowerCase()}`}>
           <Minus className="h-4 w-4" />
         </button>
         <span className="min-w-[4.5rem] text-center text-sm font-semibold tabular-nums" aria-live="polite">{display ?? value}</span>
-        <button type="button" className={btn} disabled={value >= max} onClick={() => onChange(Math.min(max, value + step))} aria-label={`More ${label.toLowerCase()}`}>
+        <button type="button" className={btn} disabled={!canUp} onClick={onUp} aria-label={`More ${label.toLowerCase()}`}>
           <Plus className="h-4 w-4" />
         </button>
       </div>
@@ -52,8 +53,34 @@ function Stepper({ label, value, display, onChange, min, max, step = 1 }: { labe
   );
 }
 
+function Toggle({ label, hint, on, onChange, disabled }: { label: string; hint: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      disabled={disabled}
+      onClick={() => onChange(!on)}
+      className={cn(
+        "flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left ring-1 ring-inset transition disabled:cursor-not-allowed disabled:opacity-60",
+        on ? "bg-white/10 ring-[var(--gold)]/50" : "bg-white/4 ring-white/10 hover:bg-white/8",
+      )}
+    >
+      <span>
+        <span className="block text-sm font-semibold">{label}</span>
+        <span className="block text-xs text-white/55">{hint}</span>
+      </span>
+      <span aria-hidden className={cn("relative h-6 w-10 shrink-0 rounded-full transition", on ? "bg-[var(--gold)]" : "bg-white/15")}>
+        <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all", on ? "left-[18px]" : "left-0.5")} />
+      </span>
+    </button>
+  );
+}
+
+const chip = (active: boolean) =>
+  cn("min-h-9 rounded-lg px-3 text-xs font-semibold transition", active ? "bg-white text-ink-950" : "bg-white/8 text-white/75 ring-1 ring-inset ring-white/10 hover:bg-white/12");
+
 const AR_OPTIONS: { label: string; value: number | null }[] = [
-  { label: "None", value: 0 },
   { label: "10", value: 10 },
   { label: "30", value: 30 },
   { label: "60", value: 60 },
@@ -62,65 +89,155 @@ const AR_OPTIONS: { label: string; value: number | null }[] = [
   { label: "Unlimited", value: null },
 ];
 
-export const DEFAULT_CUSTOM: CustomSpec = { gb: 500, cameras: 3, arAlbumsPerYear: 30, teamLogins: 5 };
+export const DEFAULT_CUSTOM: CustomSpec = { gb: 300, cameras: 2, arAlbumsPerYear: 30, teamLogins: 3, live: true };
 
-/** Build a plan: storage, cameras, AR albums (or none) and logins, for at least `terms.customMinYears` years. */
+/** Storage steps: 100 GB up to 1 TB, then 500 GB. */
+const gbUp = (gb: number) => Math.min(CUSTOM_LIMITS.maxGb, gb < 1000 ? gb + 100 : gb + 500);
+const gbDown = (gb: number) => Math.max(CUSTOM_LIMITS.minGb, gb <= 1000 ? gb - 100 : gb - 500);
+
+/** A plan's contents as a custom spec, so a studio can start from a plan and change only what it needs. */
+export function specFromPlan(p: PlanSlab): CustomSpec {
+  const L = CUSTOM_LIMITS;
+  const gb = Math.min(L.maxGb, Math.max(L.minGb, Math.round(p.baseGb / L.gbStep) * L.gbStep));
+  const ar = p.mode === "live_only" ? 0 : p.arAlbumsPerYear === null ? null : Math.min(L.maxAr, Math.round(p.arAlbumsPerYear / L.arStep) * L.arStep);
+  return {
+    gb,
+    live: p.mode !== "ar_only",
+    cameras: p.mode === "ar_only" ? 0 : Math.min(L.maxCameras, Math.max(L.minCameras, p.cameras)),
+    arAlbumsPerYear: ar,
+    teamLogins: Math.min(L.maxLogins, Math.max(L.minLogins, p.teamLogins)),
+  };
+}
+
+/**
+ * Build a plan: start from a ready plan (optional), switch live galleries and AR albums on or off, then set storage,
+ * cameras, AR albums and logins. Shows what each part costs, and points to a ready plan when one covers it for less.
+ */
 export function CustomPlanBuilder({
   spec,
   onSpec,
   years,
   onYears,
   terms,
+  plans = [],
+  onChoosePlan,
 }: {
   spec: CustomSpec;
   onSpec: (s: CustomSpec) => void;
   years: number;
   onYears: (y: number) => void;
   terms: TermSettings;
+  /** Ready plans to start from and to compare with. */
+  plans?: PlanSlab[];
+  /** Called with a plan id when the studio takes the cheaper ready plan instead. */
+  onChoosePlan?: (id: string) => void;
 }) {
   const L = CUSTOM_LIMITS;
+  const live = spec.live !== false;
+  const ar = spec.arAlbumsPerYear !== 0;
   const q = customQuote(spec, years, terms);
+  const cheaper = cheaperPlanFor(spec, years, terms, plans.length ? plans : undefined);
+  const startedFrom = plans.find((p) => {
+    const s = specFromPlan(p);
+    return s.gb === spec.gb && s.cameras === spec.cameras && s.arAlbumsPerYear === spec.arAlbumsPerYear && s.teamLogins === spec.teamLogins && s.live === live;
+  });
+
+  const arInr = spec.arAlbumsPerYear === null ? terms.customUnlimitedArInr : ((spec.arAlbumsPerYear ?? 0) / L.arStep) * terms.customPer10ArInr;
+  const lines: [string, number][] = [
+    ["Platform, AI Sort and gallery app", terms.customBaseInr],
+    [`${formatPlanStorage(spec.gb)} storage`, Math.round(customStorageInr(spec.gb, terms))],
+    ...(live ? ([[`${spec.cameras} camera${spec.cameras === 1 ? "" : "s"} per event, selfie AI`, spec.cameras * terms.customPerCameraInr]] as [string, number][]) : []),
+    ...(ar ? ([[spec.arAlbumsPerYear === null ? "Unlimited AR albums" : `${spec.arAlbumsPerYear} AR albums a year`, Math.round(arInr)]] as [string, number][]) : []),
+    [`${spec.teamLogins} team login${spec.teamLogins === 1 ? "" : "s"}`, spec.teamLogins * terms.customPerLoginInr],
+  ];
+
+  function setLive(on: boolean) {
+    if (on) onSpec({ ...spec, live: true, cameras: Math.max(L.minCameras, spec.cameras || 1) });
+    else onSpec({ ...spec, live: false, cameras: 0, arAlbumsPerYear: spec.arAlbumsPerYear === 0 ? 30 : spec.arAlbumsPerYear });
+  }
+  function setAr(on: boolean) {
+    onSpec({ ...spec, arAlbumsPerYear: on ? 30 : 0 });
+  }
+
   return (
     <div className="space-y-4">
-      <div className="divide-y divide-white/8">
-        <Stepper label="Storage" value={spec.gb} display={formatPlanStorage(spec.gb)} min={L.minGb} max={L.maxGb} step={L.gbStep} onChange={(gb) => onSpec({ ...spec, gb })} />
-        <Stepper label="Cameras per event" value={spec.cameras} min={L.minCameras} max={L.maxCameras} onChange={(cameras) => onSpec({ ...spec, cameras })} />
-        <div className="space-y-2 py-2">
-          <span className="text-sm text-white/80">AR albums a year</span>
-          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="AR albums a year">
-            {AR_OPTIONS.map((o) => (
-              <button
-                key={o.label}
-                type="button"
-                role="radio"
-                aria-checked={spec.arAlbumsPerYear === o.value}
-                onClick={() => onSpec({ ...spec, arAlbumsPerYear: o.value })}
-                className={cn(
-                  "min-h-9 rounded-lg px-3 text-xs font-semibold transition",
-                  spec.arAlbumsPerYear === o.value ? "bg-white text-ink-950" : "bg-white/8 text-white/75 ring-1 ring-inset ring-white/10 hover:bg-white/12",
-                )}
-              >
-                {o.label}
+      {plans.length ? (
+        <div className="space-y-2">
+          <span className="text-sm text-white/80">Start from a plan</span>
+          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Start from a plan">
+            {plans.map((p) => (
+              <button key={p.id} type="button" role="radio" aria-checked={startedFrom?.id === p.id} onClick={() => onSpec(specFromPlan(p))} className={chip(startedFrom?.id === p.id)}>
+                {p.label}
               </button>
             ))}
           </div>
+          <p className="text-xs text-white/50">Then change only what you need.</p>
         </div>
-        <Stepper label="Team logins" value={spec.teamLogins} min={L.minLogins} max={L.maxLogins} onChange={(teamLogins) => onSpec({ ...spec, teamLogins })} />
+      ) : null}
+
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Toggle label="Live galleries" hint="Camera sync, selfie AI, AI Sort" on={live} onChange={setLive} disabled={live && !ar} />
+        <Toggle label="AR albums" hint="Printed photos that play video" on={ar} onChange={setAr} disabled={ar && !live} />
       </div>
-      <YearPicker value={years} onChange={onYears} terms={terms} min={terms.customMinYears} />
-      <div className="rounded-2xl bg-white/6 p-4 text-sm ring-1 ring-inset ring-white/10">
-        {q.offInr > 0 ? (
-          <p className="flex justify-between text-white/60">
-            <span>{years} years at {formatInr(Math.round(q.listInr / years))}</span>
-            <span className="tabular-nums line-through">{formatInr(q.listInr)}</span>
-          </p>
+
+      <div className="divide-y divide-white/8">
+        <Stepper label="Storage" value={spec.gb} display={formatPlanStorage(spec.gb)} canDown={spec.gb > L.minGb} canUp={spec.gb < L.maxGb} onDown={() => onSpec({ ...spec, gb: gbDown(spec.gb) })} onUp={() => onSpec({ ...spec, gb: gbUp(spec.gb) })} />
+        {live ? (
+          <Stepper label="Cameras per event" value={spec.cameras} canDown={spec.cameras > L.minCameras} canUp={spec.cameras < L.maxCameras} onDown={() => onSpec({ ...spec, cameras: spec.cameras - 1 })} onUp={() => onSpec({ ...spec, cameras: spec.cameras + 1 })} />
         ) : null}
-        <p className="mt-1 flex items-baseline justify-between font-bold">
-          <span>Total for {years} years</span>
-          <span className="text-xl tabular-nums">{formatInr(q.totalInr)}</span>
-        </p>
-        <p className="mt-0.5 text-right text-xs text-white/50">About {formatInr(q.yearlyInr)} a year</p>
+        {ar ? (
+          <div className="space-y-2 py-2">
+            <span className="text-sm text-white/80">AR albums a year</span>
+            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="AR albums a year">
+              {AR_OPTIONS.map((o) => (
+                <button key={o.label} type="button" role="radio" aria-checked={spec.arAlbumsPerYear === o.value} onClick={() => onSpec({ ...spec, arAlbumsPerYear: o.value })} className={chip(spec.arAlbumsPerYear === o.value)}>
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        <Stepper label="Team logins" value={spec.teamLogins} canDown={spec.teamLogins > L.minLogins} canUp={spec.teamLogins < L.maxLogins} onDown={() => onSpec({ ...spec, teamLogins: spec.teamLogins - 1 })} onUp={() => onSpec({ ...spec, teamLogins: spec.teamLogins + 1 })} />
       </div>
+
+      <YearPicker value={years} onChange={onYears} terms={terms} min={terms.customMinYears} />
+
+      <div className="rounded-2xl bg-white/6 p-4 text-sm ring-1 ring-inset ring-white/10">
+        <ul className="space-y-1 text-white/60">
+          {lines.map(([label, inr]) => (
+            <li key={label} className="flex justify-between gap-3">
+              <span>{label}</span>
+              <span className="tabular-nums">{formatInr(inr)}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-2 border-t border-white/8 pt-2">
+          {q.offInr > 0 ? (
+            <p className="flex justify-between text-white/60">
+              <span>{years} years at {formatInr(Math.round(q.listInr / years))}</span>
+              <span className="tabular-nums line-through">{formatInr(q.listInr)}</span>
+            </p>
+          ) : null}
+          <p className="mt-1 flex items-baseline justify-between font-bold">
+            <span>Total for {years} year{years === 1 ? "" : "s"}</span>
+            <span className="text-xl tabular-nums">{formatInr(q.totalInr)}</span>
+          </p>
+          {years > 1 ? <p className="mt-0.5 text-right text-xs text-white/50">About {formatInr(q.yearlyInr)} a year</p> : null}
+        </div>
+      </div>
+
+      {cheaper ? (
+        <div role="status" className="flex flex-col gap-2 rounded-2xl bg-[var(--gold)]/10 p-4 text-sm ring-1 ring-inset ring-[var(--gold)]/35 sm:flex-row sm:items-center sm:justify-between">
+          <p>
+            <span className="font-semibold">{cheaper.plan.label}</span> gives you all of this and more for {formatInr(cheaper.totalInr)}, saving {formatInr(cheaper.savesInr)}.
+          </p>
+          {onChoosePlan ? (
+            <button type="button" onClick={() => onChoosePlan(cheaper.plan.id)} className="h-9 shrink-0 rounded-full bg-white px-4 text-xs font-semibold text-ink-950 hover:bg-white/90">
+              Choose {cheaper.plan.label}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -15,6 +15,13 @@ export function PricingPlans({ plans, terms, best, whatsapp, multiYear = true, c
   const [years, setYears] = useState(1);
   const [spec, setSpec] = useState<CustomSpec>(DEFAULT_CUSTOM);
   const [customYears, setCustomYears] = useState(terms.customMinYears);
+  const [picked, setPicked] = useState<string | null>(null);
+  // The builder found a ready plan that covers the custom one for less: show that plan, priced for the same years.
+  function choosePlan(id: string) {
+    if (multiYear) setYears(customYears);
+    setPicked(id);
+    document.getElementById(`plan-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
   const wa = (text: string) => (whatsapp ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(text)}` : "/contact");
   const external = whatsapp ? { target: "_blank", rel: "noopener" } : {};
   const tick = <Check className="mt-0.5 h-4 w-4 shrink-0 text-ok" />;
@@ -27,7 +34,7 @@ export function PricingPlans({ plans, terms, best, whatsapp, multiYear = true, c
           const q = termQuote(s.priceInr * years, years, terms);
           const popular = s.id === best;
           return (
-            <div key={s.id} className={cn("surface relative flex flex-col rounded-[22px] p-5 sm:p-4", popular && "ring-1 ring-[var(--gold)]")}>
+            <div key={s.id} id={`plan-${s.id}`} className={cn("surface relative flex scroll-mt-24 flex-col rounded-[22px] p-5 sm:p-4", popular && "ring-1 ring-[var(--gold)]", picked === s.id && "ring-2 ring-[var(--gold)]")}>
               {popular ? <Badge tone="gold" className="absolute -top-3 left-4">Most popular</Badge> : null}
               <h2 className="text-lg font-bold">{s.label}</h2>
               <p className="mt-1 text-sm leading-snug text-white/60 sm:min-h-[3.75rem]">{s.bestFor}</p>
@@ -69,13 +76,13 @@ export function PricingPlans({ plans, terms, best, whatsapp, multiYear = true, c
         <section className="surface rounded-[22px] p-5">
           <h2 className="text-lg font-bold">Build your own plan</h2>
           <p className="mt-1 text-sm text-white/60">
-            Choose exactly what you need, for {terms.customMinYears} years or more.
+            Start from a plan or from scratch, and pay only for what you need{terms.customMinYears > 1 ? `, for ${terms.customMinYears} years or more` : ""}.
           </p>
           <div className="mt-4">
-            <CustomPlanBuilder spec={spec} onSpec={setSpec} years={customYears} onYears={setCustomYears} terms={terms} />
+            <CustomPlanBuilder spec={spec} onSpec={setSpec} years={customYears} onYears={setCustomYears} terms={terms} plans={plans} onChoosePlan={choosePlan} />
           </div>
           <a
-            href={wa(`Hi, I'd like a custom plan: ${customLabel(spec).replace(/^Custom · /, "")}, for ${customYears} years (${formatInr(customQuote(spec, customYears, terms).totalInr)}).`)}
+            href={wa(`Hi, I'd like a custom plan: ${customLabel(spec).replace(/^Custom · /, "")}, for ${customYears} year${customYears === 1 ? "" : "s"} (${formatInr(customQuote(spec, customYears, terms).totalInr)}).`)}
             {...external}
             className="mt-4 flex h-11 items-center justify-center rounded-full bg-white/8 text-sm font-semibold ring-1 ring-inset ring-edge hover:bg-white/12"
           >

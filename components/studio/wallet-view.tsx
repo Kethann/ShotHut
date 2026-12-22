@@ -278,7 +278,7 @@ export function WalletView({
           title="Add extra storage"
           hint={ended ? "Renew your plan first" : `Lasts until your plan ends on ${formatDate(p.subscriptionEnd)}`}
         />
-        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {RECHARGE_PACKS.map((pk) => {
             const qt = addonQuote(pk.gb, p.subscriptionEnd);
             const o = offer(qt.amountInr, "storage");
@@ -394,13 +394,13 @@ export function WalletView({
               >
                 <span>
                   <span className="block font-semibold">Custom plan</span>
-                  <span className="block text-xs text-white/55">Choose storage, cameras, AR albums and logins · {terms.customMinYears}+ years</span>
+                  <span className="block text-xs text-white/55">Pick the features, storage, cameras and logins you need{terms.customMinYears > 1 ? ` · ${terms.customMinYears}+ years` : ""}</span>
                 </span>
               </button>
             ) : null}
           </fieldset>
           {isCustom ? (
-            <CustomPlanBuilder spec={spec} onSpec={setSpec} years={customYears} onYears={setCustomYears} terms={terms} />
+            <CustomPlanBuilder spec={spec} onSpec={setSpec} years={customYears} onYears={setCustomYears} terms={terms} plans={CURRENT_PLANS} onChoosePlan={(id) => setRenewSlab(id)} />
           ) : ended ? (
             <YearPicker value={years} onChange={setYears} terms={terms} />
           ) : null}
@@ -417,7 +417,7 @@ export function WalletView({
           <div className="space-y-1.5 rounded-2xl bg-white/6 px-4 py-3 text-sm">
             {isCustom ? (
               <>
-                <p className="flex justify-between"><span className="text-white/60">Custom plan, {customYears} years</span><span className="tabular-nums">{formatInr(customQ.listInr)}</span></p>
+                <p className="flex justify-between"><span className="text-white/60">Custom plan, {customYears} year{customYears === 1 ? "" : "s"}</span><span className="tabular-nums">{formatInr(customQ.listInr)}</span></p>
                 {customQ.offInr > 0 ? <p className="flex justify-between text-ok"><span>Multi-year discount</span><span className="tabular-nums">−{formatInr(customQ.offInr)}</span></p> : null}
               </>
             ) : (

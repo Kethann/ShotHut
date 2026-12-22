@@ -49,7 +49,7 @@ export default async function PricingPage() {
     ...all,
     multiYearPercent: show.multiYear ? all.multiYearPercent : 0,
     maxYears: show.multiYear ? all.maxYears : 1,
-    ...(show.customBuilder ? {} : { customBaseInr: 0, customPer100GbInr: 0, customPerCameraInr: 0, customPer10ArInr: 0, customUnlimitedArInr: 0, customPerLoginInr: 0 }),
+    ...(show.customBuilder ? {} : { customBaseInr: 0, customPer100GbInr: 0, customPer100GbBulkInr: 0, customPerCameraInr: 0, customPer10ArInr: 0, customUnlimitedArInr: 0, customPerLoginInr: 0 }),
   };
   return (
     <Doc

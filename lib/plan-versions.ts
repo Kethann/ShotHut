@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { HttpError } from "@/lib/auth";
 import type { Query } from "@/lib/db";
-import { customLabel, type CustomSpec, type PlanSlab } from "@/lib/billing";
+import { customLabel, customMode, type CustomSpec, type PlanSlab } from "@/lib/billing";
 
 export async function planForSale(query: Query, id: string): Promise<PlanSlab> {
   const [plan] = await query<PlanSlab>(`select slab_id as id, label, price_inr as "priceInr", base_gb as "baseGb",
@@ -41,8 +41,8 @@ export async function createCustomPlan(query: Query, spec: CustomSpec, yearlyInr
     `insert into public.plan_settings (slab_id, label, price_inr, base_gb, cameras, ar_albums_per_year, custom_domain, white_label,
        team_logins, best_for, is_active, months, mode, is_frozen)
      values ($1, 'Custom', $2, $3, $4, $5, false, false, $6, $7, false, 12, $8, true)`,
-    [id, Math.max(1, Math.round(yearlyInr)), spec.gb, spec.cameras, spec.arAlbumsPerYear, spec.teamLogins, customLabel(spec).slice(0, 160),
-      spec.arAlbumsPerYear === 0 ? "live_only" : "all_in_one"],
+    [id, Math.max(1, Math.round(yearlyInr)), spec.gb, spec.live === false ? 0 : spec.cameras, spec.arAlbumsPerYear, spec.teamLogins, customLabel(spec).slice(0, 160),
+      customMode(spec)],
   );
   return id;
 }

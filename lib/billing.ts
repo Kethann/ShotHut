@@ -36,31 +36,31 @@ export interface PlanSlab {
  * The plans: the single source of truth for prices, storage and what each plan unlocks.
  * Payments, the wallet, the pricing page and the super-admin portal all read this list.
  *
- * Pricing (Dec 2026), set against the Indian market (yearly, per studio):
- *   Kwikpic ₹3,490–₹37,990 + GST by photo count · Samaro ₹7,200 (50 GB) – ₹87,210 (8 TB) + taxes ·
- *   AR-only tools ~₹25k+/yr for ~20 AR photos. We price above single-purpose apps because every plan
- *   bundles live + AR, which nobody else does.
- * Three plans, each with every feature (live + selfie AI, AR albums, AI Sort). They step up on storage,
- * cameras on one event, AR albums a year and team logins: ₹24,999 (Essential), ₹44,999 (Professional),
- * ₹89,999 (Signature). Every studio uses the shared ShotHut address and app; no plan has its own domain
- * or own-branded app.
+ * Pricing (revised 22 Dec 2026), set against the Indian market (yearly, per studio, + taxes):
+ *   Samaro 100 GB ~₹11.5k · 500 GB ~₹23k · 1 TB ~₹40k · 8 TB ~₹87k (live galleries only) ·
+ *   Kwikpic ₹3,490–₹37,990 by photo count (live galleries only) · AR-only tools ~₹25k+/yr for ~20 AR photos.
+ * Three plans, each with every feature (live + selfie AI, AR albums, AI Sort, camera sync), yet storage costs less
+ * per GB than Samaro at each size: ₹19,999 for 500 GB (Essential), ₹36,999 for 1 TB (Professional), ₹69,999 for
+ * 2 TB (Signature). Smaller or unusual needs: a custom plan from about ₹10k (see customYearlyInr).
+ * Every studio uses the shared ShotHut address and app; no plan has its own domain or own-branded app.
  * GST: not charged today (no GSTIN set). Prices are what the studio pays. When NEXT_PUBLIC_COMPANY_GSTIN is
  * set, the pricing page says "Prices include GST", so the same prices then include it.
- * Storage safety: every plan and extra-storage price, even after taking 18% GST out, covers at least STORAGE_MARGIN × its
- * full-capacity R2 cost (enforced by `npm run test:logic`). Studios rarely fill a plan, so real margin is higher.
+ * Storage safety: every plan and extra-storage price, after taking 18% GST out AND after the multi-year discount, covers at
+ * least STORAGE_MARGIN × its full-capacity R2 cost (enforced by `npm run test:logic`). Studios rarely fill a plan (half full
+ * is typical), so the real storage margin is about twice that, and the rest pays for servers, payments and support.
  * No lifetime anything: every byte we store is paid for by a plan that renews.
  */
 export const PLAN_SLABS: PlanSlab[] = [
   {
-    id: "essential_12m", label: "Essential", cycle: "12_months", months: 12, baseGb: 300, priceInr: 24999,
+    id: "essential_12m", label: "Essential", cycle: "12_months", months: 12, baseGb: 500, priceInr: 19999,
     bestFor: "Solo photographers starting with live galleries and AR albums", mode: "all_in_one", cameras: 2, arAlbumsPerYear: 30, customDomain: false, whiteLabelPwa: false, teamLogins: 3,
   },
   {
-    id: "professional_12m", label: "Professional", cycle: "12_months", months: 12, baseGb: 750, priceInr: 44999,
+    id: "professional_12m", label: "Professional", cycle: "12_months", months: 12, baseGb: 1000, priceInr: 36999,
     bestFor: "Busy wedding studios with a small team", mode: "all_in_one", cameras: 4, arAlbumsPerYear: 100, customDomain: false, whiteLabelPwa: false, teamLogins: 8,
   },
   {
-    id: "signature_12m", label: "Signature", cycle: "12_months", months: 12, baseGb: 2000, priceInr: 89999,
+    id: "signature_12m", label: "Signature", cycle: "12_months", months: 12, baseGb: 2000, priceInr: 69999,
     bestFor: "Album labs, agencies and multi-team studios", mode: "all_in_one", cameras: 10, arAlbumsPerYear: null, customDomain: false, whiteLabelPwa: false, teamLogins: 20,
   },
   // Earlier plans: existing studios keep their features until they renew onto a current plan.
@@ -257,9 +257,10 @@ export interface RechargePack {
 
 /** Extra storage, priced per year. Prices are server-authoritative: the order API reads from here, never from the client. */
 export const RECHARGE_PACKS: RechargePack[] = [
-  { credits: 10, gb: 100, priceInr: 4999, tag: "Popular" },
-  { credits: 25, gb: 250, priceInr: 11249 },
-  { credits: 50, gb: 500, priceInr: 20999, tag: "Best value" },
+  { credits: 10, gb: 100, priceInr: 3499, tag: "Popular" },
+  { credits: 25, gb: 250, priceInr: 8499 },
+  { credits: 50, gb: 500, priceInr: 15999 },
+  { credits: 100, gb: 1000, priceInr: 31499, tag: "Best value" },
 ];
 
 /**
@@ -268,10 +269,11 @@ export const RECHARGE_PACKS: RechargePack[] = [
  * one covers plan + extra storage for less than renewing both.
  */
 export function addonRatePerGbYear(gb: number): number {
-  if (gb >= 500) return 20999 / 500;
-  if (gb >= 250) return 11249 / 250;
-  if (gb >= 100) return 4999 / 100;
-  return 55;
+  if (gb >= 1000) return 31499 / 1000;
+  if (gb >= 500) return 15999 / 500;
+  if (gb >= 250) return 8499 / 250;
+  if (gb >= 100) return 3499 / 100;
+  return 36;
 }
 
 /** A year of `gb` extra storage: the pack price when it is a pack, otherwise by the per-GB rate. */
@@ -348,9 +350,10 @@ export interface TermSettings {
   multiYearPercent: number;
   /** Custom plans are sold for at least this many years. */
   customMinYears: number;
-  /** Yearly rates a custom plan is priced from. */
+  /** Yearly rates a custom plan is priced from. Storage: customPer100GbInr up to CUSTOM_BULK_FROM_GB, then the bulk rate. */
   customBaseInr: number;
   customPer100GbInr: number;
+  customPer100GbBulkInr: number;
   customPerCameraInr: number;
   customPer10ArInr: number;
   customUnlimitedArInr: number;
@@ -360,13 +363,14 @@ export interface TermSettings {
 export const DEFAULT_TERMS: TermSettings = {
   maxYears: 5,
   multiYearPercent: 20,
-  customMinYears: 2,
-  customBaseInr: 5999,
-  customPer100GbInr: 4499,
-  customPerCameraInr: 1500,
-  customPer10ArInr: 1000,
-  customUnlimitedArInr: 15000,
-  customPerLoginInr: 300,
+  customMinYears: 1,
+  customBaseInr: 2999,
+  customPer100GbInr: 3499,
+  customPer100GbBulkInr: 3199,
+  customPerCameraInr: 1000,
+  customPer10ArInr: 800,
+  customUnlimitedArInr: 12000,
+  customPerLoginInr: 250,
 };
 
 /** Years a plan can be bought for: 1 up to the longest term. */
@@ -380,12 +384,25 @@ export function termQuote(totalForYearsInr: number, years: number, terms: TermSe
   return { years, listInr: totalForYearsInr, offInr, totalInr: totalForYearsInr - offInr };
 }
 
-/** What a studio builds for itself. AR albums: 0 = none, null = unlimited. */
+/**
+ * What a studio builds for itself. AR albums: 0 = none, null = unlimited.
+ * live: live galleries, camera sync and selfie AI (default on). Off = an AR-only plan with no cameras.
+ */
 export interface CustomSpec {
   gb: number;
   cameras: number;
   arAlbumsPerYear: number | null;
   teamLogins: number;
+  live?: boolean;
+}
+
+/** Storage above this many GB in a custom plan is priced at the bulk rate. */
+export const CUSTOM_BULK_FROM_GB = 500;
+
+/** What a custom plan unlocks: live galleries, AR albums, or both. */
+export function customMode(spec: Pick<CustomSpec, "live" | "arAlbumsPerYear">): FeatureMode {
+  if (spec.live === false) return "ar_only";
+  return spec.arAlbumsPerYear === 0 ? "live_only" : "all_in_one";
 }
 
 export const CUSTOM_LIMITS = {
@@ -403,20 +420,49 @@ export const CUSTOM_LIMITS = {
 /** Problems with a custom plan, in the words shown to the studio; null when it's fine. */
 export function customSpecError(spec: CustomSpec): string | null {
   const L = CUSTOM_LIMITS;
+  const live = spec.live !== false;
   if (!Number.isInteger(spec.gb) || spec.gb < L.minGb || spec.gb > L.maxGb || spec.gb % L.gbStep) return `Storage: ${L.minGb}–${L.maxGb} GB, in steps of ${L.gbStep}.`;
-  if (!Number.isInteger(spec.cameras) || spec.cameras < L.minCameras || spec.cameras > L.maxCameras) return `Cameras: ${L.minCameras}–${L.maxCameras}.`;
+  if (!live && spec.arAlbumsPerYear === 0) return "Choose live galleries, AR albums, or both.";
+  if (!live && spec.cameras !== 0) return "Cameras come with live galleries.";
+  if (live && (!Number.isInteger(spec.cameras) || spec.cameras < L.minCameras || spec.cameras > L.maxCameras)) return `Cameras: ${L.minCameras}–${L.maxCameras}.`;
   if (spec.arAlbumsPerYear !== null && (!Number.isInteger(spec.arAlbumsPerYear) || spec.arAlbumsPerYear < 0 || spec.arAlbumsPerYear > L.maxAr || spec.arAlbumsPerYear % L.arStep))
     return `AR albums: none, unlimited, or up to ${L.maxAr} in steps of ${L.arStep}.`;
   if (!Number.isInteger(spec.teamLogins) || spec.teamLogins < L.minLogins || spec.teamLogins > L.maxLogins) return `Team logins: ${L.minLogins}–${L.maxLogins}.`;
   return null;
 }
 
+/** A custom plan's storage for a year: up to CUSTOM_BULK_FROM_GB at the standard rate, the rest at the bulk rate. */
+export function customStorageInr(gb: number, terms: TermSettings = DEFAULT_TERMS): number {
+  const standard = Math.min(gb, CUSTOM_BULK_FROM_GB);
+  const bulk = Math.max(0, gb - CUSTOM_BULK_FROM_GB);
+  return (standard / 100) * terms.customPer100GbInr + (bulk / 100) * (terms.customPer100GbBulkInr || terms.customPer100GbInr);
+}
+
 /** One year of a custom plan, before any multi-year discount. */
 export function customYearlyInr(spec: CustomSpec, terms: TermSettings = DEFAULT_TERMS): number {
   const ar = spec.arAlbumsPerYear === null ? terms.customUnlimitedArInr : (spec.arAlbumsPerYear / CUSTOM_LIMITS.arStep) * terms.customPer10ArInr;
-  return Math.round(
-    terms.customBaseInr + (spec.gb / 100) * terms.customPer100GbInr + spec.cameras * terms.customPerCameraInr + ar + spec.teamLogins * terms.customPerLoginInr,
-  );
+  const cameras = spec.live === false ? 0 : spec.cameras;
+  return Math.round(terms.customBaseInr + customStorageInr(spec.gb, terms) + cameras * terms.customPerCameraInr + ar + spec.teamLogins * terms.customPerLoginInr);
+}
+
+/**
+ * The cheapest plan on sale that gives at least everything in the custom spec, when it costs less for the same years.
+ * The builder suggests it, so a studio never pays more for a custom plan than a ready plan that covers it.
+ */
+export function cheaperPlanFor(spec: CustomSpec, years: number, terms: TermSettings = DEFAULT_TERMS, plans: readonly PlanSlab[] = CURRENT_PLANS): { plan: PlanSlab; totalInr: number; savesInr: number } | null {
+  const custom = customQuote(spec, years, terms).totalInr;
+  const mode = customMode(spec);
+  let best: { plan: PlanSlab; totalInr: number; savesInr: number } | null = null;
+  for (const p of plans) {
+    if (p.months !== 12) continue;
+    const modeOk = p.mode === "all_in_one" || p.mode === mode;
+    const arOk = spec.arAlbumsPerYear === 0 || p.arAlbumsPerYear === null || (spec.arAlbumsPerYear !== null && p.arAlbumsPerYear >= spec.arAlbumsPerYear);
+    const camOk = spec.live === false || p.cameras >= spec.cameras;
+    if (!modeOk || !arOk || !camOk || p.baseGb < spec.gb || p.teamLogins < spec.teamLogins) continue;
+    const totalInr = termQuote(p.priceInr * years, years, terms).totalInr;
+    if (totalInr < custom && (!best || totalInr < best.totalInr)) best = { plan: p, totalInr, savesInr: custom - totalInr };
+  }
+  return best;
 }
 
 /**
@@ -433,7 +479,7 @@ export function customQuote(spec: CustomSpec, years: number, terms: TermSettings
 
 /** "Custom · 500 GB · 3 cameras · 20 AR albums · 5 logins". */
 export function customLabel(spec: CustomSpec): string {
-  return `Custom · ${planSummary({ baseGb: spec.gb, cameras: spec.cameras, arAlbumsPerYear: spec.arAlbumsPerYear, teamLogins: spec.teamLogins, mode: spec.arAlbumsPerYear === 0 ? "live_only" : "all_in_one" })}`;
+  return `Custom · ${planSummary({ baseGb: spec.gb, cameras: spec.cameras, arAlbumsPerYear: spec.arAlbumsPerYear, teamLogins: spec.teamLogins, mode: customMode(spec) })}`;
 }
 
 /**
@@ -498,8 +544,12 @@ export const INR_PER_USD = 93;
  * so prices stay safe on the day GST registration starts and the same prices begin to include it.
  */
 export const GST_RATE = 0.18;
-/** Minimum (price less 18% GST) ÷ (R2 cost with the storage completely full) for any plan or extra storage. */
-export const STORAGE_MARGIN = 2;
+/**
+ * Minimum (price less 18% GST, less the multi-year discount) ÷ (R2 cost with the storage completely full) for any plan,
+ * extra storage or custom plan. Above 1 even in the worst case (every byte used, longest discount); for a typical
+ * half-full plan it is about 2.5×.
+ */
+export const STORAGE_MARGIN = 1.25;
 
 /** R2 cost of keeping `gb` full for a year. */
 export function r2YearlyCostInr(gb: number): number {

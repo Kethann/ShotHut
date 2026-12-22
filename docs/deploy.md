@@ -8,7 +8,7 @@ ShotHut has four parts. Hostinger can run only one of them well, so the others c
 | --- | --- | --- | --- |
 | Server (the app itself) | **Hostinger VPS**, KVM 4 (4 vCPU, 16 GB RAM) recommended, KVM 2 (8 GB) minimum | Runs the web app, the photo indexer, the camera FTP bridge and the tunnel. Needs no big disk: photos never live here. | Fixed monthly |
 | Database and logins | **Supabase Pro** | The app's sign-in, accounts and all records run on Supabase. Daily backups and point-in-time restore are included on Pro. The free tier pauses after a week without visits, so it can't host a live site. | Fixed monthly, plus usage above the included amounts |
-| Photo and video storage | **Cloudflare R2** | Pay only for what is stored (about $0.015 per GB a month), and nothing for downloads. Your plan prices are calculated from this rate. A Hostinger VPS disk is a fixed size (100–400 GB): a few studios on 750 GB–2 TB plans would fill it. | Pay as you go |
+| Photo and video storage | **Cloudflare R2** | Pay only for what is stored (about $0.015 per GB a month), and nothing for downloads. Your plan prices are calculated from this rate. A Hostinger VPS disk is a fixed size (100–400 GB): a few studios on 1–2 TB plans would fill it. | Pay as you go |
 | Domain and HTTPS | Buy the domain anywhere (Hostinger is fine), then point its nameservers to **Cloudflare** (free plan) | R2's public file address and the Cloudflare Tunnel both need the domain's DNS on Cloudflare. HTTPS for the domain and every studio subdomain is then automatic. | Domain yearly; Cloudflare free |
 
 Payments stay on Razorpay as before.

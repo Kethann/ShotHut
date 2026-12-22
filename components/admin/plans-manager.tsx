@@ -230,7 +230,7 @@ function Fact({ label, value }: { label: string; value: string }) {
 const int = (v: string) => (v.trim() === "" ? NaN : Math.floor(Number(v)));
 
 function PlanEditor({ plan: existing, onClose }: { plan: PlanView | null; onClose: () => void }) {
-  const plan = existing ?? { id: "", label: "", priceInr: 24999, baseGb: 300, cameras: 2, arAlbumsPerYear: 30, customDomain: false, whiteLabelPwa: false, teamLogins: 3, bestFor: "", active: true, months: 12, mode: "all_in_one" as FeatureMode, studios: 0 };
+  const plan = existing ?? { id: "", label: "", priceInr: 19999, baseGb: 500, cameras: 2, arAlbumsPerYear: 30, customDomain: false, whiteLabelPwa: false, teamLogins: 3, bestFor: "", active: true, months: 12, mode: "all_in_one" as FeatureMode, studios: 0 };
   const { pending, act } = useAction();
   const [f, setF] = useState({
     label: plan.label,
