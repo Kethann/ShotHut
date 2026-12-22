@@ -6,8 +6,16 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const started = Date.now();
-const loop = monitorEventLoopDelay({ resolution: 20 });
-loop.enable();
+// Not available on Cloudflare Workers: there the endpoint still answers (and refuses without a token) instead of failing to load.
+const loop = (() => {
+  try {
+    const h = monitorEventLoopDelay({ resolution: 20 });
+    h.enable();
+    return h;
+  } catch {
+    return null;
+  }
+})();
 
 /**
  * Metrics for monitoring (Prometheus text format), e.g. scraped by Grafana Cloud's free tier or Prometheus.
@@ -34,8 +42,8 @@ export async function GET(req: Request) {
   metric("shothut_up", "1 when this instance is serving", "gauge", [[null, 1]]);
   metric("shothut_uptime_seconds", "Seconds since this instance started", "gauge", [[null, (Date.now() - started) / 1000]]);
   metric("shothut_memory_bytes", "Process memory", "gauge", [[{ kind: "rss" }, mem.rss], [{ kind: "heap_used" }, mem.heapUsed]]);
-  metric("shothut_event_loop_delay_seconds", "Event loop delay (p99) since the last scrape; high values mean the instance is overloaded", "gauge", [[null, loop.percentile(99) / 1e9]]);
-  loop.reset();
+  metric("shothut_event_loop_delay_seconds", "Event loop delay (p99) since the last scrape; high values mean the instance is overloaded", "gauge", [[null, loop ? loop.percentile(99) / 1e9 : 0]]);
+  loop?.reset();
 
   const t = Date.now();
   try {
