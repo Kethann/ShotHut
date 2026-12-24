@@ -6,7 +6,7 @@ import type { InferenceSession, Tensor } from "onnxruntime-node";
 
 /**
  * Zero-API-cost face pipeline, all on our own CPU:
- *   YuNet (MIT)            → face boxes + 5 landmarks
+ *   YuNet (MIT)            → face boxes + 5 landmarks (whole photo + overlapping full-size tiles)
  *   5-point similarity warp → 112×112 aligned crop (ArcFace template)
  *   AuraFace v1 (Apache-2) → 512-d L2-normalised identity embedding
  *
@@ -26,7 +26,8 @@ const REC = path.join(MODEL_DIR, "auraface.onnx");
 const DET_SIZE = 640;
 export const MIN_FACE_CONFIDENCE = 0.75;
 const MIN_FACE_PX = 36; // ignore tiny background faces
-const MAX_FACES = 24;
+// Group photos: tiles find more faces, and each one costs a recogniser run (twice, with the mirror).
+const MAX_FACES = Number(process.env.FACE_MAX_PER_PHOTO ?? 40);
 
 export interface Face {
   /** in the working image's pixels */
@@ -92,15 +93,70 @@ function iou(a: Face["box"], b: Face["box"]): number {
   return inter / (a.w * a.h + b.w * b.h - inter || 1);
 }
 
-/** Letterboxes the image into 640×640 BGR (YuNet's input) and decodes its three stride heads. */
 type Detection = Pick<Face, "box" | "score" | "landmarks">;
+type Region = { x: number; y: number; w: number; h: number };
 
-async function detect(img: RgbImage, s: Sessions): Promise<Detection[]> {
+/** Tiles overlap by this much (working-image px), so a face cut by one tile's edge sits whole in the next. */
+const TILE_OVERLAP = 160;
+/** Tile only when the whole-image pass shrinks the photo below this share of its size. */
+const TILE_BELOW_SCALE = 0.8;
+
+/**
+ * Finds faces over the whole image, then (for big photos) over overlapping 640 px tiles at full
+ * working resolution. The whole-image pass shrinks a 1600 px photo to 640 px, so back-row faces in
+ * group shots drop to ~15 px and YuNet misses them; in a tile they keep their full size.
+ */
+async function detect(img: RgbImage, s: Sessions, tiles: boolean): Promise<Detection[]> {
+  const found = await detectRegion(img, s, { x: 0, y: 0, w: img.width, h: img.height });
+  if (tiles && DET_SIZE / Math.max(img.width, img.height) < TILE_BELOW_SCALE) {
+    for (const r of tileGrid(img.width, img.height)) found.push(...(await detectRegion(img, s, r)));
+  }
+  return suppress(found);
+}
+
+/** Overlapping DET_SIZE squares covering the image, edge tiles shifted inwards (never padded). */
+export function tileGrid(width: number, height: number, size = DET_SIZE, overlap = TILE_OVERLAP): Region[] {
+  const starts = (len: number) => {
+    if (len <= size) return [0];
+    const n = Math.ceil((len - overlap) / (size - overlap));
+    const step = (len - size) / (n - 1);
+    return Array.from({ length: n }, (_, i) => Math.round(i * step));
+  };
+  const out: Region[] = [];
+  for (const y of starts(height)) for (const x of starts(width)) out.push({ x, y, w: Math.min(size, width), h: Math.min(size, height) });
+  return out;
+}
+
+/** Keeps the best of overlapping boxes, also when a smaller (partial) box sits mostly inside a bigger one. */
+function suppress(found: Detection[]): Detection[] {
+  found.sort((a, b) => b.score - a.score);
+  const kept: Detection[] = [];
+  for (const f of found) {
+    if (kept.every((k) => iou(k.box, f.box) < 0.3 && overlapOfSmaller(k.box, f.box) < 0.6)) kept.push(f);
+    if (kept.length >= MAX_FACES) break;
+  }
+  return kept;
+}
+
+function overlapOfSmaller(a: Face["box"], b: Face["box"]): number {
+  const x1 = Math.max(a.x, b.x);
+  const y1 = Math.max(a.y, b.y);
+  const x2 = Math.min(a.x + a.w, b.x + b.w);
+  const y2 = Math.min(a.y + a.h, b.y + b.h);
+  const inter = Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
+  return inter / (Math.min(a.w * a.h, b.w * b.h) || 1);
+}
+
+/** Letterboxes one region of the image into 640×640 BGR (YuNet's input) and decodes its three stride heads. */
+async function detectRegion(img: RgbImage, s: Sessions, region: Region): Promise<Detection[]> {
   const sharp = (await import("sharp")).default;
-  const scale = DET_SIZE / Math.max(img.width, img.height);
-  const rw = Math.max(1, Math.round(img.width * scale));
-  const rh = Math.max(1, Math.round(img.height * scale));
-  const small = await sharp(img.data, { raw: { width: img.width, height: img.height, channels: 3 } })
+  const whole = region.x === 0 && region.y === 0 && region.w === img.width && region.h === img.height;
+  const scale = Math.min(1, DET_SIZE / Math.max(region.w, region.h));
+  const rw = Math.max(1, Math.round(region.w * scale));
+  const rh = Math.max(1, Math.round(region.h * scale));
+  let pipe = sharp(img.data, { raw: { width: img.width, height: img.height, channels: 3 } });
+  if (!whole) pipe = pipe.extract({ left: region.x, top: region.y, width: region.w, height: region.h });
+  const small = await pipe
     .resize(rw, rh, { fit: "fill" })
     .extend({ right: DET_SIZE - rw, bottom: DET_SIZE - rh, background: { r: 0, g: 0, b: 0 } })
     .raw()
@@ -114,6 +170,14 @@ async function detect(img: RgbImage, s: Sessions): Promise<Detection[]> {
   }
   const out = await s.det.run({ input: new s.ort.Tensor("float32", input, [1, 3, DET_SIZE, DET_SIZE]) });
   const t = (name: string) => (out[name] as Tensor).data as Float32Array;
+  // In a tile, a face touching an inner edge is cut off: the neighbouring tile (or the whole-image pass) has it whole.
+  const margin = 4;
+  const cutAt = {
+    left: !whole && region.x > 0,
+    top: !whole && region.y > 0,
+    right: !whole && region.x + region.w < img.width,
+    bottom: !whole && region.y + region.h < img.height,
+  };
 
   const found: Detection[] = [];
   for (const stride of [8, 16, 32]) {
@@ -131,20 +195,23 @@ async function detect(img: RgbImage, s: Sessions): Promise<Detection[]> {
       const cy = (r + bbox[idx * 4 + 1]!) * stride;
       const w = Math.exp(bbox[idx * 4 + 2]!) * stride;
       const h = Math.exp(bbox[idx * 4 + 3]!) * stride;
-      const box = { x: (cx - w / 2) / scale, y: (cy - h / 2) / scale, w: w / scale, h: h / scale };
+      const lx = (cx - w / 2) / scale, ly = (cy - h / 2) / scale, lw = w / scale, lh = h / scale;
+      if (
+        (cutAt.left && lx < margin) ||
+        (cutAt.top && ly < margin) ||
+        (cutAt.right && lx + lw > region.w - margin) ||
+        (cutAt.bottom && ly + lh > region.h - margin)
+      )
+        continue;
+      const box = { x: region.x + lx, y: region.y + ly, w: lw, h: lh };
       if (Math.min(box.w, box.h) < MIN_FACE_PX) continue;
       const landmarks: [number, number][] = [];
-      for (let k = 0; k < 5; k++) landmarks.push([((kps[idx * 10 + 2 * k]! + c) * stride) / scale, ((kps[idx * 10 + 2 * k + 1]! + r) * stride) / scale]);
+      for (let k = 0; k < 5; k++)
+        landmarks.push([region.x + ((kps[idx * 10 + 2 * k]! + c) * stride) / scale, region.y + ((kps[idx * 10 + 2 * k + 1]! + r) * stride) / scale]);
       found.push({ box, score, landmarks });
     }
   }
-  found.sort((a, b) => b.score - a.score);
-  const kept: typeof found = [];
-  for (const f of found) {
-    if (kept.every((k) => iou(k.box, f.box) < 0.3)) kept.push(f);
-    if (kept.length >= MAX_FACES) break;
-  }
-  return kept;
+  return found;
 }
 
 // ArcFace 112×112 reference points: left eye, right eye, nose, left mouth, right mouth (image left→right).
@@ -309,11 +376,12 @@ function l2(v: Float32Array): Float32Array {
 /**
  * Faces with identity embeddings and quality. Returns [] when the models aren't installed.
  * `embed: false` skips the recogniser (counting faces / checking eyes only): embedding is then empty.
+ * `tiles: false` skips the tiled pass (selfies: the guest's face is big, and background faces only add noise).
  */
-export async function findFaces(img: RgbImage, opts: { embed?: boolean } = {}): Promise<Face[]> {
+export async function findFaces(img: RgbImage, opts: { embed?: boolean; tiles?: boolean } = {}): Promise<Face[]> {
   if (!facesAvailable()) return [];
   const s = await sessions();
-  const dets = await detect(img, s);
+  const dets = await detect(img, s, opts.tiles !== false && process.env.FACE_TILES !== "0");
   if (!dets.length) return [];
   const per = 3 * 112 * 112;
   // Batch: every face, then every face mirrored.
@@ -350,7 +418,7 @@ export type SelfieIssue = "no_face" | "several_faces" | "too_far" | "turned" | "
  * retake it instead of getting someone else's photos (or none). `issue` set = don't search.
  */
 export async function analyseSelfie(img: RgbImage): Promise<{ face: Face | null; issue: SelfieIssue | null }> {
-  const faces = (await findFaces(img)).sort((x, y) => y.box.w * y.box.h - x.box.w * x.box.h);
+  const faces = (await findFaces(img, { tiles: false })).sort((x, y) => y.box.w * y.box.h - x.box.w * x.box.h);
   const face = faces[0];
   if (!face) return { face: null, issue: "no_face" };
   // A second face nearly as big: we can't tell which one is the guest.

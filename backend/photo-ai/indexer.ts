@@ -13,7 +13,11 @@ import { brightnessScore, dHash, sharpnessScore } from "./quality";
 const MAX_ATTEMPTS = 3;
 // A worker that dies mid-photo (crash, redeploy) loses its claim after this; a photo takes seconds, a batch < 1 min.
 const CLAIM_TIMEOUT = "3 minutes";
-const WORKING_PX = 1600;
+/**
+ * Faces are found on a copy this big (long side). 3000 px keeps back-row faces in group shots large
+ * enough to match (tested on a 29-person group photo: 28 matchable at 3000 px vs 6 at 1600 px).
+ */
+const WORKING_PX = Number(process.env.FACE_WORKING_PX ?? 3000);
 /**
  * Face similarity (cosine, AuraFace with flip averaging) needed to join an existing person.
  * Same person, different expression / make-up / light: usually 0.55–0.85. Different people: under ~0.35.
@@ -160,6 +164,8 @@ export async function drainIndexQueue(limit = 8): Promise<number> {
     events.add(p.event_id);
     unmerged.add(p.event_id);
     try {
+      // Start this photo's claim clock now, so CLAIM_TIMEOUT covers one photo, not the whole batch.
+      await q("update public.event_photos set index_claimed_at = now() where id = $1 and index_status = 'processing'", [p.id]);
       await indexPhoto(p);
     } catch (e) {
       console.error(`[photo-index] ${p.id}:`, e instanceof Error ? e.message : e);
