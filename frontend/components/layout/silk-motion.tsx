@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
+import { currentTier } from "@/frontend/browser/device-tier";
 
 /**
  * Brings the silk backdrop to life as the page moves. The folds, their satin sheen and the gold on their crests are
@@ -71,7 +72,10 @@ function Layers({ host }: { host: HTMLElement }) {
   // colour that fades in as the page reaches it, so the cloth changes colour gradually, never at a line.
   const [sections] = useState(() => Array.from(document.querySelectorAll<HTMLElement>("[data-mood]")));
   const moods = useRef<(HTMLDivElement | null)[]>([]);
-  const [calm, setCalm] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  // Low-end devices (see device-tier) get the still cloth too: it changes colour with the page but runs no spring.
+  const [lite] = useState(() => currentTier() === "lite");
+  const [reduced, setCalm] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const calm = reduced || lite;
   const [fine] = useState(() => window.matchMedia("(pointer: fine)").matches);
 
   useEffect(() => {

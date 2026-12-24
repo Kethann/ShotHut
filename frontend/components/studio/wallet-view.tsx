@@ -115,7 +115,7 @@ export function WalletView({
   const bigger = upgradeOptions(current, p.plan);
   // Extra storage: the plain per-GB rate (packs save against it) and the smallest pack that brings usage under 75%.
   const baseRate = addonRatePerGbYear(1);
-  const fitGb = p.used / Math.max(1, p.limit) < 0.75 ? null : (RECHARGE_PACKS.find((pk) => p.used / (p.limit + pk.gb * GB) < 0.75)?.gb ?? RECHARGE_PACKS.at(-1)!.gb);
+  const fitGb = p.used / Math.max(1, p.limit) < 0.75 ? null : (RECHARGE_PACKS.find((pk) => p.used / (p.limit + pk.gb * GB) < 0.75)?.gb ?? RECHARGE_PACKS[RECHARGE_PACKS.length - 1]!.gb);
 
   // Renewal sheet state: defaults to "same plan, keep all extra storage".
   const [renewSlab, setRenewSlab] = useState((nextPlan?.id ?? CURRENT_PLANS[0]!.id));

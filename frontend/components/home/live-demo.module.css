@@ -77,7 +77,7 @@
   border-radius: 999px;
   background: linear-gradient(180deg, #2a1636c4, #1a0d24c4);
   box-shadow: inset 0 1px #fff3d612, 0 10px 28px -12px #08020e80;
-  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
   transition: opacity 500ms ease;
 }
 .chapters[data-leaving] { opacity: .72; }
@@ -119,7 +119,7 @@
 /* The Live status stays active independently of the preview's playback controls. */
 .root[data-paused] :global(.sheet-scan), .root[data-paused] :global(.pearl-glint) { animation-play-state: paused; }
 .viewer { position: fixed; inset: 0; width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 17px; border: 1px solid #ffffff26; border-radius: 17px; background: #26152e; color: #fff4e9; color-scheme: dark; box-shadow: 0 24px 100px #0008; overflow: auto; }
-.viewer::backdrop { background: #100718c9; backdrop-filter: blur(7px); }
+.viewer::backdrop { background: #100718c9; -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); }
 .viewerHeader { display: flex; justify-content: space-between; align-items: center; gap: 15px; padding: 0 0 15px 3px; }
 .viewerHeader > span { font-family: var(--font-cormorant), Georgia, serif; font-size: 25px; line-height: 1.1; }
 .viewerHeader small { display: block; margin-top: 6px; color: #cfb8d4; font-family: var(--font-jakarta), sans-serif; font-size: 10px; }

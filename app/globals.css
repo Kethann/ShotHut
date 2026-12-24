@@ -132,6 +132,7 @@ body {
 }
 
 body {
+  min-height: 100vh;
   min-height: 100dvh;
   overscroll-behavior-y: none;
   text-size-adjust: 100%;
@@ -239,9 +240,11 @@ html.sheet-open body {
    screen of scrolling. Only opacity changes: nothing repaints. The folds, sheen and gold sit above and blend into it. */
 .silk-mood {
   inset: 0;
+  height: 100vh;
   height: 100lvh;
   opacity: 0;
   will-change: opacity;
+  background: linear-gradient(162deg, var(--m-deep) 4%, var(--m-mid) 48%, var(--m-deep) 96%);
   background:
     radial-gradient(ellipse 70% 55% at 100% 0%, color-mix(in srgb, var(--m-glow) 55%, transparent), transparent 70%),
     radial-gradient(ellipse 60% 45% at 0% 100%, color-mix(in srgb, var(--m-glow) 45%, transparent), transparent 72%),
@@ -262,6 +265,22 @@ html.sheet-open body {
   --m-glow: color-mix(in oklab, #4b1766 48%, #000);
   --m-mid: color-mix(in oklab, #2a0e38 78%, #000);
   --m-deep: #07030b;
+}
+/* Browsers without color-mix (iOS 16.0-16.1, Chrome before 111): the same colours, worked out ahead of time
+   (a studio's own brand uses its second colour directly), so the cloth never goes blank. */
+@supports not (color: color-mix(in srgb, red, red)) {
+  .app-bg,
+  .banner-drape {
+    --silk-glow: var(--brand-2);
+    --silk-mid: var(--brand-2);
+    --silk-deep: #13031d;
+    --silk-shade-top: linear-gradient(180deg, rgb(19 3 29 / 0.7), transparent 30%);
+    --silk-glows: radial-gradient(ellipse 70% 55% at 100% 0%, rgb(94 41 123 / 0.55), transparent 70%),
+      radial-gradient(ellipse 60% 45% at 0% 100%, rgb(94 41 123 / 0.45), transparent 72%);
+  }
+  .silk-mood[data-m="night"] { --m-glow: #292272; --m-mid: #191454; --m-deep: #07051b; }
+  .silk-mood[data-m="wine"] { --m-glow: #601b36; --m-mid: #440d24; --m-deep: #180311; }
+  .silk-mood[data-m="close"] { --m-glow: #160320; --m-mid: #1b0725; }
 }
 /* Tall screens get a drape rendered for their shape, not a landscape one squeezed. */
 @media (max-aspect-ratio: 4/5) {
@@ -426,7 +445,9 @@ body.app-bg:has(.app-bg)::after {
 }
 
 @utility surface {
+  background: var(--color-ink-900);
   background: color-mix(in srgb, var(--color-ink-900) 86%, transparent);
+  border: 1px solid rgb(226 189 120 / 0.42);
   border: 1px solid color-mix(in srgb, var(--gold) 42%, transparent);
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, var(--gold) 18%, transparent),
@@ -477,7 +498,9 @@ body.app-bg:has(.app-bg)::after {
 
 @utility glass-strong {
   /* Bars that float over content (phone header, bottom menu): opaque enough that text never shows through. */
+  background: var(--color-ink-900);
   background: color-mix(in srgb, var(--color-ink-900) 94%, transparent);
+  border: 1px solid rgb(226 189 120 / 0.45);
   border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
   backdrop-filter: blur(28px) saturate(150%);
   -webkit-backdrop-filter: blur(28px) saturate(150%);
@@ -591,6 +614,7 @@ body.app-bg:has(.app-bg)::after {
    The cloth fades into deep plum, so the links sit on calm ground; a faint gold line marks where it begins. */
 .site-footer {
   position: relative;
+  background: linear-gradient(180deg, transparent, var(--color-ink-950) 72px);
   background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--color-ink-950) 92%, transparent) 56px, var(--color-ink-950) 96px);
 }
 .site-footer::before {
@@ -615,7 +639,7 @@ body.app-bg:has(.app-bg)::after {
   }
 }
 @supports not (animation-timeline: scroll()) {
-  .home-bar { background: color-mix(in srgb, var(--color-ink-950) 72%, transparent); backdrop-filter: blur(16px) saturate(1.2); }
+  .home-bar { background: var(--color-ink-950); background: color-mix(in srgb, var(--color-ink-950) 72%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); }
 }
 @keyframes home-bar {
   from { background-color: transparent; border-bottom-color: transparent; backdrop-filter: blur(0); }
@@ -1492,3 +1516,9 @@ body.app-bg:has(.app-bg)::after {
 html[data-perf="lite"] :is(header, nav, section, article, div, span, p, em, a, button) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 html[data-perf="lite"] .pearl-glint { animation: none !important; opacity: 0; }
 html[data-perf="lite"] .text-gold { filter: none !important; }
+
+/* Browsers without dynamic viewport units still fill the screen. */
+@supports not (height: 100dvh) {
+  .min-h-dvh { min-height: 100vh; }
+  .max-h-\[70dvh\] { max-height: 70vh; }
+}

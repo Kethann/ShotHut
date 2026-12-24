@@ -119,7 +119,8 @@ function setup({ reduced = false } = {}) {
   };
   const find = (predicate) => nodes(tree).find(predicate);
   const click = (label) => {
-    const button = find((n) => n.type === "button" && (n.props["aria-label"] === label || n.props.children === label));
+    const text = (n) => typeof n === "string" ? n : Array.isArray(n) ? n.map(text).join("") : n?.props ? text(n.props.children) : "";
+    const button = find((n) => n.type === "button" && (n.props["aria-label"] === label || text(n.props.children) === label));
     assert.ok(button, `button exists: ${label}`); button.props.onClick(); flush();
   };
   return {
@@ -161,29 +162,25 @@ test("SVG markup stays stable across tiny differences in server and browser math
 });
 test("all five steps play automatically, then a new celebration starts and repeats", () => {
   const h = setup();
-  for (const [delay, step] of [[2900, 1], [2000, 2], [1900, 3], [2100, 4]]) { h.advance(delay); assert.equal(h.step, step); }
+  for (const [delay, step] of [[3000, 1], [2100, 2], [2200, 3], [2300, 4]]) { h.advance(delay); assert.equal(h.step, step); }
   assert.equal(h.count, "106", "each arrival is counted once");
-  h.advance(4200); assert.equal(h.step, 0); assert.equal(h.title, "Meera & Rohan");
-  h.advance(2900); assert.equal(h.step, 1); assert.equal(h.count, "106");
+  h.advance(4300); assert.equal(h.step, 0); assert.equal(h.title, "Meera & Rohan");
+  h.advance(3000); assert.equal(h.step, 1); assert.equal(h.count, "106");
   h.dispose();
 });
-test("choosing a step keeps autoplay and selecting it again restarts its timer", () => {
+test("choosing a chapter keeps autoplay and selecting it again restarts its timer", () => {
   const h = setup();
-  h.click("Selfie match"); assert.equal(h.step, 3);
-  h.advance(2000); h.click("Selfie match"); h.advance(2000); assert.equal(h.step, 3);
-  h.advance(100); assert.equal(h.step, 4);
-  h.dispose();
-});
-test("explicit pause stays paused while selecting steps; play resumes", () => {
-  const h = setup(); h.click("Pause demo"); h.click("Your gallery");
-  h.advance(20000); assert.equal(h.step, 4);
-  h.click("Play demo"); h.advance(4200); assert.equal(h.step, 0);
+  h.click("Selfie match"); assert.equal(h.step, 1);
+  h.advance(2000); h.click("Selfie match"); h.advance(2000); assert.equal(h.step, 1);
+  h.advance(100); assert.equal(h.step, 2, "the restarted timer runs its full 2.1 s");
+  h.click("Your gallery"); assert.equal(h.step, 4);
+  h.advance(4300); assert.equal(h.step, 0, "the story carries on into a new celebration");
   h.dispose();
 });
 test("opening a photo suspends playback and closing it resumes automatically", () => {
   const h = setup(); h.click("View demo photo taken at 8:00 pm");
   h.advance(15000); assert.equal(h.step, 0);
-  h.click("Close photo preview"); h.advance(2900); assert.equal(h.step, 1);
+  h.click("Close photo preview"); h.advance(3000); assert.equal(h.step, 1);
   h.dispose();
 });
 test("offscreen and hidden cards pause without skipping steps or counting arrivals twice", () => {
@@ -192,13 +189,19 @@ test("offscreen and hidden cards pause without skipping steps or counting arriva
   h.visible(true); h.document.hidden = true; h.document.emit("visibilitychange"); h.flush();
   h.advance(15000); assert.equal(h.step, 0);
   h.document.hidden = false; h.document.emit("visibilitychange"); h.flush();
-  h.advance(2900); assert.equal(h.step, 1); assert.equal(h.count, "106");
+  h.advance(3000); assert.equal(h.step, 1); assert.equal(h.count, "106");
   h.dispose();
 });
-test("reduced motion starts paused, explicit playback works, and unmount clears every timer", () => {
+test("reduced motion stays still, a chosen chapter plays once to its end, and unmount clears every timer", () => {
   const h = setup({ reduced: true });
   h.advance(20000); assert.equal(h.step, 0);
-  h.click("Play demo"); h.advance(2900); assert.equal(h.step, 1);
+  h.click("Selfie match"); assert.equal(h.step, 1);
+  h.advance(2100); assert.equal(h.step, 2);
+  h.advance(2200); assert.equal(h.step, 3, "the whole chapter can be seen, including the found photos");
+  h.advance(20000); assert.equal(h.step, 3, "and then it rests instead of looping");
+  h.click("Your gallery"); h.advance(20000); assert.equal(h.step, 4);
+  h.preference.matches = false; h.preference.emit("change"); h.flush();
+  h.advance(4300); assert.equal(h.step, 0, "turning reduced motion off lets the story play again");
   h.dispose(); assert.equal(h.timers.size, 0);
 });
 test("randomized sample times never display minute 60", () => {

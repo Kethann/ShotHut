@@ -56,6 +56,7 @@ export function LiveDemo({ first, className = "" }: { first: DemoEvening; classN
   const cells = useRef<(HTMLElement | null)[]>([]);
   const before = useRef<DOMRect[] | null>(null);
   const arrived = useRef(new Set<string>());
+  const stopAt = useRef(STEPS.length - 1);
   const playing = visible && tabVisible && !paused && selected === null;
   const found = evening.photos.filter((p) => p.you).length;
 
@@ -77,7 +78,9 @@ export function LiveDemo({ first, className = "" }: { first: DemoEvening; classN
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
     const sync = () => {
       setCalm(preference.matches);
-      if (preference.matches) setPaused(true);
+      // Reduced motion holds the story still; turning the setting off lets it play again.
+      setPaused(preference.matches);
+      stopAt.current = STEPS.length - 1;
     };
     sync();
     preference.addEventListener("change", sync);
@@ -101,13 +104,15 @@ export function LiveDemo({ first, className = "" }: { first: DemoEvening; classN
 
   useEffect(() => {
     if (!playing || leaving) return;
+    // Reduced motion: a chosen chapter plays through its own steps, then rests on the last one.
+    if (calm && step >= stopAt.current) { setPaused(true); return; }
     const id = window.setTimeout(() => {
       if (step === 3) before.current = cells.current.map((c) => c?.getBoundingClientRect() ?? new DOMRect());
       if (step === STEPS.length - 1) setLeaving(true);
       else setStep(step + 1);
     }, STEPS[step] ?? 2000);
     return () => window.clearTimeout(id);
-  }, [step, playing, leaving, loop, selection]);
+  }, [step, playing, leaving, loop, selection, calm]);
 
   useEffect(() => {
     if (!leaving || !playing) return;
@@ -160,12 +165,14 @@ export function LiveDemo({ first, className = "" }: { first: DemoEvening; classN
     if (viewingPhoto) return lockScroll();
   }, [viewingPhoto]);
 
-  const chooseChapter = (next: number) => {
+  const chooseChapter = (index: number) => {
+    const { from, to } = CHAPTERS[index]!;
     before.current = cells.current.map((c) => c?.getBoundingClientRect() ?? new DOMRect());
     setLeaving(false);
-    setStep(next);
-    // Selecting a step restarts its timer, even when it is already selected.
-    // Only an explicit pause (or reduced motion) stops automatic playback.
+    setStep(from);
+    // Selecting a chapter restarts its timer, even when it is already selected. With reduced motion
+    // the story stays still on its own, but a chosen chapter plays its steps once and stops.
+    if (calm) { stopAt.current = to; setPaused(false); }
     setSelection((n) => n + 1);
   };
   const closePhoto = () => dialog.current?.close();
@@ -242,7 +249,7 @@ export function LiveDemo({ first, className = "" }: { first: DemoEvening; classN
           couple in a new colour. Each chapter's gold thread fills while it plays; choosing one jumps there and the
           story carries on from it. */}
       <nav className={styles.chapters} aria-label="Demo chapters" data-leaving={leaving && playing || undefined}>
-        {CHAPTERS.map(({ label, icon: Icon, from }, i) => (
+        {CHAPTERS.map(({ label, icon: Icon }, i) => (
           <button
             type="button"
             key={label}
@@ -250,7 +257,7 @@ export function LiveDemo({ first, className = "" }: { first: DemoEvening; classN
             aria-current={chapter === i ? "step" : undefined}
             data-done={i < chapter || undefined}
             title={chapter === i ? undefined : label}
-            onClick={() => chooseChapter(from)}
+            onClick={() => chooseChapter(i)}
           >
             <Icon className={styles.chapterIcon} size={17} strokeWidth={1.6} aria-hidden />
             {/* the label is always there for screen readers; on screen it opens out only for the chapter that's playing */}

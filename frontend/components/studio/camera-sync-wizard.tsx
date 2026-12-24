@@ -12,6 +12,7 @@ import {
 } from "@/shared/camera-catalog";
 import { cn } from "@/shared/utils";
 import { copyText } from "@/frontend/browser/clipboard";
+import { timeoutSignal } from "@/frontend/browser/compat";
 
 /** Mirrors CameraSync in backend/camera/sync.ts (that module is server-only). */
 export interface CameraSyncView {
@@ -147,7 +148,7 @@ export function CameraSyncWizard({
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`/api/events/${eventId}/camera-sync`, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
+      const res = await fetch(`/api/events/${eventId}/camera-sync`, { cache: "no-store", signal: timeoutSignal(15_000) });
       const body = (await res.json()) as SyncInfo & { error?: string };
       if (!res.ok) throw new Error(body.error ?? "Couldn't load cameras.");
       setInfo(body);

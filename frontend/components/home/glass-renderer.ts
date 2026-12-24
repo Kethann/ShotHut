@@ -1,3 +1,4 @@
+import { currentTier } from "@/frontend/browser/device-tier";
 import { GLASS_FRAGMENT_SHADER, GLASS_VERTEX_SHADER } from "./glass-shaders";
 
 type Scene = {
@@ -98,11 +99,11 @@ export function mountGlassBackdrop(canvas: HTMLCanvasElement) {
   let last = 0;
   let lastDraw = -Infinity;
   let at = 0;
-  // Device-aware quality. Start from what the device says about itself (few cores, little memory, Data Saver), then
-  // keep watching real frame times: if drawing runs slow, step the resolution down (at most three times) and mark the
-  // page "lite" so CSS drops its heavier effects too. Fast devices keep everything; slow ones stay smooth.
-  const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
-  const modest = (nav.hardwareConcurrency || 8) <= 4 || (nav.deviceMemory || 8) <= 4 || !!nav.connection?.saveData;
+  // Device-aware quality. Start from the page's device tier (set before paint from what the device says about itself:
+  // memory, cores, Data Saver), then keep watching real frame times: if drawing runs slow, step the resolution down
+  // (at most three times) and mark the page "lite" so CSS drops its heavier effects too, here and on later pages.
+  // Fast devices keep everything; slow ones stay smooth.
+  const modest = currentTier() === "lite";
   let quality = modest ? 0.7 : 1;
   let slowFrames = 0, sampledFrames = 0, steps = 0;
   const root = document.documentElement;
@@ -282,7 +283,6 @@ export function mountGlassBackdrop(canvas: HTMLCanvasElement) {
       scene?.dispose();
       scene = null;
       delete canvas.dataset.ready;
-      delete root.dataset.perf;
     },
   };
 }

@@ -51,18 +51,28 @@ export async function processPhoto(source: ImageBitmap | HTMLImageElement | HTML
 /** Decodes a file (HEIC excluded) into an ImageBitmap, respecting EXIF orientation. */
 export async function decodeFile(file: File): Promise<ImageBitmap> {
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error(`${file.name}: please use JPG, PNG or WebP.`);
-  return createImageBitmap(file, { imageOrientation: "from-image" });
+  // Older Safari rejects the options object; current browsers apply EXIF orientation by default anyway.
+  return createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => createImageBitmap(file));
 }
 
 /** Crops a region of a (possibly huge) image file without drawing the whole spread to a canvas. */
 export async function cropFile(file: File, box: { x: number; y: number; w: number; h: number }): Promise<ImageBitmap> {
   const scale = Math.min(1, MAX_SIDE / Math.max(box.w, box.h));
-  return createImageBitmap(file, Math.round(box.x), Math.round(box.y), Math.round(box.w), Math.round(box.h), {
-    imageOrientation: "from-image",
-    resizeWidth: Math.max(1, Math.round(box.w * scale)),
-    resizeHeight: Math.max(1, Math.round(box.h * scale)),
-    resizeQuality: "high",
-  });
+  const x = Math.round(box.x), y = Math.round(box.y), w = Math.round(box.w), h = Math.round(box.h);
+  const width = Math.max(1, Math.round(box.w * scale)), height = Math.max(1, Math.round(box.h * scale));
+  const bitmap = await createImageBitmap(file, x, y, w, h, {
+    imageOrientation: "from-image", resizeWidth: width, resizeHeight: height, resizeQuality: "high",
+  }).catch(() => createImageBitmap(file, x, y, w, h)); // browsers without decode-time resizing
+  // Some browsers accept the options but skip the resize: scale it here so a huge spread never stays full size.
+  if (bitmap.width <= width + 1 && bitmap.height <= height + 1) return bitmap;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d")!;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+  return createImageBitmap(canvas);
 }
 
 export function baseName(name: string): string {

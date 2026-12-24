@@ -3,12 +3,16 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 
-const compile = (name) => ts.transpileModule(readFileSync(new URL(`../../frontend/components/home/${name}.ts`, import.meta.url), "utf8"), {
+const compileFile = (file) => ts.transpileModule(readFileSync(new URL(`../../${file}`, import.meta.url), "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
+const compile = (name) => compileFile(`frontend/components/home/${name}.ts`);
 const shaderExports = {};
 vm.runInNewContext(compile("glass-shaders"), { exports: shaderExports });
+const tierCode = compileFile("frontend/browser/device-tier.ts");
 const code = compile("glass-renderer");
+// A fast laptop, unless a test says otherwise.
+const LAPTOP = { hardwareConcurrency: 8, deviceMemory: 8, userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130", platform: "Win32", maxTouchPoints: 0 };
 
 function events(target = {}) {
   const listeners = new Map();
@@ -20,7 +24,7 @@ function events(target = {}) {
   });
 }
 
-function setup({ reduced = false, supported = true, compileOK = true, width = 1440, height = 900, dpr = 2 } = {}) {
+function setup({ reduced = false, supported = true, compileOK = true, width = 1440, height = 900, dpr = 2, navigator = LAPTOP, tier } = {}) {
   const frames = new Map();
   const draws = [];
   const deleted = [];
@@ -28,7 +32,7 @@ function setup({ reduced = false, supported = true, compileOK = true, width = 14
   let time = 0, id = 0, observer, randomCalls = 0;
   const math = Object.create(Math);
   math.random = () => { randomCalls++; return 0.75; };
-  const root = events({ scrollHeight: 4800 });
+  const root = events({ scrollHeight: 4800, dataset: tier ? { perf: tier } : {} });
   const document = events({ documentElement: root, hidden: false });
   const motion = events({ matches: reduced });
   const pointer = events({ matches: true });
@@ -47,9 +51,11 @@ function setup({ reduced = false, supported = true, compileOK = true, width = 14
   };
   const canvas = events({ clientWidth: width, clientHeight: height, dataset: {}, getContext: () => supported ? gl : null });
   const exports = {};
+  const tierExports = {};
+  vm.runInNewContext(tierCode, { exports: tierExports, document, navigator });
   vm.runInNewContext(code, {
-    exports, window, document, Float32Array, Math: math,
-    require: () => shaderExports,
+    exports, window, document, navigator, Float32Array, Math: math,
+    require: (name) => name.endsWith("device-tier") ? tierExports : shaderExports,
     performance: { now: () => time },
     requestAnimationFrame: (fn) => { frames.set(++id, fn); return id; },
     cancelAnimationFrame: (frame) => frames.delete(frame),
@@ -197,5 +203,46 @@ test("unmount releases every listener, GPU allocation, observer, and frame", () 
   for (const target of [h.window, h.document, h.root, h.canvas, h.motion]) {
     assert.equal([...target.listeners.values()].reduce((sum, set) => sum + set.size, 0), 0);
   }
+});
+test("device tier: small devices start lite, Apple's under-reported cores are not trusted, the page tier wins", () => {
+  const tiers = {};
+  vm.runInNewContext(tierCode, { exports: tiers });
+  const iphone = { hardwareConcurrency: 4, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1", platform: "iPhone", maxTouchPoints: 5 };
+  const ipad = { hardwareConcurrency: 4, userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15", platform: "MacIntel", maxTouchPoints: 5 };
+  const budgetAndroid = { hardwareConcurrency: 8, deviceMemory: 4, userAgent: "Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile", platform: "Linux armv8l", maxTouchPoints: 5 };
+  const oldAndroid = { hardwareConcurrency: 4, userAgent: "Mozilla/5.0 (Linux; Android 11) Firefox/130", platform: "Linux armv8l", maxTouchPoints: 5 };
+  assert.equal(tiers.deviceTier(LAPTOP), "full");
+  assert.equal(tiers.deviceTier(iphone), "full", "iPhones report 2-4 cores whatever the chip; frame times decide instead");
+  assert.equal(tiers.deviceTier(ipad), "full");
+  assert.equal(tiers.deviceTier(budgetAndroid), "lite");
+  assert.equal(tiers.deviceTier(oldAndroid), "lite");
+  assert.equal(tiers.deviceTier({ ...LAPTOP, connection: { saveData: true } }), "lite");
+  assert.equal(tiers.deviceTier({ ...LAPTOP, connection: { effectiveType: "slow-2g" } }), "lite");
+  assert.equal(tiers.deviceTier({ ...LAPTOP, connection: { effectiveType: "4g" } }), "full");
+  assert.equal(tiers.deviceTier({}), "full", "a browser that says nothing gets the full page; frame times still guard it");
+  // the head script is self-contained and sets the tier on <html>
+  const html = { dataset: {} };
+  vm.runInNewContext(tiers.DEVICE_TIER_SCRIPT, { document: { documentElement: html }, navigator: budgetAndroid });
+  assert.equal(html.dataset.perf, "lite");
+  vm.runInNewContext(tiers.DEVICE_TIER_SCRIPT, { document: { get documentElement() { throw new Error("no DOM"); } }, navigator: LAPTOP });
+  // the renderer follows the tier set before paint, and a lite device draws fewer pixels
+  const full = setup(), lite = setup({ tier: "lite" });
+  assert.equal(full.root.dataset.perf, "full"); assert.equal(lite.root.dataset.perf, "lite");
+  assert.ok(lite.canvas.width * lite.canvas.height < full.canvas.width * full.canvas.height * 0.6);
+  full.controller.dispose(); lite.controller.dispose();
+});
+test("slow frames step a full device down to lite, and the measured tier stays for later pages", () => {
+  const h = setup();
+  const before = h.canvas.width;
+  let t = 0;
+  for (let i = 0; i < 400; i++) {
+    h.scrollTo((i % 2 ? 0 : 2000)); // keep it moving so frames are judged
+    t += 40;
+    const pending = [...h.frames.values()]; h.frames.clear(); pending.forEach((fn) => fn(t));
+  }
+  assert.equal(h.root.dataset.perf, "lite");
+  assert.ok(h.canvas.width < before, "resolution steps down");
+  h.controller.dispose();
+  assert.equal(h.root.dataset.perf, "lite", "leaving the page keeps what was measured");
 });
 console.log(`${passed} glass background checks passed.`);

@@ -7,6 +7,7 @@
 
 import { shareFilesNative } from "@/frontend/browser/native/files";
 import { isMobileApp } from "@/frontend/browser/native/platform";
+import { throwIfAborted } from "@/frontend/browser/compat";
 
 /** Share sheets reject large batches; 10 is a safe limit on iOS and Android. */
 export const SHARE_MAX_FILES = 10;
@@ -51,20 +52,20 @@ export async function fetchPhotoFiles(eventId: string, photoIds: string[], onPro
   else signal?.addEventListener("abort", abort, { once: true });
   const worker = async () => {
     while (next < photoIds.length) {
-      batch.signal.throwIfAborted();
+      throwIfAborted(batch.signal);
       const i = next++;
       const id = photoIds[i]!;
       const res = await fetch(`/api/events/${eventId}/photos/${id}/download`, { signal: batch.signal });
       if (res.status === 403) throw new Error("Downloads are turned off for this gallery.");
       if (!res.ok) throw new Error("Couldn't get one of the photos. Try again.");
       const blob = await res.blob();
-      batch.signal.throwIfAborted();
+      throwIfAborted(batch.signal);
       out[i] = new File([blob], fileName(res, `photo-${i + 1}.jpg`), { type: blob.type || "image/jpeg" });
       onProgress(++done, photoIds.length);
     }
   };
   try {
-    batch.signal.throwIfAborted();
+    throwIfAborted(batch.signal);
     onProgress(0, photoIds.length);
     await Promise.all(Array.from({ length: Math.min(PARALLEL, photoIds.length) }, worker));
     return out;

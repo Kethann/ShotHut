@@ -9,6 +9,7 @@ import { resolveHostBrand } from "@/backend/auth/tenant-host";
 import { cn } from "@/shared/utils";
 import { SilkBackdrop } from "@/frontend/components/layout/silk-motion";
 import { SmoothScroll } from "@/frontend/components/layout/smooth-scroll";
+import { DEVICE_TIER_SCRIPT } from "@/frontend/browser/device-tier";
 import "./globals.css";
 
 const jakarta = localFont({ src: "../frontend/assets/fonts/plus-jakarta-sans-normal.woff2", weight: "200 800", style: "normal", variable: "--font-jakarta", display: "swap", fallback: ["Arial"] });
@@ -59,7 +60,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       data-scroll-behavior="smooth"
       className={cn(jakarta.variable, display.variable, script.variable, brand && themeClass(brand.branding.theme_preset))}
       style={brand ? brandStyle(brand.branding) : undefined}
+      // data-perf is set on <html> by the head script below, before React loads.
+      suppressHydrationWarning
     >
+      <head>
+        {/* Device tier (lite/full) before the first paint, so slow phones never start on the heavy effects. */}
+        <script dangerouslySetInnerHTML={{ __html: DEVICE_TIER_SCRIPT }} />
+      </head>
       <body className="app-bg font-sans">
         <ToastProvider>
           <NativeBridge />

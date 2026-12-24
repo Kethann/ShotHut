@@ -4,14 +4,21 @@ import { getEventListeners } from "node:events";
 import vm from "node:vm";
 import ts from "typescript";
 
-const code = ts.transpileModule(readFileSync(new URL("../../frontend/browser/save-to-phone.ts", import.meta.url), "utf8"), {
+const compile = (file) => ts.transpileModule(readFileSync(new URL(`../../${file}`, import.meta.url), "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
+const code = compile("frontend/browser/save-to-phone.ts");
+const compatCode = compile("frontend/browser/compat.ts");
 function load(globals) {
   const exports = {};
   const require = (name) => {
     if (name === "@/frontend/browser/native/platform") return { isMobileApp: () => false };
     if (name === "@/frontend/browser/native/files") return { shareFilesNative: () => { throw new Error("Browser test invoked native sharing"); } };
+    if (name === "@/frontend/browser/compat") {
+      const compat = {};
+      vm.runInNewContext(compatCode, { exports: compat, AbortController, AbortSignal, DOMException, setTimeout });
+      return compat;
+    }
     throw new Error(`Unexpected dependency ${name}`);
   };
   vm.runInNewContext(code, { exports, require, AbortController, File, setTimeout, ...globals });
