@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { PAYMENTS_MODE } from "@/lib/config";
-import { fulfilPayment, type OrderNotes } from "@/lib/payments";
+import { PAYMENTS_MODE } from "@/shared/config";
+import { fulfilPayment, type OrderNotes } from "@/backend/billing/payments";
 
 export const runtime = "nodejs";
 
@@ -11,7 +11,7 @@ const Payment = z.object({
 
 export async function POST(req: Request) {
   if (PAYMENTS_MODE !== "razorpay") return new Response("Webhooks disabled in mock mode", { status: 404 });
-  const { verifyWebhookSignature, fetchRazorpayOrder } = await import("@/lib/razorpay");
+  const { verifyWebhookSignature, fetchRazorpayOrder } = await import("@/backend/billing/razorpay");
   const raw = await req.text();
   const sig = req.headers.get("x-razorpay-signature") ?? "";
   if (!sig || !verifyWebhookSignature(raw, sig)) return new Response("invalid signature", { status: 401 });

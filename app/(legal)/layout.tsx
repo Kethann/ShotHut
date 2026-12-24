@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { ArrowLeft, LogIn } from "lucide-react";
-import { BrandMark } from "@/components/brand-mark";
-import { LegalNav, LegalPolicyNav } from "@/components/legal/legal-nav";
-import { ScrollProgress } from "@/components/scroll-progress";
-import { GlassBackdrop } from "@/components/home/glass-backdrop";
-import { COMPANY, shown } from "@/lib/company";
-import { editorialFont } from "@/lib/editorial-font";
-import styles from "@/components/legal/legal-layout.module.css";
+import { BrandMark } from "@/frontend/components/ui/brand-mark";
+import { LegalNav, LegalPolicyNav } from "@/frontend/components/legal/legal-nav";
+import { ScrollProgress } from "@/frontend/components/layout/scroll-progress";
+import { GlassBackdrop } from "@/frontend/components/home/glass-backdrop";
+import { COMPANY, shown } from "@/shared/company";
+import { editorialFont } from "@/frontend/fonts/editorial-font";
+import styles from "@/frontend/components/legal/legal-layout.module.css";
 
 export default function LegalLayout({ children }: { children: React.ReactNode }) {
   return (

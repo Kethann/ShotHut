@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Check, Minus } from "lucide-react";
-import { Doc, List, Section } from "@/components/legal/doc";
-import { COMPANY, shown } from "@/lib/company";
-import { publicPricing, syncPlanCatalog, termSettings } from "@/lib/plans";
-import { PricingPlans } from "@/components/billing/pricing-plans";
-import { CURRENT_PLANS, formatInr, formatPlanStorage, isEventPass, RECHARGE_PACKS, type PlanSlab, type TermSettings } from "@/lib/billing";
-import { cn } from "@/lib/utils";
+import { Doc, List, Section } from "@/frontend/components/legal/doc";
+import { COMPANY, shown } from "@/shared/company";
+import { publicPricing, syncPlanCatalog, termSettings } from "@/backend/billing/plans";
+import { PricingPlans } from "@/frontend/components/billing/pricing-plans";
+import { CURRENT_PLANS, formatInr, formatPlanStorage, isEventPass, RECHARGE_PACKS, type PlanSlab, type TermSettings } from "@/shared/billing";
+import { cn } from "@/shared/utils";
 
 export const metadata: Metadata = { title: "Pricing" };
 // Prices come from the super admin's plan settings, so render on request.

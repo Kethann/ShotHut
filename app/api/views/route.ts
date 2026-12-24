@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { clientIp, rateLimit } from "@/lib/rate-limit";
-import { DeviceFields, recordViewDevice } from "@/lib/view-devices";
+import { clientIp, rateLimit } from "@/backend/auth/rate-limit";
+import { DeviceFields, recordViewDevice } from "@/backend/events/view-devices";
 
 export const runtime = "nodejs";
 

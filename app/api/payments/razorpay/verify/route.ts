@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { HttpError, jsonError, requireCreator } from "@/lib/auth";
-import { PAYMENTS_MODE } from "@/lib/config";
-import { fulfilPayment, readMockOrder, type OrderNotes } from "@/lib/payments";
+import { HttpError, jsonError, requireCreator } from "@/backend/auth/session";
+import { PAYMENTS_MODE } from "@/shared/config";
+import { fulfilPayment, readMockOrder, type OrderNotes } from "@/backend/billing/payments";
 
 export const runtime = "nodejs";
 
@@ -30,7 +30,7 @@ export async function POST(req: Request) {
 
     const b = RazorpayBody.safeParse(json);
     if (!b.success) throw new HttpError(400, "Invalid payment response.");
-    const { verifyCheckoutSignature, fetchRazorpayOrder, fetchRazorpayPayment, ensureCaptured } = await import("@/lib/razorpay");
+    const { verifyCheckoutSignature, fetchRazorpayOrder, fetchRazorpayPayment, ensureCaptured } = await import("@/backend/billing/razorpay");
     if (!verifyCheckoutSignature(b.data.razorpay_order_id, b.data.razorpay_payment_id, b.data.razorpay_signature))
       throw new HttpError(400, "Payment signature mismatch.");
     const order = await fetchRazorpayOrder(b.data.razorpay_order_id);

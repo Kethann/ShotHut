@@ -1,5 +1,5 @@
-import { getSession } from "@/lib/auth";
-import { one } from "@/lib/db";
+import { getSession } from "@/backend/auth/session";
+import { one } from "@/backend/database/query";
 
 export const runtime = "nodejs";
 

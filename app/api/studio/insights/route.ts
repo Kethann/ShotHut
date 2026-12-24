@@ -1,7 +1,7 @@
-import { HttpError, jsonError, requireCreator } from "@/lib/auth";
-import { isUuid } from "@/lib/live";
-import { isInsightCategory } from "@/lib/studio/insight-categories";
-import { categoryPhotos, insightSummary } from "@/lib/studio/insights";
+import { HttpError, jsonError, requireCreator } from "@/backend/auth/session";
+import { isUuid } from "@/backend/events/live";
+import { isInsightCategory } from "@/shared/insight-categories";
+import { categoryPhotos, insightSummary } from "@/backend/events/insights";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

@@ -1,6 +1,6 @@
-import { one } from "@/lib/db";
-import { isUuid, liveCursor, photosAfter } from "@/lib/live";
-import { subscribeEventPhotos } from "@/lib/live-feed";
+import { one } from "@/backend/database/query";
+import { isUuid, liveCursor, photosAfter } from "@/backend/events/live";
+import { subscribeEventPhotos } from "@/backend/events/live-feed";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,7 +11,7 @@ const LIFETIME_MS = 240_000; // close before the platform limit; EventSource rec
 
 /**
  * Server-Sent Events: pushes new photos to the guest gallery the moment they land.
- * Waits on the event's live feed (lib/live-feed.ts) instead of polling per guest.
+ * Waits on the event's live feed (backend/events/live-feed.ts) instead of polling per guest.
  * Resumes from `Last-Event-ID` (or ?since=<photoId>) so reconnects never miss or repeat a photo.
  */
 export async function GET(req: Request, ctx: { params: Promise<{ eventId: string }> }) {

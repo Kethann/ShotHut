@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { HttpError, jsonError, requireCreator, writeBlockReason } from "@/lib/auth";
-import { pairWaitingCamera } from "@/lib/camera/pair";
-import { requireLiveEvents } from "@/lib/plan-gates";
-import { rateLimit } from "@/lib/rate-limit";
+import { HttpError, jsonError, requireCreator, writeBlockReason } from "@/backend/auth/session";
+import { pairWaitingCamera } from "@/backend/camera/pair";
+import { requireLiveEvents } from "@/backend/billing/plan-gates";
+import { rateLimit } from "@/backend/auth/rate-limit";
 
 export const runtime = "nodejs";
 

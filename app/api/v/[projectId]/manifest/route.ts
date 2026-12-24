@@ -1,4 +1,4 @@
-import { loadManifest } from "@/lib/manifest";
+import { loadManifest } from "@/backend/events/manifest";
 
 export const runtime = "nodejs";
 

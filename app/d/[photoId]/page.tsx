@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { Download, Images } from "lucide-react";
-import { StudioFrame, UnavailablePage } from "@/components/gallery/studio-frame";
-import { isUuid } from "@/lib/live";
-import { photoWithStudio } from "@/lib/photo-download";
+import { StudioFrame, UnavailablePage } from "@/frontend/components/gallery/studio-frame";
+import { isUuid } from "@/backend/events/live";
+import { photoWithStudio } from "@/backend/storage/photo-download";
 
 export const dynamic = "force-dynamic";
 

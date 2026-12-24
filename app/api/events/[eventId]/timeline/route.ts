@@ -1,5 +1,5 @@
-import { HttpError, jsonError } from "@/lib/auth";
-import { eventAccess, eventChapters, timelinePage } from "@/lib/people";
+import { HttpError, jsonError } from "@/backend/auth/session";
+import { eventAccess, eventChapters, timelinePage } from "@/backend/events/people";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

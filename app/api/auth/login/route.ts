@@ -1,10 +1,10 @@
 import { cookies } from "next/headers";
 import { z } from "zod";
-import { IS_LOCAL } from "@/lib/config";
-import { one } from "@/lib/db";
-import { verifyPassword } from "@/lib/password";
-import { clientIp, rateLimit } from "@/lib/rate-limit";
-import { localSecret, SESSION_COOKIE, SESSION_TTL_S, signToken } from "@/lib/session-token";
+import { IS_LOCAL } from "@/shared/config";
+import { one } from "@/backend/database/query";
+import { verifyPassword } from "@/backend/auth/password";
+import { clientIp, rateLimit } from "@/backend/auth/rate-limit";
+import { localSecret, SESSION_COOKIE, SESSION_TTL_S, signToken } from "@/backend/auth/session-token";
 
 export const runtime = "nodejs";
 

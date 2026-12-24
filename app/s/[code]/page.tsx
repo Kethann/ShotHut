@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { Download, Images } from "lucide-react";
-import { DownloadAllButton } from "@/components/gallery/download-all-button";
-import { StudioFrame, UnavailablePage } from "@/components/gallery/studio-frame";
-import { one } from "@/lib/db";
-import { eventStudioById, photosByIds } from "@/lib/photo-download";
+import { DownloadAllButton } from "@/frontend/components/gallery/download-all-button";
+import { StudioFrame, UnavailablePage } from "@/frontend/components/gallery/studio-frame";
+import { one } from "@/backend/database/query";
+import { eventStudioById, photosByIds } from "@/backend/storage/photo-download";
 
 export const dynamic = "force-dynamic";
 

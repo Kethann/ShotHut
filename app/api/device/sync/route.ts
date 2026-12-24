@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { one } from "@/lib/db";
-import { verifyPassword } from "@/lib/password";
-import { clientIp, rateLimit } from "@/lib/rate-limit";
-import { sha256Hex } from "@/lib/secret-box";
+import { one } from "@/backend/database/query";
+import { verifyPassword } from "@/backend/auth/password";
+import { clientIp, rateLimit } from "@/backend/auth/rate-limit";
+import { sha256Hex } from "@/backend/auth/secret-box";
 
 export const runtime = "nodejs";
 

@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { one } from "@/lib/db";
+import { one } from "@/backend/database/query";
 
 export const dynamic = "force-dynamic";
 

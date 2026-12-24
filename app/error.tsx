@@ -1,8 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { startTransition, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { reportTelemetry } from "@/lib/telemetry-client";
+import { Button } from "@/frontend/components/ui/button";
+import { reportTelemetry } from "@/frontend/browser/telemetry";
 
 /**
  * A response cut off on the way (the server stopped mid-render, or the network dropped) is not a real fault: the

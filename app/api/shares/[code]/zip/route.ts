@@ -1,7 +1,7 @@
-import { one, q } from "@/lib/db";
-import { downloadBytes, downloadName, eventStudioById, photosByIds } from "@/lib/photo-download";
-import { clientIp, rateLimit } from "@/lib/rate-limit";
-import { zipStream } from "@/lib/zip";
+import { one, q } from "@/backend/database/query";
+import { downloadBytes, downloadName, eventStudioById, photosByIds } from "@/backend/storage/photo-download";
+import { clientIp, rateLimit } from "@/backend/auth/rate-limit";
+import { zipStream } from "@/backend/storage/zip";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Doc, List, Section } from "@/components/legal/doc";
-import { COMPANY } from "@/lib/company";
+import { Doc, List, Section } from "@/frontend/components/legal/doc";
+import { COMPANY } from "@/shared/company";
 
 export const metadata: Metadata = { title: "Terms of service" };
 

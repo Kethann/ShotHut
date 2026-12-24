@@ -2,6 +2,6 @@
 export async function register() {
   // NEXT_RUNTIME is inlined per bundle, so the Edge build drops this import (and the native ONNX module) entirely.
   if (process.env.NEXT_RUNTIME === "nodejs") {
-    await import("./instrumentation-node");
+    await import("@/backend/startup");
   }
 }

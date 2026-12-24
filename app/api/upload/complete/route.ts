@@ -1,16 +1,16 @@
 import { z } from "zod";
-import { HttpError, jsonError, requireCreator } from "@/lib/auth";
-import { AR_VIDEO } from "@/lib/ar-video-rules";
-import { one, pgFloatArray, pgRaised } from "@/lib/db";
-import { MP4_HEADER_BYTES, mp4InfoFromChunk } from "@/lib/mp4-info";
-import { ASSET_RULES, storage, tenantProjectPrefix } from "@/lib/storage";
-import type { MediaAsset } from "@/lib/types";
-import { clearUploadReservation } from "@/lib/upload-reservations";
+import { HttpError, jsonError, requireCreator } from "@/backend/auth/session";
+import { AR_VIDEO } from "@/shared/ar-video-rules";
+import { one, pgFloatArray, pgRaised } from "@/backend/database/query";
+import { MP4_HEADER_BYTES, mp4InfoFromChunk } from "@/shared/mp4-info";
+import { ASSET_RULES, storage, tenantProjectPrefix } from "@/backend/storage/storage";
+import type { MediaAsset } from "@/shared/types";
+import { clearUploadReservation } from "@/backend/storage/upload-reservations";
 
 export const runtime = "nodejs";
 
 /**
- * AR videos must fit the album limits (lib/ar-video-rules.ts): H.264, up to 1080p (720p by default, Full HD if the uploader chooses it), moderate bitrate.
+ * AR videos must fit the album limits (shared/ar-video-rules.ts): H.264, up to 1080p (720p by default, Full HD if the uploader chooses it), moderate bitrate.
  * The album builder compresses to fit; this stops anything that skipped it. Reads only the header.
  */
 async function checkArVideo(store: Awaited<ReturnType<typeof storage>>, key: string, size: number): Promise<string | null> {

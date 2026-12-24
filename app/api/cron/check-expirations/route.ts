@@ -1,10 +1,10 @@
-import { assertPublicHttpsUrl } from "@/lib/public-endpoint";
-import { fillTemplate } from "@/lib/branding";
-import { cronGuard } from "@/lib/cron-auth";
-import { q } from "@/lib/db";
-import { open } from "@/lib/secret-box";
-import type { NotificationType } from "@/lib/types";
-import { formatDate, normaliseWhatsapp } from "@/lib/utils";
+import { assertPublicHttpsUrl } from "@/backend/events/public-endpoint";
+import { fillTemplate } from "@/shared/branding";
+import { cronGuard } from "@/backend/auth/cron-auth";
+import { q } from "@/backend/database/query";
+import { open } from "@/backend/auth/secret-box";
+import type { NotificationType } from "@/shared/types";
+import { formatDate, normaliseWhatsapp } from "@/shared/utils";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;

@@ -2,11 +2,11 @@
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { HttpError, requireSuperAdmin } from "@/lib/auth";
-import { builtInPlan, formatInr, r2YearlyCostInr, GST_RATE, storageMargin, type TermSettings } from "@/lib/billing";
-import { q, tx } from "@/lib/db";
-import { freezePlan, lockPlanCatalog } from "@/lib/plan-versions";
-import { reloadPlanCatalog, termSettings, type PublicPricing } from "@/lib/plans";
+import { HttpError, requireSuperAdmin } from "@/backend/auth/session";
+import { builtInPlan, formatInr, r2YearlyCostInr, GST_RATE, storageMargin, type TermSettings } from "@/shared/billing";
+import { q, tx } from "@/backend/database/query";
+import { freezePlan, lockPlanCatalog } from "@/backend/billing/plan-versions";
+import { reloadPlanCatalog, termSettings, type PublicPricing } from "@/backend/billing/plans";
 
 export type PlanActionResult = { ok: true } | { ok: false; error: string };
 

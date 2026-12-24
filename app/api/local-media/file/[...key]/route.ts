@@ -1,8 +1,8 @@
 import { createReadStream, promises as fs } from "node:fs";
 import { Readable } from "node:stream";
-import { IS_LOCAL } from "@/lib/config";
-import { isValidKey, keyToPath } from "@/lib/local-storage";
-import { CONTENT_TYPE_BY_EXT, IMMUTABLE_CACHE, safeFilename } from "@/lib/storage";
+import { IS_LOCAL } from "@/shared/config";
+import { isValidKey, keyToPath } from "@/backend/storage/local-storage";
+import { CONTENT_TYPE_BY_EXT, IMMUTABLE_CACHE, safeFilename } from "@/backend/storage/storage";
 
 export const runtime = "nodejs";
 

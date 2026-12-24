@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { Customizer } from "@/components/admin/customizer";
-import { ButtonLink } from "@/components/ui/button";
-import { requireSuperAdminPage } from "@/lib/auth";
-import { normaliseBranding } from "@/lib/branding";
-import { one } from "@/lib/db";
-import type { Tenant } from "@/lib/types";
+import { Customizer } from "@/frontend/components/admin/customizer";
+import { ButtonLink } from "@/frontend/components/ui/button";
+import { requireSuperAdminPage } from "@/backend/auth/session";
+import { normaliseBranding } from "@/shared/branding";
+import { one } from "@/backend/database/query";
+import type { Tenant } from "@/shared/types";
 
 export const metadata: Metadata = { title: "Customize" };
 export const dynamic = "force-dynamic";

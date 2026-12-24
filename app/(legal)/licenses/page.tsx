@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { FileText } from "lucide-react";
-import { Doc, Section } from "@/components/legal/doc";
-import { COMPANY } from "@/lib/company";
-import data from "@/lib/generated/licenses.json";
-import photos from "@/lib/sample-photo-credits.json";
+import { Doc, Section } from "@/frontend/components/legal/doc";
+import { COMPANY } from "@/shared/company";
+import data from "@/data/generated/licenses.json";
+import photos from "@/data/sample-photo-credits.json";
 
 export const metadata: Metadata = { title: "Open-source licences" };
 

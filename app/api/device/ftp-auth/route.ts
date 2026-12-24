@@ -1,15 +1,15 @@
 import { z } from "zod";
-import { isBridge } from "@/lib/live";
-import { one } from "@/lib/db";
-import { verifyPassword } from "@/lib/password";
-import { rateLimit } from "@/lib/rate-limit";
+import { isBridge } from "@/backend/events/live";
+import { one } from "@/backend/database/query";
+import { verifyPassword } from "@/backend/auth/password";
+import { rateLimit } from "@/backend/auth/rate-limit";
 
 export const runtime = "nodejs";
 
 const Body = z.object({ username: z.string().max(80), password: z.string().max(200) });
 
 /**
- * Used only by workers/ftp-bridge.ts. Each FTP login must belong to a paired camera.
+ * Used only by backend/ftp-bridge/ftp-bridge.ts. Each FTP login must belong to a paired camera.
  */
 export async function POST(req: Request) {
   if (!isBridge(req)) return new Response("unauthorized", { status: 401 });

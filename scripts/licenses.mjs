@@ -2,14 +2,14 @@
 //   • npm packages reachable from package.json "dependencies" (not devDependencies — build tools aren't distributed)
 //   • AI models, CDN-loaded libraries and fonts, listed by hand below
 // Writes THIRD_PARTY_LICENSES.txt (full texts), public/third-party-licenses.txt (same, served) and
-// lib/generated/licenses.json (summary for the /licenses page). Run: npm run licenses
+// data/generated/licenses.json (summary for the /licenses page). Run: npm run licenses
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 
-/** Things the app uses that aren't npm dependencies. Keep in sync with lib/vision, lib/video-compress, scripts/fetch-models. */
+/** Things the app uses that aren't npm dependencies. Keep in sync with frontend/browser/vision, frontend/browser/video-compress, scripts/fetch-models. */
 const EXTRA = [
   {
     name: "YuNet face detector (face_detection_yunet_2023mar.onnx)",
@@ -192,9 +192,9 @@ writeFileSync(join(ROOT, "THIRD_PARTY_LICENSES.txt"), txt);
 writeFileSync(join(ROOT, "public", "third-party-licenses.txt"), txt);
 
 // Summary for the page
-mkdirSync(join(ROOT, "lib", "generated"), { recursive: true });
+mkdirSync(join(ROOT, "data", "generated"), { recursive: true });
 writeFileSync(
-  join(ROOT, "lib", "generated", "licenses.json"),
+  join(ROOT, "data", "generated", "licenses.json"),
   JSON.stringify(
     {
       generated: new Date().toISOString().slice(0, 10),

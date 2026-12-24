@@ -1,17 +1,17 @@
 import Link from "next/link";
 import { ChevronRight, CircleCheck, Clock3, HardDrive, Lock, PauseCircle, Plus, ScanSearch, Users } from "lucide-react";
-import { PageHeader } from "@/components/app-shell";
-import { LedgerTable } from "@/components/admin/ledger-table";
-import { PartnerList, type PartnerRow } from "@/components/admin/partner-list";
-import { Badge } from "@/components/ui/badge";
-import { ButtonLink } from "@/components/ui/button";
-import { Card, EmptyState, SectionTitle, Stat } from "@/components/ui/card";
-import { StorageMeter } from "@/components/ui/storage-meter";
-import { requireSuperAdminPage } from "@/lib/auth";
-import { CURRENT_PLANS, formatBytes, formatInr, GB, r2MonthlyCostInr, renewalQuote, slabById } from "@/lib/billing";
-import { q } from "@/lib/db";
-import type { LedgerRow } from "@/lib/types";
-import { daysUntil, formatDate } from "@/lib/utils";
+import { PageHeader } from "@/frontend/components/layout/app-shell";
+import { LedgerTable } from "@/frontend/components/admin/ledger-table";
+import { PartnerList, type PartnerRow } from "@/frontend/components/admin/partner-list";
+import { Badge } from "@/frontend/components/ui/badge";
+import { ButtonLink } from "@/frontend/components/ui/button";
+import { Card, EmptyState, SectionTitle, Stat } from "@/frontend/components/ui/card";
+import { StorageMeter } from "@/frontend/components/ui/storage-meter";
+import { requireSuperAdminPage } from "@/backend/auth/session";
+import { CURRENT_PLANS, formatBytes, formatInr, GB, r2MonthlyCostInr, renewalQuote, slabById } from "@/shared/billing";
+import { q } from "@/backend/database/query";
+import type { LedgerRow } from "@/shared/types";
+import { daysUntil, formatDate } from "@/shared/utils";
 
 export const dynamic = "force-dynamic";
 

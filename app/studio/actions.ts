@@ -1,16 +1,16 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { HttpError, requireCreator, writeBlockReason } from "@/lib/auth";
-import { fillTemplate } from "@/lib/branding";
-import { asUser, one, pgRaised, q } from "@/lib/db";
-import { applyPreset, MAX_EXPIRY_YEARS, type ExpiryChoice, type ExpiryPreset } from "@/lib/expiry";
-import { requireArAlbumSlot } from "@/lib/plan-gates";
-import { storage, tenantProjectPrefix } from "@/lib/storage";
-import { assertPublicHttpsUrl } from "@/lib/public-endpoint";
-import { seal } from "@/lib/secret-box";
-import { formatDate, normaliseWhatsapp } from "@/lib/utils";
-import type { MediaAsset, Project, SceneConfig } from "@/lib/types";
+import { HttpError, requireCreator, writeBlockReason } from "@/backend/auth/session";
+import { fillTemplate } from "@/shared/branding";
+import { asUser, one, pgRaised, q } from "@/backend/database/query";
+import { applyPreset, MAX_EXPIRY_YEARS, type ExpiryChoice, type ExpiryPreset } from "@/shared/expiry";
+import { requireArAlbumSlot } from "@/backend/billing/plan-gates";
+import { storage, tenantProjectPrefix } from "@/backend/storage/storage";
+import { assertPublicHttpsUrl } from "@/backend/events/public-endpoint";
+import { seal } from "@/backend/auth/secret-box";
+import { formatDate, normaliseWhatsapp } from "@/shared/utils";
+import type { MediaAsset, Project, SceneConfig } from "@/shared/types";
 
 export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
 

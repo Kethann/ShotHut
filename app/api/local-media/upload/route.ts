@@ -2,8 +2,8 @@ import { createWriteStream, promises as fs } from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { IS_LOCAL } from "@/lib/config";
-import { keyToPath, verifyUploadSignature } from "@/lib/local-storage";
+import { IS_LOCAL } from "@/shared/config";
+import { keyToPath, verifyUploadSignature } from "@/backend/storage/local-storage";
 
 export const runtime = "nodejs";
 

@@ -1,8 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { HttpError, requireCreator } from "@/lib/auth";
-import { schedulePlan } from "@/lib/plan-scheduling";
+import { HttpError, requireCreator } from "@/backend/auth/session";
+import { schedulePlan } from "@/backend/billing/plan-scheduling";
 
 export async function scheduleNextPlan(planId: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
   try {

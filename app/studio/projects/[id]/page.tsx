@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { AlbumBuilder } from "@/components/studio/album-builder";
-import { PageSkeleton } from "@/components/ui/skeleton";
-import { requireCreatorPage, writeBlockReason } from "@/lib/auth";
-import { one, q } from "@/lib/db";
-import type { Project } from "@/lib/types";
-import { deviceStats } from "@/lib/view-devices";
+import { AlbumBuilder } from "@/frontend/components/studio/album-builder";
+import { PageSkeleton } from "@/frontend/components/ui/skeleton";
+import { requireCreatorPage, writeBlockReason } from "@/backend/auth/session";
+import { one, q } from "@/backend/database/query";
+import type { Project } from "@/shared/types";
+import { deviceStats } from "@/backend/events/view-devices";
 
 export const metadata: Metadata = { title: "Album builder" };
 

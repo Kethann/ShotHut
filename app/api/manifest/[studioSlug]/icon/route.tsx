@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
-import { markSvg } from "@/lib/brand-mark-shape";
-import { brandBySlug } from "@/lib/tenant-host";
+import { markSvg } from "@/shared/brand-mark-shape";
+import { brandBySlug } from "@/backend/auth/tenant-host";
 
 export const runtime = "nodejs";
 

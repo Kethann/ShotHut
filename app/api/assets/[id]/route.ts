@@ -1,6 +1,6 @@
-import { HttpError, jsonError, requireCreator } from "@/lib/auth";
-import { one, pgRaised } from "@/lib/db";
-import { storage } from "@/lib/storage";
+import { HttpError, jsonError, requireCreator } from "@/backend/auth/session";
+import { one, pgRaised } from "@/backend/database/query";
+import { storage } from "@/backend/storage/storage";
 
 export const runtime = "nodejs";
 

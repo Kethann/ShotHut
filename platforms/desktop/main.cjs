@@ -28,7 +28,7 @@ function isOurs(raw) {
   }
 }
 
-/** Same rules as lib/qr-links.ts: the QR / share paths a shothut:// link may open. */
+/** Same rules as shared/qr-links.ts: the QR / share paths a shothut:// link may open. */
 const LINK_PATHS = [
   /^\/v\/[0-9a-f-]{36}$/i,
   /^\/gallery\/[a-z0-9-]{3,80}$/,

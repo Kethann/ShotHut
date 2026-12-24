@@ -1,10 +1,10 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { HttpError, requireCreator } from "@/lib/auth";
-import { entitlements } from "@/lib/billing";
-import { q } from "@/lib/db";
-import { INSIGHTS_VERSION, kickIndexer } from "@/lib/photo-index/indexer";
+import { HttpError, requireCreator } from "@/backend/auth/session";
+import { entitlements } from "@/shared/billing";
+import { q } from "@/backend/database/query";
+import { INSIGHTS_VERSION, kickIndexer } from "@/backend/photo-ai/indexer";
 import { deleteEventPhotos, type ActionResult } from "./events/actions";
 
 const uuid = z.string().uuid();

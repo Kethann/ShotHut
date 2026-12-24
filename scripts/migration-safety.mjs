@@ -41,7 +41,7 @@ export function checkMigrations(dir) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const bad = checkMigrations(path.resolve("supabase/migrations"));
+  const bad = checkMigrations(path.resolve("data/database/migrations"));
   for (const { file, problems } of bad) console.error(`✗ ${file}: ${problems.join(", ")}`);
   if (bad.length) {
     console.error("\nThese migrations could change or delete studios' data. Rewrite them to only add, or add a line");

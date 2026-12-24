@@ -1,8 +1,8 @@
 import { randomBytes, randomInt } from "node:crypto";
 import { z } from "zod";
-import { jsonError } from "@/lib/auth";
-import { pgRaised, q } from "@/lib/db";
-import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { jsonError } from "@/backend/auth/session";
+import { pgRaised, q } from "@/backend/database/query";
+import { clientIp, rateLimit } from "@/backend/auth/rate-limit";
 
 export const runtime = "nodejs";
 

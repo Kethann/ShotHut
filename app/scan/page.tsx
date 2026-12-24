@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { QrScanner } from "@/components/qr-scanner";
+import { QrScanner } from "@/frontend/components/qr/qr-scanner";
 
 export const metadata: Metadata = { title: "Scan" };
 

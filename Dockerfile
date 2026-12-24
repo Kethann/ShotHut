@@ -36,7 +36,7 @@ COPY --from=build --chown=node:node /app/scripts/fetch-models.mjs ./scripts/fetc
 # Database migrations travel with the image, so a deploy runs exactly the migrations its code expects:
 #   docker compose run --rm web node scripts/migrate.mjs --apply
 COPY --from=build --chown=node:node /app/scripts/migrate.mjs /app/scripts/migration-safety.mjs ./scripts/
-COPY --from=build --chown=node:node /app/supabase/migrations ./supabase/migrations
+COPY --from=build --chown=node:node /app/data/database/migrations ./data/database/migrations
 RUN mkdir -p .models .local-data && chown node:node .models .local-data
 USER node
 EXPOSE 3000
@@ -51,10 +51,10 @@ ENV NODE_ENV=production
 COPY package.json ./
 RUN npm install --no-save --no-audit --no-fund "ftp-srv@$(node -p "require('./package.json').dependencies['ftp-srv']")" \
  && rm package.json
-COPY workers/ftp-bridge.ts ./workers/ftp-bridge.ts
+COPY backend/ftp-bridge/ftp-bridge.ts ./backend/ftp-bridge/ftp-bridge.ts
 # Spool for photos waiting to reach the app; the compose volume mounted here inherits this owner.
 RUN mkdir -p /spool && chown node:node /spool
 ENV FTP_SPOOL_DIR=/spool
 USER node
 EXPOSE 2121
-CMD ["node", "--experimental-strip-types", "workers/ftp-bridge.ts"]
+CMD ["node", "--experimental-strip-types", "backend/ftp-bridge/ftp-bridge.ts"]

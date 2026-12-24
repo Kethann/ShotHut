@@ -1,4 +1,4 @@
-import { ButtonLink } from "@/components/ui/button";
+import { ButtonLink } from "@/frontend/components/ui/button";
 
 export default function NotFound() {
   return (

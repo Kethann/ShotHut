@@ -1,11 +1,11 @@
-import { HttpError, jsonError, requireCreator } from "@/lib/auth";
-import { BACKUP_MODES, buildBackupPlan, type BackupMode, type BackupPerson, type BackupPhoto } from "@/lib/backup-plan";
-import { one, q } from "@/lib/db";
-import { isUuid } from "@/lib/live";
-import { eventChapters } from "@/lib/people";
-import { rateLimit } from "@/lib/rate-limit";
-import { storage } from "@/lib/storage";
-import { zipStream, type ZipEntry } from "@/lib/zip";
+import { HttpError, jsonError, requireCreator } from "@/backend/auth/session";
+import { BACKUP_MODES, buildBackupPlan, type BackupMode, type BackupPerson, type BackupPhoto } from "@/shared/backup-plan";
+import { one, q } from "@/backend/database/query";
+import { isUuid } from "@/backend/events/live";
+import { eventChapters } from "@/backend/events/people";
+import { rateLimit } from "@/backend/auth/rate-limit";
+import { storage } from "@/backend/storage/storage";
+import { zipStream, type ZipEntry } from "@/backend/storage/zip";
 
 export const runtime = "nodejs";
 // A part is up to 2 GB of originals; on a slow link that takes a while.

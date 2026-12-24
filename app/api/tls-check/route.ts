@@ -1,4 +1,4 @@
-import { resolveHostBrand } from "@/lib/tenant-host";
+import { resolveHostBrand } from "@/backend/auth/tenant-host";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

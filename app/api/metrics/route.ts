@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { monitorEventLoopDelay } from "node:perf_hooks";
-import { one } from "@/lib/db";
+import { one } from "@/backend/database/query";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

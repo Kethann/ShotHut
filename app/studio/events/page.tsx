@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { EventsList, type EventCard } from "@/components/events/events-list";
-import { StudioBanner } from "@/components/events/studio-banner";
-import { requireCreatorPage, writeBlockReason } from "@/lib/auth";
-import { planName } from "@/lib/billing";
-import { normaliseBranding } from "@/lib/branding";
-import { q } from "@/lib/db";
-import { selfieOnlyReady } from "@/lib/guest-access";
+import { EventsList, type EventCard } from "@/frontend/components/events/events-list";
+import { StudioBanner } from "@/frontend/components/events/studio-banner";
+import { requireCreatorPage, writeBlockReason } from "@/backend/auth/session";
+import { planName } from "@/shared/billing";
+import { normaliseBranding } from "@/shared/branding";
+import { q } from "@/backend/database/query";
+import { selfieOnlyReady } from "@/backend/auth/guest-access";
 
 export const metadata: Metadata = { title: "Live events" };
 export const dynamic = "force-dynamic";

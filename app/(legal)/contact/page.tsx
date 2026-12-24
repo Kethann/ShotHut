@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
-import { Doc, Section } from "@/components/legal/doc";
-import { COMPANY, shown } from "@/lib/company";
+import { Doc, Section } from "@/frontend/components/legal/doc";
+import { COMPANY, shown } from "@/shared/company";
 
 export const metadata: Metadata = { title: "Contact us" };
 

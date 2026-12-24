@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ArViewer } from "@/components/viewer/ar-viewer";
-import { ExpiredScreen } from "@/components/viewer/expired-screen";
-import { Pano360 } from "@/components/viewer/pano-360";
-import { isExpired, loadManifest } from "@/lib/manifest";
+import { ArViewer } from "@/frontend/components/viewer/ar-viewer";
+import { ExpiredScreen } from "@/frontend/components/viewer/expired-screen";
+import { Pano360 } from "@/frontend/components/viewer/pano-360";
+import { isExpired, loadManifest } from "@/backend/events/manifest";
 
 export const dynamic = "force-dynamic";
 

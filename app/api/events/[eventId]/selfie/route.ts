@@ -1,9 +1,9 @@
-import { HttpError, jsonError } from "@/lib/auth";
-import { grantGuestMatch, requirePrivateGallerySetup } from "@/lib/guest-access";
-import { one } from "@/lib/db";
-import { eventAccess, type Person } from "@/lib/people";
-import { analyseSelfie, facesAvailable, vectorLiteral } from "@/lib/photo-index/faces";
-import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { HttpError, jsonError } from "@/backend/auth/session";
+import { grantGuestMatch, requirePrivateGallerySetup } from "@/backend/auth/guest-access";
+import { one } from "@/backend/database/query";
+import { eventAccess, type Person } from "@/backend/events/people";
+import { analyseSelfie, facesAvailable, vectorLiteral } from "@/backend/photo-ai/faces";
+import { clientIp, rateLimit } from "@/backend/auth/rate-limit";
 
 export const runtime = "nodejs";
 

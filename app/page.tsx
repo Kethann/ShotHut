@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUpRight, Camera, Check, Fingerprint, LogIn, MessageCircle, Play, QrCode, ScanLine } from "lucide-react";
-import { BrandMark } from "@/components/brand-mark";
-import { LiveDemo } from "@/components/home/live-demo";
-import { MobileMenu } from "@/components/home/mobile-menu";
-import { GlassBackdrop } from "@/components/home/glass-backdrop";
-import { ScrollProgress } from "@/components/scroll-progress";
-import { CardLight } from "@/components/home/card-light";
-import { RecentAlbums } from "@/components/recent-albums";
-import { SiteFooter } from "@/components/site-footer";
-import { newEvening } from "@/lib/home-demo";
-import { editorialFont } from "@/lib/editorial-font";
+import { BrandMark } from "@/frontend/components/ui/brand-mark";
+import { LiveDemo } from "@/frontend/components/home/live-demo";
+import { MobileMenu } from "@/frontend/components/home/mobile-menu";
+import { GlassBackdrop } from "@/frontend/components/home/glass-backdrop";
+import { ScrollProgress } from "@/frontend/components/layout/scroll-progress";
+import { CardLight } from "@/frontend/components/home/card-light";
+import { RecentAlbums } from "@/frontend/components/home/recent-albums";
+import { SiteFooter } from "@/frontend/components/layout/site-footer";
+import { newEvening } from "@/shared/home-demo";
+import { editorialFont } from "@/frontend/fonts/editorial-font";
 import styles from "./home.module.css";
 
 export const metadata: Metadata = {

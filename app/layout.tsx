@@ -1,27 +1,27 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { headers } from "next/headers";
-import { ToastProvider } from "@/components/ui/toast";
-import { NativeBridge } from "@/components/native-bridge";
-import { ServiceWorkerRegistrar } from "@/components/pwa";
-import { brandStyle, themeClass } from "@/lib/branding";
-import { resolveHostBrand } from "@/lib/tenant-host";
-import { cn } from "@/lib/utils";
-import { SilkBackdrop } from "@/components/silk-motion";
-import { SmoothScroll } from "@/components/smooth-scroll";
+import { ToastProvider } from "@/frontend/components/ui/toast";
+import { NativeBridge } from "@/frontend/components/platform/native-bridge";
+import { ServiceWorkerRegistrar } from "@/frontend/components/platform/pwa";
+import { brandStyle, themeClass } from "@/shared/branding";
+import { resolveHostBrand } from "@/backend/auth/tenant-host";
+import { cn } from "@/shared/utils";
+import { SilkBackdrop } from "@/frontend/components/layout/silk-motion";
+import { SmoothScroll } from "@/frontend/components/layout/smooth-scroll";
 import "./globals.css";
 
-const jakarta = localFont({ src: "../assets/fonts/plus-jakarta-sans-normal.woff2", weight: "200 800", style: "normal", variable: "--font-jakarta", display: "swap", fallback: ["Arial"] });
+const jakarta = localFont({ src: "../frontend/assets/fonts/plus-jakarta-sans-normal.woff2", weight: "200 800", style: "normal", variable: "--font-jakarta", display: "swap", fallback: ["Arial"] });
 // Display: Cormorant Garamond, the high-contrast serif of wedding stationery and studio albums. Body: Plus Jakarta Sans.
 const display = localFont({
   src: [
-    { path: "../assets/fonts/cormorant-garamond-normal.woff2", weight: "500 600", style: "normal" },
-    { path: "../assets/fonts/cormorant-garamond-italic.woff2", weight: "500 600", style: "italic" },
+    { path: "../frontend/assets/fonts/cormorant-garamond-normal.woff2", weight: "500 600", style: "normal" },
+    { path: "../frontend/assets/fonts/cormorant-garamond-italic.woff2", weight: "500 600", style: "italic" },
   ],
   variable: "--font-cormorant", display: "swap", fallback: ["Georgia"], adjustFontFallback: "Times New Roman",
 });
 // Script: invitation names and short keepsake captions, never controls or body copy. Loaded on demand.
-const script = localFont({ src: "../assets/fonts/great-vibes-normal.woff2", weight: "400", style: "normal", variable: "--font-script", display: "swap", preload: false, fallback: ["Snell Roundhand", "cursive"], adjustFontFallback: false });
+const script = localFont({ src: "../frontend/assets/fonts/great-vibes-normal.woff2", weight: "400", style: "normal", variable: "--font-script", display: "swap", preload: false, fallback: ["Snell Roundhand", "cursive"], adjustFontFallback: false });
 
 export async function generateMetadata(): Promise<Metadata> {
   const brand = await resolveHostBrand((await headers()).get("host")).catch(() => null);

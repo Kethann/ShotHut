@@ -1,8 +1,8 @@
-import { StudioDashboard } from "@/components/studio/dashboard";
-import { requireCreatorPage, writeBlockReason } from "@/lib/auth";
-import { q } from "@/lib/db";
-import { insightSummary } from "@/lib/studio/insights";
-import type { CreatorNotification, Project } from "@/lib/types";
+import { StudioDashboard } from "@/frontend/components/studio/dashboard";
+import { requireCreatorPage, writeBlockReason } from "@/backend/auth/session";
+import { q } from "@/backend/database/query";
+import { insightSummary } from "@/backend/events/insights";
+import type { CreatorNotification, Project } from "@/shared/types";
 
 export default async function StudioHome() {
   const { tenant, profile } = await requireCreatorPage();

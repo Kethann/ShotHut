@@ -1,7 +1,7 @@
 "use server";
-import { checkUserPassword, NewPassword, setUserPassword } from "@/lib/account";
-import { getSession, HttpError } from "@/lib/auth";
-import { rateLimit } from "@/lib/rate-limit";
+import { checkUserPassword, NewPassword, setUserPassword } from "@/backend/auth/account";
+import { getSession, HttpError } from "@/backend/auth/session";
+import { rateLimit } from "@/backend/auth/rate-limit";
 
 export type PasswordResult = { ok: true } | { ok: false; error: string };
 

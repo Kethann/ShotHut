@@ -1,22 +1,22 @@
 "use server";
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { forgetCached } from "@/lib/micro-cache";
+import { forgetCached } from "@/backend/database/micro-cache";
 import { z } from "zod";
-import { HttpError, requireCreator, writeBlockReason } from "@/lib/auth";
-import { requirePrivateGallerySetup, selfieOnlyReady } from "@/lib/guest-access";
-import { pairWaitingCamera } from "@/lib/camera/pair";
-import { one, pgRaised, q, tx } from "@/lib/db";
-import { applyPreset, type ExpiryChoice, type ExpiryPreset } from "@/lib/expiry";
-import { kickIndexer } from "@/lib/photo-index/indexer";
-import { requireLiveEvents } from "@/lib/plan-gates";
-import { entitlements } from "@/lib/billing";
-import { hashPassword } from "@/lib/password";
-import { rateLimit } from "@/lib/rate-limit";
-import { randomSecret, seal } from "@/lib/secret-box";
-import { eventPrefix, storage } from "@/lib/storage";
-import type { LiveEvent } from "@/lib/types";
-import { slugify } from "@/lib/utils";
+import { HttpError, requireCreator, writeBlockReason } from "@/backend/auth/session";
+import { requirePrivateGallerySetup, selfieOnlyReady } from "@/backend/auth/guest-access";
+import { pairWaitingCamera } from "@/backend/camera/pair";
+import { one, pgRaised, q, tx } from "@/backend/database/query";
+import { applyPreset, type ExpiryChoice, type ExpiryPreset } from "@/shared/expiry";
+import { kickIndexer } from "@/backend/photo-ai/indexer";
+import { requireLiveEvents } from "@/backend/billing/plan-gates";
+import { entitlements } from "@/shared/billing";
+import { hashPassword } from "@/backend/auth/password";
+import { rateLimit } from "@/backend/auth/rate-limit";
+import { randomSecret, seal } from "@/backend/auth/secret-box";
+import { eventPrefix, storage } from "@/backend/storage/storage";
+import type { LiveEvent } from "@/shared/types";
+import { slugify } from "@/shared/utils";
 
 export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
 

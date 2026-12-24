@@ -20,8 +20,8 @@ const nextConfig: NextConfig = {
       "./node_modules/@img/**/*",
       "./node_modules/@electric-sql/pglite/dist/**/*",
       "./node_modules/@electric-sql/pglite-pgvector/dist/**/*",
-      "./supabase/migrations/*.sql",
-      "./supabase/local/*.sql",
+      "./data/database/migrations/*.sql",
+      "./data/database/local/*.sql",
     ],
   },
   // Never ship the local test database or downloaded models inside a build: the code reads them by

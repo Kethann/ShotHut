@@ -1,0 +1,36 @@
+{
+  // Keeps the file explorer readable. Nothing here moves or deletes files: it only changes what
+  // VS Code shows. Build tools still find every file where it is.
+
+  // Build output, caches and tool folders: made by `npm run build`, `npm run dev`, wrangler, etc.
+  "files.exclude": {
+    "**/.git": true,
+    ".next": true,
+    ".open-next": true,
+    ".wrangler": true,
+    "node_modules": true,
+    "dist": true,
+    ".local-data": true,
+    ".models": true,
+    "tsconfig.tsbuildinfo": true,
+    "next-env.d.ts": true,
+    ".agents": true,
+    ".aider-desk": true
+  },
+  // Still searchable from the search panel would only add noise from these:
+  "search.exclude": {
+    "package-lock.json": true,
+    "data/generated": true
+  },
+
+  // Config files that tools require at the top level, folded under one parent each.
+  "explorer.fileNesting.enabled": true,
+  "explorer.fileNesting.expand": false,
+  "explorer.fileNesting.patterns": {
+    "package.json": "package-lock.json, tsconfig.json, next.config.ts, open-next.config.ts, wrangler.jsonc, eslint.config.mjs, postcss.config.mjs, capacitor.config.ts, middleware.ts, instrumentation.ts, vercel.json, skills-lock.json",
+    "Dockerfile": ".dockerignore, docker-compose.yml, docker-compose.tunnel.yml",
+    "README.md": "THIRD_PARTY_LICENSES.txt",
+    ".gitignore": ".gitattributes",
+    ".env.example": ".env.local, .env.cloud.local, .env.localmode.local, .env.production.local"
+  }
+}

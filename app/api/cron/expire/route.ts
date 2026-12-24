@@ -1,6 +1,6 @@
-import { cronGuard } from "@/lib/cron-auth";
-import { one } from "@/lib/db";
-import { sweepAbandonedUploads } from "@/lib/upload-reservations";
+import { cronGuard } from "@/backend/auth/cron-auth";
+import { one } from "@/backend/database/query";
+import { sweepAbandonedUploads } from "@/backend/storage/upload-reservations";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;

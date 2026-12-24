@@ -1,4 +1,4 @@
-// The ShotHut mark (two photo prints and a gold spark) as SVG, drawn on a 48-unit grid like components/brand-mark.tsx.
+// The ShotHut mark (two photo prints and a gold spark) as SVG, drawn on a 48-unit grid like frontend/components/ui/brand-mark.tsx.
 const BRAND = "#e0112b";
 const BRAND_2 = "#8c0a1d";
 const GOLD = "#e2bd78";

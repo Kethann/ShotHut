@@ -1,9 +1,9 @@
-import { getSession } from "@/lib/auth";
-import { guestPhotoAllowed } from "@/lib/guest-access";
-import { q } from "@/lib/db";
-import { isUuid } from "@/lib/live";
-import { downloadBytes, downloadName, photoWithStudio } from "@/lib/photo-download";
-import { CONTENT_TYPE_BY_EXT } from "@/lib/storage";
+import { getSession } from "@/backend/auth/session";
+import { guestPhotoAllowed } from "@/backend/auth/guest-access";
+import { q } from "@/backend/database/query";
+import { isUuid } from "@/backend/events/live";
+import { downloadBytes, downloadName, photoWithStudio } from "@/backend/storage/photo-download";
+import { CONTENT_TYPE_BY_EXT } from "@/backend/storage/storage";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;

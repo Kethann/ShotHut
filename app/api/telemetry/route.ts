@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { q } from "@/lib/db";
-import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { q } from "@/backend/database/query";
+import { clientIp, rateLimit } from "@/backend/auth/rate-limit";
 
 export const runtime = "nodejs";
 

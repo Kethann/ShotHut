@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { HttpError, jsonError, requireCreator } from "@/lib/auth";
-import { PAYMENTS_MODE } from "@/lib/config";
-import { createMockOrder, notesFor, priceForCheckout } from "@/lib/payments";
+import { HttpError, jsonError, requireCreator } from "@/backend/auth/session";
+import { PAYMENTS_MODE } from "@/shared/config";
+import { createMockOrder, notesFor, priceForCheckout } from "@/backend/billing/payments";
 
 export const runtime = "nodejs";
 
@@ -33,8 +33,8 @@ export async function POST(req: Request) {
     if (PAYMENTS_MODE === "mock") {
       return Response.json({ mode: "mock", orderId: createMockOrder(notes, priced.amountInr), ...common });
     }
-    const { createRazorpayOrder } = await import("@/lib/razorpay");
-    const { serverEnv } = await import("@/lib/env");
+    const { createRazorpayOrder } = await import("@/backend/billing/razorpay");
+    const { serverEnv } = await import("@/backend/env");
     const order = await createRazorpayOrder(priced.amountInr, `t_${tenant.id.slice(0, 8)}_${Date.now()}`, { ...notes } as Record<string, string>);
     return Response.json({
       mode: "razorpay",

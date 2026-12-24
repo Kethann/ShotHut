@@ -1,5 +1,5 @@
-import { HttpError, jsonError } from "@/lib/auth";
-import { burstFrames, eventAccess } from "@/lib/people";
+import { HttpError, jsonError } from "@/backend/auth/session";
+import { burstFrames, eventAccess } from "@/backend/events/people";
 
 export const runtime = "nodejs";
 

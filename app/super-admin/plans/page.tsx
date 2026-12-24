@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { PageHeader } from "@/components/app-shell";
-import { PlansManager, type DiscountRowView, type PlanView } from "@/components/admin/plans-manager";
-import { PublicPricingCard } from "@/components/admin/public-pricing-card";
-import { TermsCard } from "@/components/admin/terms-card";
-import { requireSuperAdminPage } from "@/lib/auth";
-import { builtInPlan, PLAN_SLABS } from "@/lib/billing";
-import { q } from "@/lib/db";
-import { planCatalog, publicPricing, termSettings } from "@/lib/plans";
+import { PageHeader } from "@/frontend/components/layout/app-shell";
+import { PlansManager, type DiscountRowView, type PlanView } from "@/frontend/components/admin/plans-manager";
+import { PublicPricingCard } from "@/frontend/components/admin/public-pricing-card";
+import { TermsCard } from "@/frontend/components/admin/terms-card";
+import { requireSuperAdminPage } from "@/backend/auth/session";
+import { builtInPlan, PLAN_SLABS } from "@/shared/billing";
+import { q } from "@/backend/database/query";
+import { planCatalog, publicPricing, termSettings } from "@/backend/billing/plans";
 
 export const metadata: Metadata = { title: "Plans & discounts" };
 export const dynamic = "force-dynamic";

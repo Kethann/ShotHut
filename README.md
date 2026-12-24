@@ -6,6 +6,21 @@ A white-label platform for photo studios, album labs and printers:
 - **Live events.** Photos go from the camera to every guest's phone in seconds, through a 6-digit camera pairing code or camera FTP.
 - **Storage wallet.** Studios prepay for storage (1 credit = 10 GB). There are no per-album fees.
 
+## Where things are
+
+| Folder | What's in it |
+|---|---|
+| `app/` | **Routes.** Every page and API route; the folder path is the URL (Next.js requires this folder at the top). `app/api/` holds the backend's HTTP endpoints. |
+| `frontend/` | **What users see.** `components/` (screens by area: `layout`, `auth`, `home`, `gallery`, `events`, `studio`, `admin`, `billing`, `photos`, `viewer`, `qr`, `legal`, `platform`, and `ui` for small building blocks), `browser/` (code that runs only in the browser or phone app: AR photo recognition in `vision/`, `native/`, uploads, QR codes, telemetry), `fonts/` and `assets/fonts/`. |
+| `backend/` | **Server only.** `auth/` (sessions, passwords, guest access), `billing/` (plans, payments, Razorpay), `database/` (`query.ts`), `storage/` (R2, downloads, zips), `events/` (live feed, people), `camera/` (pairing, sync), `photo-ai/` (faces, sharpness, AI Sort), `watermark/`, and `ftp-bridge/` (the camera FTP server). |
+| `shared/` | **Used by both.** Types, prices and plans (`billing.ts`), config, branding, utilities. |
+| `data/` | **Data.** `database/migrations/` (never edit one that has already run), `database/local/` (local-mode setup), `generated/` (made by scripts), sample photo credits. |
+| `public/` | Static files served as-is (images, icons, AR assets). |
+| `scripts/` | **Tooling.** Top level: what the server runs (`migrate`, `migration-safety`, `check-migrations`, `fetch-models`, `licenses`). `tests/`: automated checks. `tools/`: local helpers (seeding, smoke test, face accuracy). `generators/`: makers of site images and the watermark font. |
+| `deploy/` | **Infrastructure.** Cloudflare, VPS and Kubernetes setup. Stays at this path: the VPS updater runs `deploy/vps/update.sh`. |
+| `platforms/` | **Apps.** Android, iOS and desktop shells. |
+| `docs/` | Guides and review notes. |
+
 ## Run it locally (no cloud accounts needed)
 
 ```bash
@@ -84,7 +99,7 @@ What to buy (server, database, storage, domain), Docker vs Kubernetes, and how u
 5. **Daily jobs.** On Vercel they're already listed in `vercel.json`. On your own server, call them once a day with `curl -H "Authorization: Bearer $CRON_SECRET" https://your-domain/api/cron/...` from crontab:
    - `/api/cron/expire` marks plans that have run out and deletes error reports older than 90 days (the privacy policy promises this).
    - `/api/cron/check-expirations` sends 15-day, 3-day and expiry-day album alerts, plus WhatsApp reminders.
-6. **FTP bridge:** run `workers/ftp-bridge.ts` on a small always-on server with a public IP. Give it the same `BRIDGE_SECRET` as the app, and set `FTP_PUBLIC_HOST` in the app.
+6. **FTP bridge:** run `backend/ftp-bridge/ftp-bridge.ts` on a small always-on server with a public IP. Give it the same `BRIDGE_SECRET` as the app, and set `FTP_PUBLIC_HOST` in the app.
 7. **Photo indexer:** run one or more copies of the app on Node.js servers (a VM or Docker, not Vercel serverless) with `PHOTO_INDEXER=on`, after running `npm run models:fetch`.
    - The copies share the queue in Postgres (`FOR UPDATE SKIP LOCKED`), so you can add machines as photo volume grows.
    - Supabase needs the `vector` extension; the migration enables it.

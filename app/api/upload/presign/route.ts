@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { HttpError, jsonError, requireCreator, writeBlockReason } from "@/lib/auth";
-import { one } from "@/lib/db";
-import { ASSET_RULES, buildKey, IMMUTABLE_CACHE, storage } from "@/lib/storage";
-import { formatBytes } from "@/lib/billing";
-import { reserveUpload } from "@/lib/upload-reservations";
+import { HttpError, jsonError, requireCreator, writeBlockReason } from "@/backend/auth/session";
+import { one } from "@/backend/database/query";
+import { ASSET_RULES, buildKey, IMMUTABLE_CACHE, storage } from "@/backend/storage/storage";
+import { formatBytes } from "@/shared/billing";
+import { reserveUpload } from "@/backend/storage/upload-reservations";
 
 export const runtime = "nodejs";
 

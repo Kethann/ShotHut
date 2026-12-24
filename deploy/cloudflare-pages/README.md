@@ -32,5 +32,5 @@ the Worker. Without `ORIGIN_URL`, or while the VPS is down, every request goes t
 
 ## Test logins
 
-`node --experimental-strip-types --no-warnings scripts/seed-cloud-test-accounts.mjs` creates them (add `--remove`
+`node --experimental-strip-types --no-warnings scripts/tools/seed-cloud-test-accounts.mjs` creates them (add `--remove`
 to delete them). The sign-in page lists them while the Worker variable `SHOW_TEST_ACCOUNTS` is `"1"`.

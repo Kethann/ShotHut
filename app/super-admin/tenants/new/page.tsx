@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { PageHeader } from "@/components/app-shell";
-import { ProvisionForm } from "@/components/admin/provision-form";
-import { requireSuperAdminPage } from "@/lib/auth";
-import { planCatalog, termSettings } from "@/lib/plans";
+import { PageHeader } from "@/frontend/components/layout/app-shell";
+import { ProvisionForm } from "@/frontend/components/admin/provision-form";
+import { requireSuperAdminPage } from "@/backend/auth/session";
+import { planCatalog, termSettings } from "@/backend/billing/plans";
 
 export const metadata: Metadata = { title: "Add partner" };
 

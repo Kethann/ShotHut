@@ -1,6 +1,6 @@
-import { HttpError, jsonError, requireCreator } from "@/lib/auth";
-import { one } from "@/lib/db";
-import { isUuid } from "@/lib/live";
+import { HttpError, jsonError, requireCreator } from "@/backend/auth/session";
+import { one } from "@/backend/database/query";
+import { isUuid } from "@/backend/events/live";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

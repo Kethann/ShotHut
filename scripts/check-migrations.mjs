@@ -7,8 +7,8 @@ import { vector } from "@electric-sql/pglite-pgvector";
 
 const root = process.cwd();
 const pg = await PGlite.create({ extensions: { vector } });
-await pg.exec(readFileSync(path.join(root, "supabase/local/00_auth_shim.sql"), "utf8"));
-const dir = path.join(root, "supabase/migrations");
+await pg.exec(readFileSync(path.join(root, "data/database/local/00_auth_shim.sql"), "utf8"));
+const dir = path.join(root, "data/database/migrations");
 for (const f of readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) {
   await pg.exec(readFileSync(path.join(dir, f), "utf8"));
   console.log("✓", f);

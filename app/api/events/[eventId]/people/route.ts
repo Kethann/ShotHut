@@ -1,6 +1,6 @@
-import { HttpError, jsonError } from "@/lib/auth";
-import { cached } from "@/lib/micro-cache";
-import { eventAccess, eventPeople, indexProgress } from "@/lib/people";
+import { HttpError, jsonError } from "@/backend/auth/session";
+import { cached } from "@/backend/database/micro-cache";
+import { eventAccess, eventPeople, indexProgress } from "@/backend/events/people";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

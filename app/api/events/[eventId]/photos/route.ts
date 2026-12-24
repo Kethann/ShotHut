@@ -1,10 +1,10 @@
-import { guestMatch, requirePrivateGallerySetup } from "@/lib/guest-access";
-import { cached } from "@/lib/micro-cache";
-import { HttpError, jsonError, requireCreator } from "@/lib/auth";
-import { extendCameraSync } from "@/lib/camera/sync";
-import { one, q } from "@/lib/db";
-import { deviceFromRequest, eventPhotosPage, ingestPhoto, isBridge, isUuid, MAX_PHOTO_BYTES, PAGE_SIZE } from "@/lib/live";
-import type { LiveEvent } from "@/lib/types";
+import { guestMatch, requirePrivateGallerySetup } from "@/backend/auth/guest-access";
+import { cached } from "@/backend/database/micro-cache";
+import { HttpError, jsonError, requireCreator } from "@/backend/auth/session";
+import { extendCameraSync } from "@/backend/camera/sync";
+import { one, q } from "@/backend/database/query";
+import { deviceFromRequest, eventPhotosPage, ingestPhoto, isBridge, isUuid, MAX_PHOTO_BYTES, PAGE_SIZE } from "@/backend/events/live";
+import type { LiveEvent } from "@/shared/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;

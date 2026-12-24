@@ -30,7 +30,7 @@ Shared pieces: `platforms/shared` (app name, ids, URL, icon source, icon generat
 ## Log
 
 - 2026-12-16: Inspected. Existing: `capacitor.config.ts` (remote URL, no native projects generated yet),
-  `components/native-bridge.tsx` (deep links, Android back), `lib/native/recent.ts`, offline page in
+  `frontend/components/platform/native-bridge.tsx` (deep links, Android back), `frontend/browser/native/recent.ts`, offline page in
   `capacitor-shell/`. Gaps found: no native projects; old `app.arliving.viewer` ids; iOS universal links miss
   `/e`, `/s`, `/d` QR paths; downloads and the share sheet don't work inside Android/iOS web views without
   native help; no desktop app. This machine (Windows) can build Android and Windows; iOS and macOS need a Mac.
@@ -59,8 +59,8 @@ Android Play release (2026-12-16, user: "first build the Android Play Store app"
 - Waiting on the user: live URL, NEXT_PUBLIC_COMPANY_* details, Play account, demo login, screenshots.
 Studio features (2026-12-16, user request; studio-only):
 - "Back up all" on the event page: /api/events/[id]/backup, layouts moments (AI: keepers + Review folder) /
-  people / date, photo-index.csv + README, ~2 GB parts frozen by ?asof. lib/backup-plan.ts, lib/zip.ts
-  (folders, per-file dates, ZIP64). Tests: scripts/check-backup.mjs (in test:logic).
+  people / date, photo-index.csv + README, ~2 GB parts frozen by ?asof. shared/backup-plan.ts, backend/storage/zip.ts
+  (folders, per-file dates, ZIP64). Tests: scripts/tests/check-backup.mjs (in test:logic).
 - Upload asks "Sort with AI?" (remember per event on device); "as they are" → index_status 'skipped'
   (migration 20261216001000); "Sort N with AI" re-queues. Upload a folder, drag and drop, one retry.
 - Checked: tsc, lint, test:logic, db:check. NOT yet clicked through in a browser.

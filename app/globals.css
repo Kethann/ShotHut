@@ -206,11 +206,11 @@ html.sheet-open body {
 }
 
 /* ---------- Silk backdrop ----------
-   Draped plum satin, rendered from a lit model of real folds (public/backgrounds, made by scripts/satin.py), with a
+   Draped plum satin, rendered from a lit model of real folds (public/backgrounds, made by scripts/generators/satin.py), with a
    warm gold sheen caught on a few crests. Built from --brand, so a studio's guest pages wear the same drape in their
    own colour: the folds are blended into the cloth colour (overlay), so they take its hue.
    Without JavaScript, and until it loads, the cloth is drawn here and drifts with the scroll on the compositor.
-   components/silk-motion.tsx then takes the folds, sheen and gold over as their own layers (.silk-live), so they
+   frontend/components/layout/silk-motion.tsx then takes the folds, sheen and gold over as their own layers (.silk-live), so they
    can also sway and carry the momentum of the scroll. The cloth only ever moves with the scroll the person makes;
    with reduced motion nothing moves on its own. */
 .app-bg,
@@ -234,7 +234,7 @@ html.sheet-open body {
 }
 /* ---------- Section moods ----------
    On the home page each part has its own light: plum for the welcome, midnight for how it works, wine for the
-   studio, near-black at the close. A section names its mood (data-mood); components/silk-motion.tsx lays a layer of
+   studio, near-black at the close. A section names its mood (data-mood); frontend/components/layout/silk-motion.tsx lays a layer of
    that colour over the cloth and fades it in as the page scrolls to the section, so colours blend over most of a
    screen of scrolling. Only opacity changes: nothing repaints. The folds, sheen and gold sit above and blend into it. */
 .silk-mood {
@@ -326,7 +326,7 @@ html.sheet-open body {
   to { transform: translate3d(0, -24lvh, 0); }
 }
 
-/* Live: the cloth's moving parts are their own layers (components/silk-motion.tsx). Painted in DOM order. */
+/* Live: the cloth's moving parts are their own layers (frontend/components/layout/silk-motion.tsx). Painted in DOM order. */
 .app-bg.silk-live::before {
   inset: 0;
   height: 100lvh;
@@ -349,7 +349,7 @@ html.sheet-open body {
 .silk-sheen {
   background: var(--silk-sheen) center / cover no-repeat;
 }
-/* Lens lights (bokeh, made by scripts/bokeh.py): added as light over the cloth, at two depths. The shade pool above
+/* Lens lights (bokeh, made by scripts/generators/bokeh.py): added as light over the cloth, at two depths. The shade pool above
    them keeps the middle of the screen calm, so they glow mostly at the sides. */
 .silk-bokeh {
   background: var(--silk-bokeh) center top / cover no-repeat;
@@ -489,7 +489,7 @@ body.app-bg:has(.app-bg)::after {
   background-color: var(--brand);
 }
 
-/* Text on brand-coloured surfaces: dark on light brands (gold), white on dark ones — set per brand in lib/branding.ts */
+/* Text on brand-coloured surfaces: dark on light brands (gold), white on dark ones — set per brand in shared/branding.ts */
 @utility text-on-brand {
   color: var(--on-brand, #fff);
 }
@@ -986,7 +986,7 @@ body.app-bg:has(.app-bg)::after {
   .pg-join { font-size: 0.54em; }
 }
 /* Letters made for their occasion. Each glyph box is one em tall with its foot on the baseline, like a letter of
-   the face, and holds a rendered object (public/lettering, from scripts/lettering.py) drawn to the same box. */
+   the face, and holds a rendered object (public/lettering, from scripts/generators/lettering.py) drawn to the same box. */
 .w-gap { display: inline-block; width: 0.42em; }
 .glyph {
   position: relative;
@@ -1142,7 +1142,7 @@ body.app-bg:has(.app-bg)::after {
 .sheet-photo.f5 { background: radial-gradient(9% 7% at 30% 30%, #fff 0%, transparent 100%), radial-gradient(8% 6% at 62% 58%, #ffdca0 0%, transparent 100%), radial-gradient(7% 6% at 78% 24%, #ffc777 0%, transparent 100%), radial-gradient(60% 50% at 50% 80%, #6b2a8f 0%, transparent 75%), linear-gradient(180deg, #150619, #2c0e3c); }
 .sheet-photo.f6 { background: radial-gradient(55% 45% at 60% 40%, #f4cf9a 0%, #a0607a 40%, transparent 72%), linear-gradient(140deg, #1a0722, #4c1a66); }
 
-/* The live demo (components/home/live-demo.tsx): one loop of the guest's story, step by step (data-step 0-4):
+/* The live demo (frontend/components/home/live-demo.tsx): one loop of the guest's story, step by step (data-step 0-4):
    photos arrive, a selfie arrives, a gold line looks through the sheet, the guest's photos light up while the rest
    step back, then they are sorted to the top. */
 .demo-frame { animation: sheet-arrive 900ms cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(80ms + var(--i, 0) * 170ms); }

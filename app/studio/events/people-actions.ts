@@ -1,10 +1,10 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { forgetCached } from "@/lib/micro-cache";
+import { forgetCached } from "@/backend/database/micro-cache";
 import { z } from "zod";
-import { HttpError, requireCreator } from "@/lib/auth";
-import { one, pgRaised, q } from "@/lib/db";
-import { storage } from "@/lib/storage";
+import { HttpError, requireCreator } from "@/backend/auth/session";
+import { one, pgRaised, q } from "@/backend/database/query";
+import { storage } from "@/backend/storage/storage";
 import type { ActionResult } from "./actions";
 
 async function run<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {

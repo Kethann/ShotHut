@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { PageHeader } from "@/components/app-shell";
-import { Card } from "@/components/ui/card";
-import { NewAlbumForm } from "@/components/studio/new-album-form";
-import { requireCreatorPage, writeBlockReason } from "@/lib/auth";
-import { ButtonLink } from "@/components/ui/button";
+import { PageHeader } from "@/frontend/components/layout/app-shell";
+import { Card } from "@/frontend/components/ui/card";
+import { NewAlbumForm } from "@/frontend/components/studio/new-album-form";
+import { requireCreatorPage, writeBlockReason } from "@/backend/auth/session";
+import { ButtonLink } from "@/frontend/components/ui/button";
 
 export const metadata: Metadata = { title: "New album" };
 

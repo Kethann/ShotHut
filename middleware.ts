@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
-import { localSecret, SESSION_COOKIE, verifyToken } from "@/lib/session-token";
-import { authCookieOptions, REMEMBER_COOKIE } from "@/lib/auth-persistence";
+import { localSecret, SESSION_COOKIE, verifyToken } from "@/backend/auth/session-token";
+import { authCookieOptions, REMEMBER_COOKIE } from "@/shared/auth-persistence";
 
 const ROOT = (process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "localhost").toLowerCase();
 const IS_LOCAL = process.env.NEXT_PUBLIC_APP_MODE !== "cloud";

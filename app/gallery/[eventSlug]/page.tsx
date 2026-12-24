@@ -2,17 +2,17 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Clock3, PauseCircle } from "lucide-react";
-import { PrivateGallery } from "@/components/gallery/private-gallery";
-import { guestMatch } from "@/lib/guest-access";
-import { GalleryView } from "@/components/gallery/gallery-view";
-import { brandStyle, normaliseBranding, themeClass } from "@/lib/branding";
-import { one, q } from "@/lib/db";
-import { eventPhotosPage, publicEventBySlug } from "@/lib/live";
-import { facesAvailable } from "@/lib/photo-index/faces";
-import { syncPlanCatalog } from "@/lib/plans";
-import { platformHome, studioPublicBase } from "@/lib/public-url";
-import { entitlements } from "@/lib/billing";
-import { cn, formatDate, normaliseWhatsapp } from "@/lib/utils";
+import { PrivateGallery } from "@/frontend/components/gallery/private-gallery";
+import { guestMatch } from "@/backend/auth/guest-access";
+import { GalleryView } from "@/frontend/components/gallery/gallery-view";
+import { brandStyle, normaliseBranding, themeClass } from "@/shared/branding";
+import { one, q } from "@/backend/database/query";
+import { eventPhotosPage, publicEventBySlug } from "@/backend/events/live";
+import { facesAvailable } from "@/backend/photo-ai/faces";
+import { syncPlanCatalog } from "@/backend/billing/plans";
+import { platformHome, studioPublicBase } from "@/backend/events/public-url";
+import { entitlements } from "@/shared/billing";
+import { cn, formatDate, normaliseWhatsapp } from "@/shared/utils";
 
 export const dynamic = "force-dynamic";
 

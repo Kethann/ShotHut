@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PageHeader } from "@/components/app-shell";
-import { BannerSettings } from "@/components/studio/banner-settings";
-import { SavedCameras } from "@/components/studio/saved-cameras";
-import { SettingsForm } from "@/components/studio/settings-form";
-import { TeamCard, type TeamMember } from "@/components/studio/team-card";
-import { q } from "@/lib/db";
-import { planCatalog } from "@/lib/plans";
-import { requireCreatorPage } from "@/lib/auth";
-import { entitlements, planName } from "@/lib/billing";
-import { normaliseBranding } from "@/lib/branding";
+import { PageHeader } from "@/frontend/components/layout/app-shell";
+import { BannerSettings } from "@/frontend/components/studio/banner-settings";
+import { SavedCameras } from "@/frontend/components/studio/saved-cameras";
+import { SettingsForm } from "@/frontend/components/studio/settings-form";
+import { TeamCard, type TeamMember } from "@/frontend/components/studio/team-card";
+import { q } from "@/backend/database/query";
+import { planCatalog } from "@/backend/billing/plans";
+import { requireCreatorPage } from "@/backend/auth/session";
+import { entitlements, planName } from "@/shared/billing";
+import { normaliseBranding } from "@/shared/branding";
 
 export const metadata: Metadata = { title: "Settings" };
 

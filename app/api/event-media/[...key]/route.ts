@@ -1,8 +1,8 @@
-import { getSession, jsonError } from "@/lib/auth";
-import { one } from "@/lib/db";
-import { guestMatch, guestPhotoAllowed, requirePrivateGallerySetup } from "@/lib/guest-access";
-import { eventStudioById } from "@/lib/photo-download";
-import { storage, CONTENT_TYPE_BY_EXT } from "@/lib/storage";
+import { getSession, jsonError } from "@/backend/auth/session";
+import { one } from "@/backend/database/query";
+import { guestMatch, guestPhotoAllowed, requirePrivateGallerySetup } from "@/backend/auth/guest-access";
+import { eventStudioById } from "@/backend/storage/photo-download";
+import { storage, CONTENT_TYPE_BY_EXT } from "@/backend/storage/storage";
 
 export const runtime = "nodejs";
 export async function GET(_req: Request, ctx: { params: Promise<{ key: string[] }> }) {

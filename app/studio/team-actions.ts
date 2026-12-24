@@ -1,12 +1,12 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { HttpError, requireCreator } from "@/lib/auth";
-import { IS_LOCAL } from "@/lib/config";
-import { one, pgRaised, q, tx } from "@/lib/db";
-import { NewPassword, setUserPassword } from "@/lib/account";
-import { hashPassword } from "@/lib/password";
-import { entitlements, planName } from "@/lib/billing";
+import { HttpError, requireCreator } from "@/backend/auth/session";
+import { IS_LOCAL } from "@/shared/config";
+import { one, pgRaised, q, tx } from "@/backend/database/query";
+import { NewPassword, setUserPassword } from "@/backend/auth/account";
+import { hashPassword } from "@/backend/auth/password";
+import { entitlements, planName } from "@/shared/billing";
 import type { ActionResult } from "./actions";
 
 
@@ -54,7 +54,7 @@ export async function addTeamMember(input: MemberInput): Promise<ActionResult<{ 
 
     let cloudUserId: string | null = null;
     if (!IS_LOCAL) {
-      const { supabaseAdmin } = await import("@/lib/supabase/server");
+      const { supabaseAdmin } = await import("@/backend/auth/supabase");
       const { data, error } = await supabaseAdmin().auth.admin.createUser({ email: d.email, password: d.password, email_confirm: true });
       if (error || !data.user) throw new HttpError(400, error?.message?.includes("registered") ? "That email already has an account." : (error?.message ?? "Could not create the login."));
       cloudUserId = data.user.id;
@@ -84,7 +84,7 @@ export async function addTeamMember(input: MemberInput): Promise<ActionResult<{ 
       return { id };
     } catch (e) {
       if (cloudUserId) {
-        const { supabaseAdmin } = await import("@/lib/supabase/server");
+        const { supabaseAdmin } = await import("@/backend/auth/supabase");
         await supabaseAdmin().auth.admin.deleteUser(cloudUserId).catch(() => undefined);
       }
       throw e;
@@ -134,7 +134,7 @@ export async function removeTeamMember(memberId: string): Promise<ActionResult> 
     if (m.role === "creator_admin" && (await ownerCount(tenant.id)) <= 1) throw new HttpError(400, "A studio needs at least one owner.");
     if (IS_LOCAL) await q("delete from auth.users where id = $1", [m.id]); // cascades to the profile
     else {
-      const { supabaseAdmin } = await import("@/lib/supabase/server");
+      const { supabaseAdmin } = await import("@/backend/auth/supabase");
       const { error } = await supabaseAdmin().auth.admin.deleteUser(m.id);
       if (error) throw new HttpError(400, error.message);
     }

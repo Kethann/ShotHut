@@ -25,7 +25,7 @@ const baseline = args.includes("--baseline") ? args[args.indexOf("--baseline") +
 const url = process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL;
 if (!url) { console.error("Set MIGRATION_DATABASE_URL (or DATABASE_URL)."); process.exit(1); }
 
-const dir = path.resolve(process.env.MIGRATIONS_DIR || "supabase/migrations");
+const dir = path.resolve(process.env.MIGRATIONS_DIR || "data/database/migrations");
 const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
 const body = (f) => readFileSync(path.join(dir, f), "utf8");
 const sum = (f) => createHash("sha256").update(body(f).replace(/\r\n/g, "\n")).digest("hex");

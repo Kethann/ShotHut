@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { EventConsole, type DownloadRow } from "@/components/events/event-console";
-import { requireCreatorPage, writeBlockReason } from "@/lib/auth";
-import { one, q } from "@/lib/db";
-import { isUuid } from "@/lib/live";
-import type { LiveEvent } from "@/lib/types";
-import { cameraLimit } from "@/lib/billing";
-import { deviceStats } from "@/lib/view-devices";
-import { selfieOnlyReady } from "@/lib/guest-access";
+import { EventConsole, type DownloadRow } from "@/frontend/components/events/event-console";
+import { requireCreatorPage, writeBlockReason } from "@/backend/auth/session";
+import { one, q } from "@/backend/database/query";
+import { isUuid } from "@/backend/events/live";
+import type { LiveEvent } from "@/shared/types";
+import { cameraLimit } from "@/shared/billing";
+import { deviceStats } from "@/backend/events/view-devices";
+import { selfieOnlyReady } from "@/backend/auth/guest-access";
 
 export const metadata: Metadata = { title: "Live event" };
 export const dynamic = "force-dynamic";

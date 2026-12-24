@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { HttpError, jsonError, requireCreator, writeBlockReason } from "@/lib/auth";
-import { cameraLimit } from "@/lib/billing";
-import { createCameraSync, disconnectCameraSync, ftpEndpoint, listCameraSyncs } from "@/lib/camera/sync";
-import { one } from "@/lib/db";
-import { isUuid } from "@/lib/live";
-import { requireLiveEvents } from "@/lib/plan-gates";
-import { rateLimit } from "@/lib/rate-limit";
+import { HttpError, jsonError, requireCreator, writeBlockReason } from "@/backend/auth/session";
+import { cameraLimit } from "@/shared/billing";
+import { createCameraSync, disconnectCameraSync, ftpEndpoint, listCameraSyncs } from "@/backend/camera/sync";
+import { one } from "@/backend/database/query";
+import { isUuid } from "@/backend/events/live";
+import { requireLiveEvents } from "@/backend/billing/plan-gates";
+import { rateLimit } from "@/backend/auth/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

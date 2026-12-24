@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { SESSION_COOKIE } from "@/lib/session-token";
+import { SESSION_COOKIE } from "@/backend/auth/session-token";
 
 export const runtime = "nodejs";
 

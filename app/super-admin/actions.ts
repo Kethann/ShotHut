@@ -1,20 +1,20 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { HttpError, requireSuperAdmin } from "@/lib/auth";
-import { customLabel, customSpecError, formatGb, GB, CURRENT_PLANS, isEventPass } from "@/lib/billing";
-import { DEFAULT_BRANDING, normaliseBranding, THEME_PRESETS } from "@/lib/branding";
-import { IS_LOCAL } from "@/lib/config";
-import { one, pgRaised, q, tx } from "@/lib/db";
-import { createCustomPlan, freezePlan, lockPlanCatalog, planForSale } from "@/lib/plan-versions";
-import { schedulePlan } from "@/lib/plan-scheduling";
-import { reloadPlanCatalog, termSettings } from "@/lib/plans";
-import { hashPassword } from "@/lib/password";
-import { setUserPassword } from "@/lib/account";
-import { assertCustomDomainAllowed } from "@/lib/plan-gates";
-import { storage } from "@/lib/storage";
-import { invalidateBrandCache } from "@/lib/tenant-host";
-import type { BrandingConfig, FeatureFlags, Tenant } from "@/lib/types";
+import { HttpError, requireSuperAdmin } from "@/backend/auth/session";
+import { customLabel, customSpecError, formatGb, GB, CURRENT_PLANS, isEventPass } from "@/shared/billing";
+import { DEFAULT_BRANDING, normaliseBranding, THEME_PRESETS } from "@/shared/branding";
+import { IS_LOCAL } from "@/shared/config";
+import { one, pgRaised, q, tx } from "@/backend/database/query";
+import { createCustomPlan, freezePlan, lockPlanCatalog, planForSale } from "@/backend/billing/plan-versions";
+import { schedulePlan } from "@/backend/billing/plan-scheduling";
+import { reloadPlanCatalog, termSettings } from "@/backend/billing/plans";
+import { hashPassword } from "@/backend/auth/password";
+import { setUserPassword } from "@/backend/auth/account";
+import { assertCustomDomainAllowed } from "@/backend/billing/plan-gates";
+import { storage } from "@/backend/storage/storage";
+import { invalidateBrandCache } from "@/backend/auth/tenant-host";
+import type { BrandingConfig, FeatureFlags, Tenant } from "@/shared/types";
 
 export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -104,7 +104,7 @@ export async function provisionTenant(input: ProvisionInput): Promise<ActionResu
     // 1) Login (cloud: Supabase Auth; local: auth.users inside the same transaction below)
     let cloudUserId: string | null = null;
     if (!IS_LOCAL) {
-      const { supabaseAdmin } = await import("@/lib/supabase/server");
+      const { supabaseAdmin } = await import("@/backend/auth/supabase");
       const { data, error } = await supabaseAdmin().auth.admin.createUser({ email: d.owner_email, password: d.password, email_confirm: true });
       if (error || !data.user) throw new HttpError(400, error?.message ?? "Could not create the login.");
       cloudUserId = data.user.id;
@@ -155,7 +155,7 @@ export async function provisionTenant(input: ProvisionInput): Promise<ActionResu
       return { id };
     } catch (e) {
       if (cloudUserId) {
-        const { supabaseAdmin } = await import("@/lib/supabase/server");
+        const { supabaseAdmin } = await import("@/backend/auth/supabase");
         await supabaseAdmin().auth.admin.deleteUser(cloudUserId).catch(() => undefined);
       }
       throw e;

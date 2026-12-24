@@ -1,11 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { getSession, HttpError, jsonError } from "@/lib/auth";
-import { one, pgRaised, q } from "@/lib/db";
-import { isUuid } from "@/lib/live";
-import { eventStudioById } from "@/lib/photo-download";
-import { studioPublicBase } from "@/lib/public-url";
-import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { getSession, HttpError, jsonError } from "@/backend/auth/session";
+import { one, pgRaised, q } from "@/backend/database/query";
+import { isUuid } from "@/backend/events/live";
+import { eventStudioById } from "@/backend/storage/photo-download";
+import { studioPublicBase } from "@/backend/events/public-url";
+import { clientIp, rateLimit } from "@/backend/auth/rate-limit";
 
 export const runtime = "nodejs";
 

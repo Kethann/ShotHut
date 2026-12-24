@@ -1,10 +1,10 @@
-import { StudioShell } from "@/components/studio/studio-shell";
-import { requireCreatorPage } from "@/lib/auth";
-import { entitlements, planName, slabById } from "@/lib/billing";
-import { SHOTHUT_STYLE, SHOTHUT_THEME } from "@/lib/branding";
-import { COMPANY } from "@/lib/company";
-import { one } from "@/lib/db";
-import { formatDate } from "@/lib/utils";
+import { StudioShell } from "@/frontend/components/studio/studio-shell";
+import { requireCreatorPage } from "@/backend/auth/session";
+import { entitlements, planName, slabById } from "@/shared/billing";
+import { SHOTHUT_STYLE, SHOTHUT_THEME } from "@/shared/branding";
+import { COMPANY } from "@/shared/company";
+import { one } from "@/backend/database/query";
+import { formatDate } from "@/shared/utils";
 
 export default async function StudioLayout({ children }: { children: React.ReactNode }) {
   const { tenant, profile, email } = await requireCreatorPage();

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { Doc, List, Section } from "@/components/legal/doc";
-import { COMPANY } from "@/lib/company";
+import { Doc, List, Section } from "@/frontend/components/legal/doc";
+import { COMPANY } from "@/shared/company";
 
 export const metadata: Metadata = { title: "Privacy policy" };
 

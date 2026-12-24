@@ -1,9 +1,9 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { HttpError, requireCreator } from "@/lib/auth";
-import { cameraById } from "@/lib/camera/catalog";
-import { one, q } from "@/lib/db";
+import { HttpError, requireCreator } from "@/backend/auth/session";
+import { cameraById } from "@/shared/camera-catalog";
+import { one, q } from "@/backend/database/query";
 import type { ActionResult } from "./actions";
 
 /** A studio keeps up to this many camera bodies on its list. */

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { AdminShell } from "@/components/admin/admin-shell";
-import { requireSuperAdminPage } from "@/lib/auth";
-import { SHOTHUT_STYLE, SHOTHUT_THEME } from "@/lib/branding";
-import { cn } from "@/lib/utils";
+import { AdminShell } from "@/frontend/components/admin/admin-shell";
+import { requireSuperAdminPage } from "@/backend/auth/session";
+import { SHOTHUT_STYLE, SHOTHUT_THEME } from "@/shared/branding";
+import { cn } from "@/shared/utils";
 
 export const metadata: Metadata = { title: { default: "Super Admin", template: "%s · Super Admin" } };
 

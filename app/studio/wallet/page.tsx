@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { PageHeader } from "@/components/app-shell";
-import { WalletView } from "@/components/studio/wallet-view";
-import { requireCreatorPage } from "@/lib/auth";
-import { PAYMENTS_MODE } from "@/lib/config";
-import { q } from "@/lib/db";
-import { liveDiscountsFor, planCatalog, termSettings } from "@/lib/plans";
-import type { LedgerRow } from "@/lib/types";
+import { PageHeader } from "@/frontend/components/layout/app-shell";
+import { WalletView } from "@/frontend/components/studio/wallet-view";
+import { requireCreatorPage } from "@/backend/auth/session";
+import { PAYMENTS_MODE } from "@/shared/config";
+import { q } from "@/backend/database/query";
+import { liveDiscountsFor, planCatalog, termSettings } from "@/backend/billing/plans";
+import type { LedgerRow } from "@/shared/types";
 
 export const metadata: Metadata = { title: "Plan & billing" };
 

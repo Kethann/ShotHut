@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { one } from "@/lib/db";
-import { sha256Hex } from "@/lib/secret-box";
+import { one } from "@/backend/database/query";
+import { sha256Hex } from "@/backend/auth/secret-box";
 
 export const runtime = "nodejs";
 

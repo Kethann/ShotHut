@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import { PageHeader } from "@/components/app-shell";
-import { LedgerTable } from "@/components/admin/ledger-table";
-import { Card, Stat } from "@/components/ui/card";
-import { Input, Select } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { requireSuperAdminPage } from "@/lib/auth";
-import { EVENT_LABEL, formatBytes, formatInr } from "@/lib/billing";
-import { q } from "@/lib/db";
-import type { LedgerEvent, LedgerRow } from "@/lib/types";
+import { PageHeader } from "@/frontend/components/layout/app-shell";
+import { LedgerTable } from "@/frontend/components/admin/ledger-table";
+import { Card, Stat } from "@/frontend/components/ui/card";
+import { Input, Select } from "@/frontend/components/ui/input";
+import { Button } from "@/frontend/components/ui/button";
+import { requireSuperAdminPage } from "@/backend/auth/session";
+import { EVENT_LABEL, formatBytes, formatInr } from "@/shared/billing";
+import { q } from "@/backend/database/query";
+import type { LedgerEvent, LedgerRow } from "@/shared/types";
 
 export const metadata: Metadata = { title: "Ledger" };
 export const dynamic = "force-dynamic";

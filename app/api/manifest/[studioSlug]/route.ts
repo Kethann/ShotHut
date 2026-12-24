@@ -1,4 +1,4 @@
-import { brandBySlug } from "@/lib/tenant-host";
+import { brandBySlug } from "@/backend/auth/tenant-host";
 
 export const runtime = "nodejs";
 
